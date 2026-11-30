@@ -51,7 +51,7 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2500);
    final boolean[] ok={false};
-   s.onActivity((Activity a)->{ok[0]=!a.isFinishing();});
+   s.onActivity((MainActivity a)->{ok[0]=!a.isFinishing();});
    Assert.assertTrue(ok[0]);
    Bitmap bm=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
    Assert.assertNotNull(bm);
