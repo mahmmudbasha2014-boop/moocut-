@@ -184,7 +184,7 @@ object Core {
           } catch (e: Throwable) { engineStatus = "المحرك جاهز (التحديث التلقائي فشل، هيجرب تاني بعدين)" }
           changed()
         }
-      } catch (e: Throwable) { engineStatus = "فشل تجهيز المحرك: " + e.message; changed() }
+      } catch (e: Throwable) { engineStatus = "فشل تجهيز المحرك: " + (e.message ?: e.javaClass.simpleName) + ". اقفل التطبيق وافتحه تاني، ولو مستمرة اضغط «تحديث المحرك»."; changed() }
     }
   }
 
@@ -195,7 +195,7 @@ object Core {
         val r = YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
         prefs(app).edit().putLong("upd", System.currentTimeMillis()).apply()
         engineStatus = "تم التحديث: $r"
-      } catch (e: Throwable) { engineStatus = "فشل التحديث: " + e.message }
+      } catch (e: Throwable) { engineStatus = "فشل التحديث: " + (e.message ?: e.javaClass.simpleName) }
       changed()
     }
   }
