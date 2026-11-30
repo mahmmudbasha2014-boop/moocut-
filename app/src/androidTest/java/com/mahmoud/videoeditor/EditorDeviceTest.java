@@ -53,11 +53,8 @@ public class EditorDeviceTest {
    final boolean[] ok={false};
    s.onActivity((MainActivity a)->{ok[0]=!a.isFinishing();});
    Assert.assertTrue(ok[0]);
-   Bitmap bm=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-   Assert.assertNotNull(bm);
-   Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-   File dir=app.getExternalFilesDir(null);File f=new File(dir,"home.png");
-   try(OutputStream o=new FileOutputStream(f)){bm.compress(Bitmap.CompressFormat.PNG,100,o);}
+   try(java.io.InputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("screencap -p /sdcard/Download/home.png"))){while(in.read()>=0){}}
+   Thread.sleep(1000);
   }
  }
 }

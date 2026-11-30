@@ -40,7 +40,7 @@ jobs:
           ram-size: 3072M
           script: |
             ./gradlew -Pci connectedDebugAndroidTest --no-daemon || echo FAILED > /tmp/inst_failed
-            adb pull /sdcard/Android/data/com.mahmoud.videoeditor/files/home.png home.png || true
+            adb pull /sdcard/Download/home.png home.png || true
             adb exec-out screencap -p > screen_end.png || true
       - uses: actions/upload-artifact@v4
         if: always()
