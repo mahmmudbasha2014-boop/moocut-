@@ -1,0 +1,110 @@
+[
+  {
+    "family": "cairo",
+    "file": "cairo.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/OFL.txt"
+  },
+  {
+    "family": "amiri",
+    "file": "amiri.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/OFL.txt"
+  },
+  {
+    "family": "tajawal",
+    "file": "tajawal.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/Tajawal-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/OFL.txt"
+  },
+  {
+    "family": "changa",
+    "file": "changa.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/changa/Changa%5Bwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/changa/OFL.txt"
+  },
+  {
+    "family": "lateef",
+    "file": "lateef.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/lateef/Lateef-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/lateef/OFL.txt"
+  },
+  {
+    "family": "scheherazadenew",
+    "file": "scheherazadenew.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/scheherazadenew/ScheherazadeNew-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/scheherazadenew/OFL.txt"
+  },
+  {
+    "family": "arefruqaa",
+    "file": "arefruqaa.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/arefruqaa/ArefRuqaa-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/arefruqaa/OFL.txt"
+  },
+  {
+    "family": "reemkufi",
+    "file": "reemkufi.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/reemkufi/ReemKufi%5Bwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/reemkufi/OFL.txt"
+  },
+  {
+    "family": "lalezar",
+    "file": "lalezar.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/lalezar/Lalezar-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/lalezar/OFL.txt"
+  },
+  {
+    "family": "lemonada",
+    "file": "lemonada.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/lemonada/Lemonada%5Bwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/lemonada/OFL.txt"
+  },
+  {
+    "family": "mada",
+    "file": "mada.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/mada/Mada%5Bwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/mada/OFL.txt"
+  },
+  {
+    "family": "inter",
+    "file": "inter.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt"
+  },
+  {
+    "family": "lato",
+    "file": "lato.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/OFL.txt"
+  },
+  {
+    "family": "oswald",
+    "file": "oswald.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/OFL.txt"
+  },
+  {
+    "family": "raleway",
+    "file": "raleway.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/raleway/Raleway%5Bwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/raleway/OFL.txt"
+  },
+  {
+    "family": "merriweather",
+    "file": "merriweather.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/merriweather/Merriweather%5Bopsz%2Cwdth%2Cwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/merriweather/OFL.txt"
+  },
+  {
+    "family": "playfairdisplay",
+    "file": "playfairdisplay.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/OFL.txt"
+  },
+  {
+    "family": "bebasneue",
+    "file": "bebasneue.ttf",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/OFL.txt"
+  }
+]

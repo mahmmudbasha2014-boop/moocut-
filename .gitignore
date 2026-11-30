@@ -1,0 +1,11 @@
+.gradle/
+**/build/
+**/.cxx/
+local.properties
+*.log
+visual/
+*.p12
+*.jks
+*.keystore
+*.enc
+p_*.txt

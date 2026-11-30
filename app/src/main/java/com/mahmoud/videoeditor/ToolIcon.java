@@ -1,0 +1,39 @@
+package com.mahmoud.videoeditor;
+
+import android.content.Context;
+import android.graphics.*;
+import android.view.View;
+
+/** Bottom tool bar item: a drawn icon with an Arabic label. Unavailable tools are dimmed and marked soon. */
+public class ToolIcon extends View {
+ public static final int TRIM=0,CAPTIONS=1,TEXT=2,FILTER=3,MASK=4,BG=5,SPEED=6,AUDIO=7,EXPORT=8,FRAME=9;
+ public final int kind,panel; public final String label;
+ private boolean selected;
+ private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final float d=getResources().getDisplayMetrics().density;
+ public ToolIcon(Context c,int kind,String label,int panel){super(c);this.kind=kind;this.label=label;this.panel=panel;}
+ public boolean available(){return panel>=0;}
+ public void setSelected2(boolean s){selected=s;invalidate();}
+ @Override protected void onMeasure(int w,int h){setMeasuredDimension((int)(68*d),(int)(66*d));}
+ @Override protected void onDraw(Canvas c){
+  int color=!available()?0xff64748b:selected?0xff67e8f9:0xffe2e8f0;
+  if(selected){p.setStyle(Paint.Style.FILL);p.setColor(0x22000000+0x0e7490);c.drawRoundRect(3*d,2*d,getWidth()-3*d,getHeight()-2*d,10*d,10*d,p);}
+  p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2*d);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+  float cx=getWidth()/2f,cy=19*d,r=10*d;
+  switch(kind){
+   case TRIM:c.drawCircle(cx-5*d,cy+6*d,3.5f*d,p);c.drawCircle(cx+5*d,cy+6*d,3.5f*d,p);c.drawLine(cx-3*d,cy+3*d,cx+6*d,cy-9*d,p);c.drawLine(cx+3*d,cy+3*d,cx-6*d,cy-9*d,p);break;
+   case CAPTIONS:{RectF b=new RectF(cx-r-1*d,cy-r+2*d,cx+r+1*d,cy+r-2*d);c.drawRoundRect(b,3*d,3*d,p);p.setStyle(Paint.Style.FILL);p.setTextSize(9*d);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);c.drawText("CC",cx,cy+3.5f*d,p);break;}
+   case TEXT:p.setStyle(Paint.Style.FILL);p.setTextSize(24*d);p.setTypeface(Typeface.SERIF);p.setTextAlign(Paint.Align.CENTER);c.drawText("T",cx,cy+8*d,p);break;
+   case FILTER:c.drawCircle(cx-4*d,cy-3*d,6*d,p);c.drawCircle(cx+4*d,cy-3*d,6*d,p);c.drawCircle(cx,cy+4*d,6*d,p);break;
+   case MASK:{RectF b=new RectF(cx-r,cy-r,cx+r,cy+r);p.setPathEffect(new DashPathEffect(new float[]{4*d,3*d},0));c.drawRoundRect(b,3*d,3*d,p);p.setPathEffect(null);c.drawCircle(cx,cy,5.5f*d,p);break;}
+   case BG:c.drawCircle(cx,cy-4*d,4.5f*d,p);c.drawArc(new RectF(cx-9*d,cy+2*d,cx+9*d,cy+20*d),200,140,false,p);c.drawLine(cx-10*d,cy-10*d,cx+10*d,cy+10*d,p);break;
+   case SPEED:c.drawArc(new RectF(cx-r,cy-r+3*d,cx+r,cy+r+3*d),180,180,false,p);c.drawLine(cx,cy+3*d,cx+6*d,cy-5*d,p);c.drawLine(cx-r,cy+3*d,cx+r,cy+3*d,p);break;
+   case AUDIO:{Path q=new Path();q.moveTo(cx-9*d,cy-3*d);q.lineTo(cx-4*d,cy-3*d);q.lineTo(cx+1*d,cy-8*d);q.lineTo(cx+1*d,cy+8*d);q.lineTo(cx-4*d,cy+3*d);q.lineTo(cx-9*d,cy+3*d);q.close();c.drawPath(q,p);c.drawArc(new RectF(cx+1*d,cy-6*d,cx+11*d,cy+6*d),-50,100,false,p);break;}
+   case FRAME:{c.drawRoundRect(new RectF(cx-6*d,cy-r,cx+6*d,cy+r),2*d,2*d,p);c.drawLine(cx-r,cy-4*d,cx-r,cy+4*d,p);c.drawLine(cx+r,cy-4*d,cx+r,cy+4*d,p);break;}
+   case EXPORT:c.drawLine(cx-r,cy+2*d,cx-r,cy+r,p);c.drawLine(cx-r,cy+r,cx+r,cy+r,p);c.drawLine(cx+r,cy+r,cx+r,cy+2*d,p);c.drawLine(cx,cy+4*d,cx,cy-r,p);c.drawLine(cx,cy-r,cx-5*d,cy-r+5*d,p);c.drawLine(cx,cy-r,cx+5*d,cy-r+5*d,p);break;
+  }
+  p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTypeface(Typeface.DEFAULT);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(11*d);
+  c.drawText(label,cx,43*d,p);
+  if(!available()){p.setTextSize(9*d);c.drawText("قريبًا",cx,56*d,p);}
+ }
+}

@@ -1,0 +1,102 @@
+# Android editor handoff (Mahmoud, Redmi Note 11, Android 13)
+State at 2026-11-24 ~11:42 Cairo. Project dir was /tmp/android-foundation (ephemeral). Source ZIP excludes build output and tooling.
+- 0.3: delivered to user, installed+opened (user msg 2026-11-23 22:48). Private Drive file 1c14iTrugmanH29vkfR9xcut25wM_N__p. Recovery artifact: keep.
+- 0.4 candidate (manual title overlay): built, tested on host, NOT delivered. Folded into 0.5 source.
+- 0.5 candidate (this ZIP): new TrimBar view (draggable start/end handles + playhead, synced to numeric fields), home state that hides the editor until a video is loaded, "+ مشروع جديد" entry. 12 host tests pass (4 ModelStore incl. real model with MODEL_TEST_FILE, 6 Visual, 2 TrimBar). Lint 0 errors. Not delivered.
+- NOT verified on any phone: video decode/playback, trim, export, save, audio, ASR, title/caption overlay. User said he could not figure out the UI; that is not a pass or fail of media.
+- Roadmap (user: ~5 features/day target, usability first, CapCut as ref): bottom tool bar with panels (trim/captions/text/filter/quality), play/pause + timecode over preview, whole-screen layout without scroll form, split, speed, volume, then multi-clip. No fake controls; label unavailable tools.
+- Constraints: no spending, store publication, external accounts, outreach. Delivery via parent over WhatsApp; APK >25MB can't go to Drive via old path; Drive link route used for 0.3 (parent handles). No INTERNET permission; model ggml-tiny.bin imported separately (sha256 be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21, ~78MB, from huggingface ggerganov/whisper.cpp).
+- Build: JDK17, Gradle 8.13, Android SDK 35, NDK 27.2.12479018, CMake 3.22.1, whisper.cpp; `gradle --offline assembleDebug lintDebug testDebugUnitTest`. See README.md.
+
+## Update 11:50 (successor agent)
+- Toolchain rebuilt in /tmp/android-tooling (JDK17.0.21, Gradle 8.13, SDK35, NDK27.2, CMake3.22.1; ephemeral). Baseline 0.5 built and 12 tests passed.
+- 0.6 candidate source: one-screen editor. Top: title, new-project button, status, video preview (170dp), play/pause + timecode, trim bar; middle: panel for selected tool; bottom tool bar (قص / ترجمة / نص / فلتر / تصدير). Panels reuse existing controls. Play respects trim range. Host tests + lint pass; loaded editor with a real video not rendered; not run on a phone.
+- SIGNING: rebuilt in new box => new debug keystore => APK NOT update-compatible with 0.3 (cert 5eaf0cf1...6de1). Original key is in the old build box only.
+- WISHLIST_user_2026-11-23.md = user's full requested feature list (10 sections + priorities). It is the overall requirement; stage, do not drop.
+
+## Update 12:22 (0.7 candidate, source only)
+- Import-appears fix attempt: VideoView sits in a FrameLayout with an ImageView still frame on top (MediaMetadataRetriever frame, latest-wins on a background executor). Frame is shown on load, while scrubbing/dragging handles and when paused; the video surface shows only while playing. Error listener on VideoView shows a message instead of the system dialog. Metadata line shows WxH.
+- Thumbnail timeline: 10 frames extracted in background drawn in TrimBar, dimmed outside trim range. Touch on mid-track now scrubs the playhead (preview frame + timecode).
+- Renamed visible app label and home title to "moocut" (package com.mahmoud.videoeditor unchanged). versionCode 6, 0.7-experimental.
+- Root cause of the user's "video not shown" report is NOT confirmed. Hypothesis: VideoView surface not drawing on his device; unverified. Host tests cannot decode video. 12 tests + lint pass.
+
+## Update 12:27 (0.7 candidate, async load)
+- load() now runs metadata read on a background thread (loadId guards stale results, interrupted on re-pick/destroy). Errors: missing duration, too short, URI permission denied (SecurityException), unreadable; failed import leaves previously loaded video (or home) intact with a status message. Blocked while exporting/saving/transcribing/importing model.
+- Frame retriever reused on single executor, released on destroy.
+- Tests: LoadFlowTest (3: success flow with shadowed retriever, unreadable stays home, stale load ignored). Host only. No real Android run (no KVM here).
+
+## Update 13:21 (icons)
+- Bottom bar is now a horizontally scrollable row of drawn icons + Arabic labels (ToolIcon): قص، كابشن (CC)، نص (T)، فلتر، ماسك، إزالة خلفية، سرعة، صوت، تصدير. Mask/background removal/speed/audio are dimmed with "قريبًا" and tapping only shows a status message (not functional).
+- Roadmap guard (user 13:18): >5 features/day and AI features welcome; AI must run on device unless user approves external processing; no paid APIs/uploads without approval. Candidates: on-device background removal (ML Kit/MediaPipe segmentation, check license/size), auto captions (whisper tiny already), noise reduction (RNNoise), TTS via Android TextToSpeech (offline Arabic voice availability to verify).
+- Core import repair still unconfirmed on device; do not ship cosmetic-only release.
+- Source now versionCode 7 / 0.7.1-experimental (0.7 signed held build, code 6, lacks icons).
+
+## Update 13:26 (0.7.2 source, internal)
+- Export-time options added (compile/lint/host tests only, never run on a phone): speed 0.5/1/1.5/2x (blocks caption/title when speed!=1), volume mute/50/100/150%, aspect original/9:16/1:1/16:9 (crop to fill), rotation 0/90/180/270, quality 480/720/1080. New tool icons: سرعة, صوت, أبعاد enabled. Preview does not reflect these.
+- Dated plan delivered to user as images (moocut-plan-1..3.png). Targets: phase1 Thu 26 Nov, multi-clip 10 Dec, text/stickers 24 Dec, audio 7 Jan 2027, filters/transitions 21 Jan 2027, AI feasibility 24 Dec, advanced no date.
+
+## Update 16:11
+- Panels 5-7 (speed, aspect/rotate/quality, volume) now rendered on host (visual/panel5-7.png), inspected. Preview area is black in host renders (no real video).
+- New RealMediaParseTest: parses real mp4s from /tmp/media (generate with ffmpeg: 1280x720 h264+aac 6s, 720x1280 h264 no audio 4s) using media3 Mp4Extractor under Robolectric. Verifies container/track/duration parsing only; no decoding, no MediaMetadataRetriever, no VideoView, no Android.
+- 16:13 showFrame(): if the first frame can't be read, it now retries with OPTION_CLOSEST then getFrameAtTime(), and if still null shows an Arabic status message instead of a silent black preview. Host build/tests/lint pass; never run on a phone.
+
+## Update 18:40 (0.7.3 / code 9, internal) CapCut-style UI step
+User: "I want the same CapCut interface". Changes: option selectors are now chip rows (speed, volume, aspect, rotation, quality, plus any setting()), preview 240dp, round play button + timecode row, compact "change video" button. Host render only. Still form-like: trim has number fields, captions/title panels have forms, TrimBar has no centered playhead, no undo/redo, no multi-track timeline. Not run on a phone.
+- 18:43 chips now equal-width in one row (all fit at 1080x2400 host viewport), shorter ratio labels, preview 190dp, shorter notes. Trim panel got "ابدأ من هنا"/"انتهي هنا" buttons (set start/end from the last scrubbed or playing position); number fields remain. Host-only.
+
+## Update 23:47 (0.7.4 / code 10, internal)
+Buttons restyled (rounded, cyan primary for export/save, disabled state), text/title panel compacted (inline size/color/position chips, shorter notes, preview shrinks to 130dp on text/caption/filter panels, 200dp elsewhere) so everything fits above the tool bar at 1080x2400 host viewport. Host render only; never on a phone. Still form-like: trim number fields, caption panel, export panel text; no centered playhead/multi-track/undo.
+
+## Update 23:52 (0.7.5 / code 11, internal)
+Top row in editor: small "change video" button (right) and cyan "تصدير" shortcut (left, opens export panel); status text 13sp. Host render only. Remaining: caption panel redesign, centered playhead/multi-track/undo, real device/import verification.
+
+## Update 23:58 (0.7.6 / code 12, internal)
+Stage 1 of approved design started: TrimBar is now a centered-playhead timeline (fixed playhead, strip scrolls under it, ruler ticks, drag on strip = scrub, drag trim handles). 36dp per second. TrimBarTest rewritten for it; host tests pass. Render viewed (panel1). Not done: split-at-playhead, undo/redo, tool-specific bottom bars, text/audio tracks, captions redesign. Not tested on a device.
+
+## Update 06:50 25 Nov: offline device-test prep
+app/src/androidTest: FixtureSmokeTest (3 staged fixtures in assets). Checks MediaMetadataRetriever duration/size/frame decode on a device. Compiled (assembleDebugAndroidTest ok), NEVER run. Not covered: system picker, content:// import, VideoView, export. Firebase Test Lab is deprecated (shuts down 30 Sep 2027); nothing uploaded or created.
+
+## Update 08:05 25 Nov (0.7.7 / code 13, internal)
+Import hardening: picked video is copied into app cache (work-*.mp4, cleaned after 24h) and all preview/frames/export use that private file URI, not the provider content:// URI. Original untouched. Motivation: possible cause of "imported video not shown" (provider streaming/seek limits) — UNCONFIRMED, host-only, not run on a phone. Cost: copy time and cache space for large videos.
+
+## Update 09:55 25 Nov (0.7.8 / code 14, internal)
+Undo/redo for the trim range (start/end), buttons next to the play button, history cleared on loading a video; UndoTest passes (host). Commit points: handle drag release, "ابدأ/انتهي من هنا" buttons. Typing in the number fields is not yet recorded. Text/caption changes not covered. Real split into multiple segments NOT done: export/captions/title are built around one start-end range, so multi-segment needs a pipeline change (sequence of clipped items, overlay timing) and is its own task.
+
+## Update 13:35 25 Nov (0.7.9 / code 15, internal)
+"Delete a middle part" (holes): cut panel button marks hole start/end at the playhead; Segments.keep (pure, SegmentsTest) computes pieces. Export with holes uses a media3 Composition of clipped items (one per piece) with title overlay at composition level (title times = output timeline). Blocked with Arabic message when captions or speed != 1x are set. Preview plays the whole range (holes only in export). Host: compiled, SegmentsTest passes, render viewed. The Composition export path has NEVER run (no device; Robolectric cannot run Transformer). Not built: visual holes on the timeline, undo of holes via the history buttons (own "رجّع آخر حذف" button).
+
+## Update 13:40 (0.7.10 / code 16, internal)
+Preview skips deleted parts (playTick seeks past a hole, up to ~100ms may still play at the boundary). Segments.skip unit-tested. Still unverified on a device: playback seeking, hole export Composition, import copy.
+
+## Update 26 Nov 09:55 (0.7.11 / code 17, internal)
+Preview alignment: VideoView is now centered in its frame. Reason: user's phone screenshot (25 Nov 14:20, old 0.6-style build) showed a portrait video box small and pushed to the right edge; VideoView sizes to the video aspect ratio and, with the default start gravity in an RTL layout, sits at the right. Plausible cause, not verified; host tests cannot render a real VideoView.
+
+## Update 26 Nov 18:20 (0.7.12 / code 18, internal)
+Timeline now draws deleted parts (dark block with red X and edges) and a purple text bar under the strip for the title span (only when no holes, since title times follow the output). TrimBar.setHoles/setTitleSpan. Test fixture shows a sample hole 11-14s. Host render viewed. Title bar not rendered in a test image yet (fixture has no title). Device-unverified.
+
+## Update 27 Nov 09:55 (0.7.13 / code 19, internal)
+Fixed clipped text bar under the timeline (strip height reduced a bit, bar fully visible). New TrimBarTest.titleBarAndHolesRender writes visual/trimbar-title.png. Host render viewed. Device-unverified.
+
+## Signing (27 Nov 23:40)
+New release key (no secrets here). Cert SHA-256 389aedd468b6ac1fcee4bf0e51bfc8d7fc4a77c3b0064b90e4a01b66477725e1, alias moocut, PKCS12.
+Keystore encrypted (MCS1|salt16|nonce12|AES-256-GCM, PBKDF2-SHA256 600k, AAD "moocut-signing-v1") in his Drive: moocut-signing.enc id 1XvmEM10zN-9jUYJ8xWMX4GzSOMkDNiZH.
+Passphrase: vault login "moocut: كلمة سر مفتاح توقيع التطبيق (Drive moocut-signing.enc)".
+APK in Drive: moocut-0.7.13-experimental.apk id 1XnFOAxRll__vBoQgI7b8URTU_2JM1vKB. Not update-compatible with old 5eaf0cf1 installs. Never run on a device.
+
+## 0.7.14 (28 Nov 00:08)
+From his phone recording of 0.7.13: preview height now ~34% of screen (22% on caption/text/filter panels), status line cleared on panel switch. Drive APK id 1IPnDiwl5GmXhuXy4jMgf78eXtGbRf8y2, same signer 389aedd4.
+
+## 0.7.15 (28 Nov 00:16)
+Preview player replaced: VideoView -> TexVideo (MediaPlayer+TextureView) because recording 2 of 0.7.13 showed black preview while playing. Drive id 1CmrfaaeDnU3vKB2-mdaMripj2CY6aL8c. Untested on device.
+
+## 0.8.0 (28 Nov 05:05)
+Logo from user (res/drawable-nodpi/logo_home.png, adaptive launcher icon mipmap-anydpi-v26 + legacy mipmaps, home screen logo). Trim UX: buttons "قص البداية هنا"/"قص النهاية هنا", selected-range line, status confirmations. Captions: in-app hash-verified model download (INTERNET permission added). Mask: MaskOverlay (circle/rounded/heart) export-only. Drive APK id 1oggjKkDGnTiVfKwnac9rQUQJWQ3fuZUr. Nothing run on a device.
+
+## 0.9.0 (28 Nov 18:34)
+Logo 64dp; mask live preview (MaskView) + shorter names; split at playhead (splits list, scissors tab on active trim panel splits, "قسّم هنا", "احذف الجزء ده" adds hole); export duration readout; captions: 12 presets (CaptionStyles, StyledCaptionOverlay, CaptionPreview), 11 Arabic OFL fonts; filters 10 presets with live preview (TexVideo.setColorMatrix) + export effects; 6 templates. Drive id 1exBe7jmvYOvlfblkmUGEfRgJgXDrbJom. Host-only.
+
+## 0.10.0 (29 Nov 10:04)
+Clips: split cuts the clip list (clipList = range minus holes, cut at splits, ordered by `order`); moveClip reorder; preview plays in new order; export Composition in order. Audio: music file picker (MUSIC=13), mixed via 2nd sequence, volume 25/50/100. Speed blocked with split/music. Transitions NOT built (media3 1.5.1 has none built in). ClipsTest added. Drive id 1G9Y9cGebkvVUVeYpff2sRuhHTIjscRTF. Host only.
+
+## 0.11.0 (30 Nov)
+FadeOverlay dip-to-black (fadeSpin in filters panel). Drive id 1a-xjpYxWrBWUGbG23uTHeE2rhDgWqj38, vc25. Not a true crossfade. Computer-verified only.
