@@ -57,4 +57,31 @@ public class EditorDeviceTest {
    Thread.sleep(1000);
   }
  }
+
+ private void shot(String name) throws Exception {
+  try(java.io.InputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("screencap -p /sdcard/Download/"+name))){while(in.read()>=0){}}
+  Thread.sleep(700);
+ }
+ private static android.view.View findText(android.view.View v,String t){
+  if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().contains(t))return v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findText(g.getChildAt(i),t);if(r!=null)return r;}}
+  return null;
+ }
+ /** Drives the real screens: deliver a picked video, wait for the editor, press the export button, wait for the save button. */
+ @Test public void uiOpenAndExportThroughScreens() throws Exception {
+  File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor screen did not appear after picking a video",exp[0]);
+   Thread.sleep(2500);shot("ui_editor.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   boolean saved=false;
+   for(int i=0;i<180&&!saved;i++){Thread.sleep(500);final boolean[] vis={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");vis[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});saved=vis[0];}
+   shot("ui_after_export.png");
+   Assert.assertTrue("export did not finish (save button never appeared)",saved);
+  }
+ }
 }

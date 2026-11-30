@@ -41,6 +41,8 @@ jobs:
           script: |
             ./gradlew -Pci connectedDebugAndroidTest --no-daemon || echo FAILED > /tmp/inst_failed
             adb pull /sdcard/Download/home.png home.png || true
+            adb pull /sdcard/Download/ui_editor.png ui_editor.png || true
+            adb pull /sdcard/Download/ui_after_export.png ui_after_export.png || true
             adb exec-out screencap -p > screen_end.png || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -50,6 +52,8 @@ jobs:
             app/build/reports/androidTests
             app/build/outputs/androidTest-results
             home.png
+            ui_editor.png
+            ui_after_export.png
             screen_end.png
       - name: Fail if emulator tests failed
         run: test ! -f /tmp/inst_failed
