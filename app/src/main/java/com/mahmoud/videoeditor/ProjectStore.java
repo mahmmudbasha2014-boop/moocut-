@@ -27,6 +27,7 @@ final class ProjectStore {
     final ArrayList<long[]> cues = new ArrayList<>();
     final ArrayList<String> cueText = new ArrayList<>();
     int opacityPct = 100;
+    int featherPct = 30;
     int filterPos = 0;
     int maskPos = 0;
     int speedPos = 1;
@@ -67,6 +68,7 @@ final class ProjectStore {
       }
       o.put("cues", cu);
       o.put("opacityPct", opacityPct);
+      o.put("featherPct", featherPct);
       o.put("filterPos", filterPos);
       o.put("maskPos", maskPos);
       o.put("speedPos", speedPos);
@@ -110,6 +112,7 @@ final class ProjectStore {
           p.cueText.add(c.optString("t"));
         }
       p.opacityPct = o.optInt("opacityPct", 100);
+      p.featherPct = o.optInt("featherPct", 30);
       p.filterPos = o.optInt("filterPos");
       p.maskPos = o.optInt("maskPos");
       p.speedPos = o.optInt("speedPos", 1);

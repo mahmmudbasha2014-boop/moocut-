@@ -59,6 +59,49 @@ public class EditorDeviceTest {
  }
 
  /** The circle mask must leave the corners black in the exported file. */
+ @Test public void maskFeatherReachesExportedFile() throws Exception {
+  // Circle mask with soft edges: the boundary must fade through many intermediate pixels instead of one hard step.
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"feather.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"ماسك");Assert.assertNotNull("mask tool",b);b.performClick();});
+   Thread.sleep(900);
+   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"دائرة");Assert.assertNotNull("circle chip",c);c.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{Assert.assertNotNull("feather label",findShownText(a.getWindow().getDecorView(),"نعومة الحواف: ٣٠٪"));a.applyMaskFeather(60);});
+   Thread.sleep(900);shot("ui_mask_feather.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   Bitmap b=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
+   Assert.assertNotNull("no frame in the feathered export",b);
+   int w=b.getWidth(),h=b.getHeight();
+   double centre=luma(b,w/2,h/2);
+   double corner=luma(b,2,2);
+   Assert.assertTrue("centre is black ("+centre+"), the mask ate the picture",centre>40);
+   Assert.assertTrue("corner is not black ("+corner+")",corner<20);
+   double lo=centre*0.15,hi=centre*0.85;
+   int mid=0;
+   for(int x=0;x<w;x++){double l=luma(b,x,h/2);if(l>lo&&l<hi)mid++;}
+   b.recycle();
+   Assert.assertTrue("edge is still a hard step: only "+mid+" gradual pixels across the boundary",mid>=8);
+  }
+ }
  @Test public void maskReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();

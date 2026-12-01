@@ -4,12 +4,14 @@ import android.graphics.*;
 import androidx.media3.common.util.Size;
 import androidx.media3.effect.BitmapOverlay;
 
-/** Shape mask for export: a frame-sized black layer with a transparent hole in the chosen shape. 1 circle, 2 rounded rectangle, 3 heart. */
+/** Shape mask for export: a frame-sized black layer with a transparent hole in the chosen shape, with soft edges. 1 circle, 2 rounded rectangle, 3 heart. */
 @androidx.media3.common.util.UnstableApi
 public final class MaskOverlay extends BitmapOverlay {
   private final int kind;
+  private final int featherPct;
   private Bitmap bitmap;
-  public MaskOverlay(int kind) { this.kind = kind; }
+  public MaskOverlay(int kind) { this(kind, 0); }
+  public MaskOverlay(int kind, int featherPct) { this.kind = kind; this.featherPct = featherPct; }
 
   static Path shape(int kind, float w, float h) {
     float cx = w / 2f, cy = h / 2f, m = Math.min(w, h);
@@ -33,14 +35,22 @@ public final class MaskOverlay extends BitmapOverlay {
     return p;
   }
 
-  @Override public void configure(Size size) {
-    int w = Math.max(16, size.getWidth()), h = Math.max(16, size.getHeight());
-    bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-    Canvas c = new Canvas(bitmap);
+  /** Black everywhere except the shape. featherPct 0 is a hard edge; higher values fade the edge out gradually. */
+  static Bitmap render(int kind, int featherPct, int w, int h) {
+    w = Math.max(16, w); h = Math.max(16, h);
+    Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+    Canvas c = new Canvas(b);
     c.drawColor(Color.BLACK);
     Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG);
+    float f = Math.max(0, Math.min(100, featherPct)) / 100f;
+    if (f > 0.001f) clear.setMaskFilter(new BlurMaskFilter(Math.max(1f, f * 0.25f * Math.min(w, h)), BlurMaskFilter.Blur.NORMAL));
     clear.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
     c.drawPath(shape(kind, w, h), clear);
+    return b;
+  }
+
+  @Override public void configure(Size size) {
+    bitmap = render(kind, featherPct, size.getWidth(), size.getHeight());
     super.configure(size);
   }
 

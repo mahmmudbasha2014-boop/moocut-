@@ -92,7 +92,9 @@ public class MainActivity extends Activity {
  long[] segAt(long pos){long a=bar.startMs(),b=bar.endMs();for(long s:splits){if(s<=pos&&s>a)a=s;if(s>pos&&s<b)b=s;}return new long[]{a,b};}
  void splitHere(){if(duration<=0||source==null)return;long pos=lastHeadMs;if(pos<=bar.startMs()+100||pos>=bar.endMs()-100){status.setText("حرّك المؤشر (الخط الأبيض) لمكان جوه الفيديو، بعيد عن البداية والنهاية، وبعدين اضغط قسّم.");return;}for(long s:splits)if(Math.abs(s-pos)<100){status.setText("فيه قسم هنا بالفعل.");return;}splits.add(pos);java.util.Collections.sort(splits);refreshSegment();status.setText("اتقسم الفيديو عند "+clock(pos)+" ("+(splits.size()+1)+" أجزاء). الجزء اللي عليه المؤشر عليه إطار أزرق. اضغط «احذف الجزء ده» لو عايز تشيله.");}
  void deleteSegment(){if(duration<=0||source==null)return;if(splits.isEmpty()){status.setText("قسّم الفيديو الأول (اضغط ✂ قسّم هنا)، وبعدين اختار الجزء واحذفه.");return;}long[] sg=segAt(lastHeadMs);if(sg[1]-sg[0]<100)return;for(long[] h:holes)if(h[0]<=sg[0]&&h[1]>=sg[1]){status.setText("الجزء ده محذوف بالفعل.");return;}holes.add(new long[]{sg[0],sg[1]});discardOutput();updateHoleUi();updateTitleSpan();status.setText("اتحذف الجزء من "+clock(sg[0])+" لـ "+clock(sg[1])+". المعاينة بتتخطّاه والتصدير بيشيله. «رجّع آخر حذف» تحت لو غيرت رأيك.");} Spinner maskSpin; MaskView maskView; Runnable settingHook;
- void refreshMask(){if(maskView!=null&&maskSpin!=null)maskView.set(maskSpin.getSelectedItemPosition(),video.videoW(),video.videoH());}
+ void refreshMask(){if(maskView!=null&&maskSpin!=null)maskView.set(maskSpin.getSelectedItemPosition(),featherPct,video.videoW(),video.videoH());}
+ /** Soft edge width for the mask, 0 (hard) to 100 (very soft). Keeps the slider and label in sync when a project is restored. */
+ void applyMaskFeather(int pct){featherPct=Math.max(0,Math.min(100,pct));if(featherBar!=null)featherBar.setProgress(featherPct);if(featherLabel!=null)featherLabel.setText("نعومة الحواف: "+featherPct+"٪");refreshMask();}
  void updateTrimInfo(){if(trimInfo==null)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);trimInfo.setText("الجزء المختار: من "+seconds(r.startMs)+" إلى "+seconds(r.endMs)+" ثانية ("+seconds(r.endMs-r.startMs)+" ثانية)");}catch(Exception e){trimInfo.setText("");}}
  private void applyTrim(String[] v){syncing=true;start.setText(v[0]);end.setText(v[1]);syncing=false;try{TrimRange r=TrimRange.parse(v[0],v[1],duration);bar.setRange(r.startMs,r.endMs);bar.setPlayhead(r.startMs);lastHeadMs=r.startMs;showFrame(r.startMs);}catch(Exception ignored){}updateTrimInfo();discardOutput();}
  void undoTrim(){if(undoSt.isEmpty())return;redoSt.push(committed);committed=undoSt.pop();applyTrim(committed);updateHistoryButtons();}
@@ -205,7 +207,14 @@ public class MainActivity extends Activity {
  musicVol=setting(panels[7],"مستوى الموسيقى",new String[]{"٢٥٪","٥٠٪","١٠٠٪"});musicVol.setSelection(1);
  panels[7].addView(text("الموسيقى بتبدأ مع أول الفيديو وبتتقص عند آخره، وبتتخلط مع صوت الفيديو. الملف بيفضل على الموبايل، مفيش رفع. مش بتظهر في المعاينة.",13,0xff94a3b8));
  ratioSpin=setting(panels[6],"أبعاد الفيديو",new String[]{"الأصلي","٩:١٦","١:١","١٦:٩"});rotSpin=setting(panels[6],"تدوير",new String[]{"بدون","٩٠°","١٨٠°","٢٧٠°"});qualSpin=setting(panels[6],"الجودة",new String[]{"٤٨٠","٧٢٠","١٠٨٠"});qualSpin.setSelection(1);panels[6].addView(text("بتظهر في الملف المُصدَّر مش في المعاينة. ١٠٨٠ ممكن يبطّأ أو يفشل.",13,0xff94a3b8));
- box=panels[8];maskSpin=setting(panels[8],"شكل الماسك",new String[]{"بدون","دائرة","مربع مدور","قلب"});settingHook=this::refreshMask;panels[8].addView(text("الفيديو بيظهر جوه الشكل والباقي أسود. الشكل بيظهر في المعاينة وفي الملف المُصدَّر.",13,0xff94a3b8));
+ box=panels[8];maskSpin=setting(panels[8],"شكل الماسك",new String[]{"بدون","دائرة","مربع مدور","قلب"});settingHook=this::refreshMask;
+  featherLabel=text("نعومة الحواف: ٣٠٪",13,0xffcbd5e1);panels[8].addView(featherLabel);
+  featherBar=new SeekBar(this);featherBar.setMax(100);featherBar.setProgress(featherPct);panels[8].addView(featherBar,new LinearLayout.LayoutParams(-1,dp(40)));
+  featherBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){featherPct=Math.max(0,Math.min(100,v));if(featherLabel!=null)featherLabel.setText("نعومة الحواف: "+featherPct+"٪");refreshMask();if(fromUser&&!exporting&&!saving)discardOutput();}
+   public void onStartTrackingTouch(android.widget.SeekBar sb){}
+   public void onStopTrackingTouch(android.widget.SeekBar sb){}});
+  panels[8].addView(text("الفيديو بيظهر جوه الشكل والباقي أسود. نعومة الحواف بتخلّي الحد يدوب في الأسود بدل ما يبقى قاطع. الشكل بيظهر في المعاينة وفي الملف المُصدَّر.",13,0xff94a3b8));
  box=panels[9];
   opacityLabel=text("شفافية المقطع: ١٠٠٪",15,0xffcbd5e1);box.addView(opacityLabel);
   opacityBar=new SeekBar(this);opacityBar.setMax(100);opacityBar.setProgress(100);box.addView(opacityBar,new LinearLayout.LayoutParams(-1,dp(40)));
@@ -317,6 +326,7 @@ public class MainActivity extends Activity {
  private Button topExport; private boolean inlineSettings=false;
  private LinearLayout homeScreen,toolBarWrap,panelSheet; private Button changeBtn,closeBtn;
  private SeekBar opacityBar; private TextView opacityLabel; private int opacityPct=100;
+ private SeekBar featherBar; private TextView featherLabel; private int featherPct=30;
  private android.widget.Switch bgSwitch; private Spinner bgColorSpin; private SeekBar bgTolBar; private TextView bgTolLabel,bgInfo;
  private android.widget.Switch bgPerson; private CutoutOverlay cutout;
  private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private final Runnable saveTask=()->saveProject();
@@ -372,7 +382,7 @@ public class MainActivity extends Activity {
   p.durationMs=duration;p.startMs=bar.startMs();p.endMs=bar.endMs();
   p.splits.addAll(splits);p.holes.addAll(holes);p.order.addAll(order);
   for(CaptionOverlay.Cue c:cues){p.cues.add(new long[]{c.startMs,c.endMs});p.cueText.add(c.text);}
-  p.opacityPct=opacityPct;p.filterPos=filter.getSelectedItemPosition();p.maskPos=maskSpin.getSelectedItemPosition();
+  p.opacityPct=opacityPct;p.featherPct=featherPct;p.filterPos=filter.getSelectedItemPosition();p.maskPos=maskSpin.getSelectedItemPosition();
   p.speedPos=speedSpin.getSelectedItemPosition();p.volPos=volSpin.getSelectedItemPosition();
   p.ratioPos=ratioSpin.getSelectedItemPosition();p.rotPos=rotSpin.getSelectedItemPosition();p.qualPos=qualSpin.getSelectedItemPosition();
   p.titleText=titleText.getText().toString();p.titleStart=titleStart.getText().toString();p.titleEnd=titleEnd.getText().toString();
@@ -414,7 +424,7 @@ public class MainActivity extends Activity {
    opacityPct=Math.max(0,Math.min(100,p.opacityPct));
    if(opacityBar!=null)opacityBar.setProgress(opacityPct);
    if(opacityLabel!=null)opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");
-   filter.setSelection(p.filterPos);maskSpin.setSelection(p.maskPos);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
+   filter.setSelection(p.filterPos);maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
    ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
@@ -489,7 +499,7 @@ public class MainActivity extends Activity {
    if(cutout!=null)overlays.add(cutout);
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<long[]> sgs=clipList();for(int q=0;q<sgs.size();q++){cum+=(sgs.get(q)[1]-sgs.get(q)[0])*1000L;if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
-   if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition()));
+   if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
    if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(cues,capFace,capStyle));
    if(titleRange!=null){int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0,-0.76f};
     CaptionOverlay.Style style=new CaptionOverlay.Style(sizes[titleSize.getSelectedItemPosition()],colors[titleColor.getSelectedItemPosition()],titleBackground.isChecked(),places[titlePosition.getSelectedItemPosition()]);
