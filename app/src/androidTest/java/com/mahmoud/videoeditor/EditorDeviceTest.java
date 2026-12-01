@@ -83,6 +83,19 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"أبيض وأسود");Assert.assertNotNull("black-and-white chip",c);c.performClick();});
    Thread.sleep(900);
    shot("ui_filter_mono.png");
+   // the still frame in the preview must grey out too, not just the exported file
+   final float[] prev={-1f};
+   s.onActivity((MainActivity a)->{
+    android.view.View decor=a.getWindow().getDecorView();
+    android.view.View frame=a.videoFrame;
+    android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(decor.getWidth(),decor.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+    decor.draw(new android.graphics.Canvas(bmp));
+    Assert.assertNotNull("preview frame missing",frame);int[] loc=new int[2];frame.getLocationOnScreen(loc);
+    long sum=0;int n=0;
+    for(int y=loc[1]+frame.getHeight()/3;y<loc[1]+frame.getHeight()*2/3;y+=4)for(int x=loc[0]+frame.getWidth()/3;x<loc[0]+frame.getWidth()*2/3;x+=4){int px=bmp.getPixel(x,y);int rr=(px>>16)&255,gg=(px>>8)&255,bb=px&255;sum+=Math.abs(rr-gg)+Math.abs(gg-bb);n++;}
+    prev[0]=n==0?-1f:(float)sum/n;
+   });
+   Assert.assertTrue("preview still colourful after picking black-and-white ("+prev[0]+")",prev[0]>=0f&&prev[0]<20f);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull("export tab",b);b.performClick();});
    Thread.sleep(700);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
