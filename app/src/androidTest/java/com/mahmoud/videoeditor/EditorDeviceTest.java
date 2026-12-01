@@ -150,6 +150,84 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Typing a title must put bright text pixels on the exported frame. */
+ @Test public void titleReachesExportedFile() throws Exception {
+  final File in=stage("red_blue.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"titled.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("اختبار العنوان");});
+   Thread.sleep(400);
+   shot("ui_title.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
+   Assert.assertNotNull("could not read a frame",f);
+   int w=f.getWidth(),h=f.getHeight(),bright=0;
+   for(int y=0;y<h/3;y+=2)for(int x=0;x<w;x+=2){int p=f.getPixel(x,y);int l=(((p>>16)&255)*299+((p>>8)&255)*587+(p&255)*114)/1000;if(l>200)bright++;}
+   f.recycle();
+   Assert.assertTrue("no title text in the top of the exported frame (bright pixels: "+bright+")",bright>60);
+  }
+ }
+
+ /** A dark fade at the start must make the first exported frame darker than the middle. */
+ @Test public void fadeReachesExportedFile() throws Exception {
+  final File in=stage("red_blue.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"faded.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"فلتر");Assert.assertNotNull("filter tool",t);t.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"بين الأجزاء + البداية والنهاية");Assert.assertNotNull("fade chip",c);c.performClick();});
+   Thread.sleep(400);
+   shot("ui_fade.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap f0=r.getFrameAtTime(60000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
+   Assert.assertNotNull("could not read the first frame",f0);
+   int w=f0.getWidth(),h=f0.getHeight();
+   int p0=f0.getPixel(w/2,h/2);f0.recycle();
+   int l0=(((p0>>16)&255)*299+((p0>>8)&255)*587+(p0&255)*114)/1000;
+   MediaMetadataRetriever r2=new MediaMetadataRetriever();r2.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap f1=r2.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);r2.release();
+   int p1=f1.getPixel(w/2,h/2);f1.recycle();
+   int l1=(((p1>>16)&255)*299+((p1>>8)&255)*587+(p1&255)*114)/1000;
+   Assert.assertTrue("start of the export is not faded (luma "+l0+" vs middle "+l1+")",l0*2<l1);
+  }
+ }
+
  /** Isolates the on-device segmenter: it must find a person in the fixture frame at all. */
  @Test public void cutoutSegmenterFindsPerson() throws Exception {
   final File in=stage("person.mp4");
@@ -541,6 +619,12 @@ public class EditorDeviceTest {
  private static android.view.View findDesc(android.view.View v,String d){
   if(d.contentEquals(v.getContentDescription()==null?"":v.getContentDescription()))return v;
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findDesc(g.getChildAt(i),d);if(r!=null)return r;}}
+  return null;
+ }
+ /** The title input, found by its hint so the start/end time fields are not touched. */
+ private static android.widget.EditText titleField(android.view.View v){
+  if(v instanceof android.widget.EditText&&String.valueOf(((android.widget.EditText)v).getHint()).contains("اكتب العنوان"))return (android.widget.EditText)v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.widget.EditText r=titleField(g.getChildAt(i));if(r!=null)return r;}}
   return null;
  }
  /** A clickable Button whose label is exactly this text, so status sentences that quote the label do not match. */
