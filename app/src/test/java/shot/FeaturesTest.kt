@@ -53,4 +53,38 @@ class FeaturesTest {
     assertEquals("2.0 GB", Core.humanSize(2L * 1024 * 1024 * 1024))
     assertEquals("", Core.humanSize(0))
   }
+
+  @Test fun siteNames() {
+    assertEquals("YouTube", Core.hostOf("https://www.youtube.com/watch?v=abc"))
+    assertEquals("YouTube", Core.hostOf("https://youtu.be/abc"))
+    assertEquals("YouTube", Core.hostOf("https://m.youtube.com/watch?v=abc"))
+    assertEquals("TikTok", Core.hostOf("https://vm.tiktok.com/ZMabc/"))
+    assertEquals("Instagram", Core.hostOf("https://www.instagram.com/reel/x/"))
+    assertEquals("Facebook", Core.hostOf("https://fb.watch/abc/"))
+    assertEquals("X", Core.hostOf("https://x.com/u/status/1"))
+    assertEquals("X", Core.hostOf("https://mobile.twitter.com/u/status/1"))
+    assertEquals("example.org", Core.hostOf("https://example.org/v/1"))
+    assertEquals("", Core.hostOf("not a link"))
+  }
+
+  @Test fun qualityLabels() {
+    assertEquals("أفضل جودة", Core.modeLabel(0, true))
+    assertEquals("1080", Core.modeLabel(1, true))
+    assertEquals("720", Core.modeLabel(2, false))
+    assertEquals("480", Core.modeLabel(3, true))
+    assertEquals("MP3", Core.modeLabel(4, true))
+    assertEquals("صوت", Core.modeLabel(4, false))
+  }
+
+  @Test fun filesFilterAndSort() {
+    fun m(n: String, k: Int, s: Long) = Core.Media(android.net.Uri.parse("content://x/" + n), n, s, k)
+    val all = listOf(m("c.mp4", 0, 300), m("a.mp3", 1, 100), m("b.jpg", 2, 200))
+    assertEquals(3, Core.filterMedia(all, "", -1, Core.SORT_NEW).size)
+    assertEquals(listOf("a.mp3"), Core.filterMedia(all, "", 1, Core.SORT_NEW).map { it.name })
+    assertEquals(listOf("b.jpg"), Core.filterMedia(all, "B.J", -1, Core.SORT_NEW).map { it.name })
+    assertEquals(listOf("c.mp4", "b.jpg", "a.mp3"), Core.filterMedia(all, "", -1, Core.SORT_BIG).map { it.name })
+    assertEquals(listOf("b.jpg", "a.mp3", "c.mp4"), Core.filterMedia(all, "", -1, Core.SORT_OLD).map { it.name })
+    assertEquals(listOf("a.mp3", "b.jpg", "c.mp4"), Core.filterMedia(all, "", -1, Core.SORT_NAME).map { it.name })
+    assertEquals(0, Core.filterMedia(all, "zzz", -1, Core.SORT_NEW).size)
+  }
 }

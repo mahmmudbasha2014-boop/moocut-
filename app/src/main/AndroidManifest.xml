@@ -8,6 +8,7 @@
   <queries><package android:name="app.mahmoud.matubeengine.a"/><package android:name="app.mahmoud.matubeengine.b"/></queries>
   <application android:label="matube" android:icon="@mipmap/ic_launcher" android:supportsRtl="true" android:extractNativeLibs="true" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https"/><data android:scheme="http"/><data android:host="youtu.be"/><data android:host="www.youtube.com"/><data android:host="m.youtube.com"/><data android:host="www.tiktok.com"/><data android:host="vm.tiktok.com"/><data android:host="www.facebook.com"/><data android:host="fb.watch"/><data android:host="www.instagram.com"/><data android:host="x.com"/><data android:host="twitter.com"/></intent-filter>

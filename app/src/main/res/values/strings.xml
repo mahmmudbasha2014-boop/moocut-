@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="sc_paste">لصق وتحميل</string>
+  <string name="sc_paste_long">الصق رابط من الحافظة وحمّله</string>
+  <string name="sc_dl">التنزيلات</string>
+  <string name="sc_dl_long">افتح التنزيلات</string>
+  <string name="sc_files">ملفاتي</string>
+  <string name="sc_files_long">افتح ملفاتي</string>
+</resources>

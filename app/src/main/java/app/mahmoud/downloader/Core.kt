@@ -85,7 +85,8 @@ object Core {
   @Volatile var engineStatus = "جاري تجهيز المحرك..."
   @Volatile var ready = false
   @Volatile var hasFfmpeg = false
-  private val pool = Executors.newFixedThreadPool(2)
+  @Volatile var threads = 2
+  @Volatile private var pool: java.util.concurrent.ExecutorService = Executors.newFixedThreadPool(2)
   private val initPool = Executors.newSingleThreadExecutor()
   private val main = Handler(Looper.getMainLooper())
   private lateinit var app: Application
@@ -155,6 +156,10 @@ object Core {
     if (loaded) return
     app = c.applicationContext as Application
     loaded = true
+    try {
+      val t = prefs(c).getInt("threads", 2).coerceIn(1, 3)
+      if (t != threads) { threads = t; pool = Executors.newFixedThreadPool(t) }
+    } catch (_: Throwable) {}
     try {
       val a = JSONArray(prefs(c).getString("items", "[]"))
       for (k in 0 until a.length()) { val it = Item.from(a.getJSONObject(k)); if (it.state == "queued" || it.state == "running") { it.state = "failed"; it.error = "التطبيق اتقفل قبل ما التحميل يخلص" }; items.add(it) }
@@ -229,6 +234,39 @@ object Core {
 
   fun activeCount() = synchronized(this) { items.count { it.state == "queued" || it.state == "running" } }
 
+  /** Changes how many downloads run at the same time (1-3). Ones already running finish on the old pool. */
+  fun setConcurrency(c: Context, n: Int) {
+    val v = n.coerceIn(1, 3)
+    if (v == threads) return
+    val old = pool
+    threads = v
+    pool = Executors.newFixedThreadPool(v)
+    old.shutdown()
+    prefs(c).edit().putInt("threads", v).apply()
+    changed()
+  }
+
+  /** Free space where downloads land, in bytes. 0 when unknown. */
+  fun freeBytes(): Long {
+    return try {
+      val d = app.getExternalFilesDir(null) ?: return 0L
+      val st = android.os.StatFs(d.absolutePath)
+      st.availableBlocksLong * st.blockSizeLong
+    } catch (_: Throwable) { 0L }
+  }
+
+  /** Queues every failed or canceled download again. Returns how many were re-queued. */
+  fun retryAll(c: Context): Int {
+    val bad = synchronized(this) { items.filter { it.state == "failed" || it.state == "canceled" } }
+    var n = 0
+    bad.forEach { it ->
+      val u = it.url; val m = it.mode; val p = it.playlist
+      delete(c, it, false)
+      if (enqueue(c, listOf(u), m, p) == 0) n++
+    }
+    return n
+  }
+
   fun summary(): Pair<String, Int> {
     val act = synchronized(this) { items.filter { it.state == "queued" || it.state == "running" } }
     if (act.isEmpty()) return Pair("", -1)
@@ -244,6 +282,8 @@ object Core {
     if (it.state == "canceled") return
     if (!ready) { fail(it, "المحرك لسه مجهزش. اقفل التطبيق وافتحه تاني وجرب."); return }
     if (wifiOnlyBlocked(app)) { fail(it, "وضع «واي فاي فقط» شغال وانت على بيانات الموبايل. افتح الواي فاي أو طفّي الوضع من الإعدادات وبعدين اضغط إعادة."); return }
+    val free = freeBytes()
+    if (free in 1..(200L * 1024 * 1024)) { fail(it, "المساحة قربت تخلص (" + humanSize(free) + " فاضل). امسح شوية ملفات وجرب تاني."); return }
     it.state = "running"; changed()
     val dir = File(app.getExternalFilesDir(null), "tmp/${it.id}").apply { mkdirs() }
     try {
@@ -431,6 +471,54 @@ object Core {
   /** One downloaded media file shown in the files tab. kind: 0 video, 1 audio, 2 image. */
   class Media(val uri: Uri, val name: String, val size: Long, val kind: Int)
 
+  const val SORT_NEW = 0
+  const val SORT_OLD = 1
+  const val SORT_BIG = 2
+  const val SORT_NAME = 3
+
+  /** Files tab: filter by kind (-1 all, 0 video, 1 audio, 2 image) and by name, then sort. Input is newest first. */
+  fun filterMedia(all: List<Media>, query: String, kind: Int, sort: Int): List<Media> {
+    val q = query.trim().lowercase()
+    val picked = all.filter { (kind < 0 || it.kind == kind) && (q.isEmpty() || it.name.lowercase().contains(q)) }
+    return when (sort) {
+      SORT_OLD -> picked.reversed()
+      SORT_BIG -> picked.sortedByDescending { it.size }
+      SORT_NAME -> picked.sortedBy { it.name.lowercase() }
+      else -> picked
+    }
+  }
+
+  /** Human name of the site a link came from, for the download cards. */
+  fun hostOf(url: String): String {
+    val h = try { java.net.URI(url.trim()).host?.lowercase() ?: "" } catch (_: Throwable) { "" }
+    val n = h.removePrefix("www.").removePrefix("m.").removePrefix("mobile.")
+    return when {
+      n.endsWith("youtube.com") || n == "youtu.be" -> "YouTube"
+      n.endsWith("tiktok.com") -> "TikTok"
+      n.endsWith("instagram.com") -> "Instagram"
+      n.endsWith("facebook.com") || n == "fb.watch" -> "Facebook"
+      n == "x.com" || n.endsWith("twitter.com") -> "X"
+      n.endsWith("vimeo.com") -> "Vimeo"
+      n.endsWith("dailymotion.com") -> "Dailymotion"
+      n.endsWith("soundcloud.com") -> "SoundCloud"
+      n.endsWith("snapchat.com") -> "Snapchat"
+      n.endsWith("pinterest.com") -> "Pinterest"
+      n.endsWith("twitch.tv") -> "Twitch"
+      n.endsWith("reddit.com") -> "Reddit"
+      n.isBlank() -> ""
+      else -> n
+    }
+  }
+
+  /** Short label for the quality the download was asked for. */
+  fun modeLabel(mode: Int, full: Boolean): String = when (mode) {
+    4 -> if (full) "MP3" else "صوت"
+    1 -> "1080"
+    2 -> "720"
+    3 -> "480"
+    else -> "أفضل جودة"
+  }
+
   fun humanSize(b: Long): String {
     if (b <= 0) return ""
     val u = arrayOf("B", "KB", "MB", "GB")
@@ -474,6 +562,14 @@ object Core {
     val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(app, CH) else Notification.Builder(app)
     b.setSmallIcon(if (ok) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
       .setContentTitle(if (ok) "تم التحميل ✔" else "فشل التحميل").setContentText(if (ok) it.title else it.error.take(80)).setContentIntent(pi).setAutoCancel(true)
+    if (ok && it.uris.isNotEmpty()) {
+      try {
+        val play = android.app.PendingIntent.getActivity(app, (it.id.hashCode() and 0x7fffff) + 1000,
+          Intent(app, Player::class.java).putExtra("uri", it.uris[0]).putExtra("title", it.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+          android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        b.addAction(Notification.Action.Builder(null, "تشغيل", play).build())
+      } catch (_: Throwable) {}
+    }
     nm.notify((it.id.hashCode() and 0x7fffff) + 10, b.build())
   }
 }

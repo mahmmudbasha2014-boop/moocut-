@@ -57,6 +57,14 @@ class Main : Activity() {
   private var curClip: String? = null
   private var tab = 0
   private var dirty = false
+  private lateinit var filesSearch: EditText
+  private lateinit var filesPlaceholder: TextView
+  private lateinit var filesChips: LinearLayout
+  private var filesQuery = ""
+  private var filesKind = -1
+  private var filesSort = Core.SORT_NEW
+  private var filesLimit = 60
+  private lateinit var threadsTxt: TextView
 
   private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
   private val redHi = Color.parseColor("#FF5252")
@@ -113,6 +121,11 @@ class Main : Activity() {
     setContentView(root)
     handleIntent(intent)
     show(if (intent.getIntExtra("tab", 0) == 1) 2 else 0)
+    when (intent.getStringExtra("shortcut")) {
+      "paste" -> window.decorView.post { pasteFromClipboard() }
+      "files" -> show(4)
+      "dl" -> show(2)
+    }
   }
 
   // ---------- pages ----------
@@ -201,11 +214,62 @@ class Main : Activity() {
   // ---------- files tab ----------
   private fun buildFiles() {
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(10)) }
+    filesSearch = EditText(this).apply {
+      setSingleLine(true); textSize = 14f; background = round(Color.WHITE, 18); setPadding(dp(12), 0, dp(14), 0)
+      val icon = resources.getDrawable(R.drawable.ic_search, null).mutate()
+      icon.setTint(Color.parseColor("#AAAAAA")); icon.setBounds(0, 0, dp(18), dp(18))
+      setCompoundDrawablesRelative(icon, null, null, null); compoundDrawablePadding = dp(8)
+      addTextChangedListener(object : android.text.TextWatcher {
+        override fun afterTextChanged(s: android.text.Editable?) {
+          filesQuery = s?.toString().orEmpty(); filesLimit = 60
+          if (this@Main::filesPlaceholder.isInitialized) filesPlaceholder.visibility = if (filesQuery.isEmpty()) View.VISIBLE else View.GONE
+          renderFiles()
+        }
+        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+      })
+    }
+    val searchWrap = FrameLayout(this)
+    searchWrap.addView(filesSearch, FrameLayout.LayoutParams(-1, dp(42)))
+    filesPlaceholder = TextView(this).apply {
+      text = "ابحث باسم الملف"; textSize = 14f; setTextColor(Color.parseColor("#999999")); gravity = Gravity.CENTER_VERTICAL
+      setPaddingRelative(dp(44), 0, dp(14), 0); isClickable = false
+    }
+    searchWrap.addView(filesPlaceholder, FrameLayout.LayoutParams(-1, dp(42)))
+    col.addView(searchWrap, LinearLayout.LayoutParams(-1, dp(42)))
+    filesChips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(4)) }
+    col.addView(filesChips)
     filesHead = TextView(this).apply { setPadding(dp(6), dp(4), dp(6), dp(8)); setTextColor(Color.DKGRAY); textSize = 13f }
     col.addView(filesHead)
     filesGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     col.addView(filesGrid)
     filesPane = ScrollView(this).apply { addView(col); visibility = View.GONE }
+  }
+
+  private fun sortName() = when (filesSort) {
+    Core.SORT_OLD -> "الأقدم"
+    Core.SORT_BIG -> "الأكبر"
+    Core.SORT_NAME -> "الاسم"
+    else -> "الأحدث"
+  }
+
+  private fun renderChips() {
+    filesChips.removeAllViews()
+    val types = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    listOf("الكل" to -1, "فيديو" to 0, "صوت" to 1, "صور" to 2).forEach { (n, k) ->
+      types.addView(pill(n, 0, filesKind == k, 32) { filesKind = k; filesLimit = 60; renderFiles() }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+    }
+    filesChips.addView(types, LinearLayout.LayoutParams(-1, -2))
+    val sortRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    sortRow.addView(pill("الترتيب: " + sortName(), R.drawable.ic_tune, false, 32) { pickSort() }, LinearLayout.LayoutParams(dp(150), dp(34)).apply { setMargins(dp(2), dp(6), dp(2), 0) })
+    filesChips.addView(sortRow, LinearLayout.LayoutParams(-1, -2))
+  }
+
+  private fun pickSort() {
+    val opts = arrayOf("الأحدث", "الأقدم", "الأكبر حجمًا", "الاسم")
+    AlertDialog.Builder(this).setTitle("ترتيب الملفات").setSingleChoiceItems(opts, filesSort) { d, i ->
+      filesSort = i; filesLimit = 60; d.dismiss(); renderFiles()
+    }.show()
   }
 
   private fun mediaCell(m: Core.Media, w: Int): View {
@@ -232,17 +296,28 @@ class Main : Activity() {
   }
 
   private fun renderFiles() {
+    renderChips()
     val all = Core.gallery(this)
-    val total = all.sumOf { it.size }
-    filesHead.text = if (all.isEmpty()) "مفيش ملفات لسه. اللي تحمّله هيظهر هنا." else "${all.size} ملف • ${Core.humanSize(total)} • اضغط مطولًا على أي ملف للمشاركة أو المسح"
+    val shown = Core.filterMedia(all, filesQuery, filesKind, filesSort)
+    val total = shown.sumOf { it.size }
+    val free = Core.freeBytes()
+    filesHead.text = when {
+      all.isEmpty() -> "مفيش ملفات لسه. اللي تحمّله هيظهر هنا."
+      shown.isEmpty() -> "مفيش نتايج للبحث أو الفلتر ده."
+      else -> "${shown.size} ملف • ${Core.humanSize(total)}" + (if (free > 0) " • فاضي على التليفون ${Core.humanSize(free)}" else "") + " • اضغط مطولًا على أي ملف للمشاركة أو المسح"
+    }
     filesGrid.removeAllViews()
-    if (all.isEmpty()) return
+    if (shown.isEmpty()) return
     val w = (resources.displayMetrics.widthPixels - dp(20)) / 3
-    all.take(120).chunked(3).forEach { rowItems ->
+    val page = shown.take(filesLimit)
+    page.chunked(3).forEach { rowItems ->
       val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
       rowItems.forEach { m -> r.addView(mediaCell(m, w), LinearLayout.LayoutParams(0, -2, 1f)) }
       repeat(3 - rowItems.size) { r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
       filesGrid.addView(r)
+    }
+    if (shown.size > page.size) {
+      filesGrid.addView(pill("عرض المزيد (${shown.size - page.size})", R.drawable.ic_folder, false, 40) { filesLimit += 60; renderFiles() }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
     }
   }
 
@@ -293,8 +368,15 @@ class Main : Activity() {
     c4.addView(pill("فتح إعدادات التطبيق", R.drawable.ic_tune) { try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {} }, LinearLayout.LayoutParams(-1, dp(44)))
     c4.addView(pill("إعدادات توفير البطارية", R.drawable.ic_bolt, false) { try { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) {} }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
     col.addView(c4, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+    val c5 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+    c5.addView(TextView(this).apply { text = "عدد التحميلات في نفس الوقت"; setTypeface(null, Typeface.BOLD); textSize = 15f })
+    threadsTxt = TextView(this).apply { textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(4), 0, dp(6)) }
+    c5.addView(threadsTxt)
+    c5.addView(pill("تغيير عدد التحميلات المتزامنة", R.drawable.ic_tune, false, 44) { pickThreads() }, LinearLayout.LayoutParams(-1, dp(44)))
+    col.addView(c5, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
     col.addView(TextView(this).apply { text = "matube $ver • للاستخدام الشخصي فقط • الملفات بتتحفظ في المعرض (Movies/matube و Music/matube و Pictures/matube)"; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(16), 0, 0) })
+    col.addView(TextView(this).apply { text = "المساحة الفاضلة على التليفون: " + Core.humanSize(Core.freeBytes()).ifEmpty { "غير معروفة" }; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(6), 0, 0) })
     setPane = ScrollView(this).apply { addView(col); visibility = View.GONE }
   }
 
@@ -363,7 +445,10 @@ class Main : Activity() {
   // ---------- lifecycle / intents ----------
   override fun onResume() { super.onResume(); Core.listener = { schedule() }; refresh() }
   override fun onPause() { super.onPause(); Core.listener = null }
-  override fun onNewIntent(i: Intent) { super.onNewIntent(i); handleIntent(i); if (i.getIntExtra("tab", 0) == 1) show(2) }
+  override fun onNewIntent(i: Intent) {
+    super.onNewIntent(i); handleIntent(i); if (i.getIntExtra("tab", 0) == 1) show(2)
+    when (i.getStringExtra("shortcut")) { "paste" -> window.decorView.post { pasteFromClipboard() }; "files" -> show(4); "dl" -> show(2) }
+  }
 
   override fun onWindowFocusChanged(has: Boolean) {
     super.onWindowFocusChanged(has)
@@ -419,6 +504,7 @@ class Main : Activity() {
   private fun refresh() {
     val full = Core.engineInstalled(this)
     engState.text = Core.engineStatus
+    if (this::threadsTxt.isInitialized) threadsTxt.text = "بيحمّل ${Core.threads} في نفس الوقت" + (if (Core.threads == 1) " • أهدى للنت" else if (Core.threads >= 3) " • أسرع بس بياخد نت أكتر" else " • متوازن")
     engCard.text = if (full) "المحرك الكامل مفعّل ✔ (MP3 وجودة 1080/720 بالدمج)" else "النسخة الأساسية شغالة. لتفعيل MP3 وجودة 1080 ثبّت التطبيقين «matube engine 1» و«matube engine 2» من درايف، وبعدين اضغط الزر."
     engBtn.visibility = if (full) View.GONE else View.VISIBLE
     val active = Core.activeCount()
@@ -432,6 +518,11 @@ class Main : Activity() {
     if (tab != 2) return
     dlList.removeAllViews()
     val snap = synchronized(Core) { ArrayList(Core.items) }
+    val bad = snap.count { it.state == "failed" || it.state == "canceled" }
+    if (bad > 0) dlList.addView(pill("إعادة كل اللي فشل ($bad)", R.drawable.ic_retry, true, 42) {
+      val n = Core.retryAll(this)
+      Toast.makeText(this, if (n > 0) "بجرب $n تحميل تاني" else "مفيش حاجة تتعاد", Toast.LENGTH_SHORT).show()
+    }, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(8) })
     if (snap.isEmpty()) dlList.addView(TextView(this).apply { text = "مفيش تنزيلات لسه.\nافتح موقع أو الصق رابط وابدأ."; gravity = Gravity.CENTER; setPadding(dp(16), dp(60), dp(16), 0); setTextColor(Color.GRAY) })
     snap.take(100).forEach { dlList.addView(card(it), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }) }
   }
@@ -441,6 +532,11 @@ class Main : Activity() {
   private fun card(it: Item): View {
     val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = round(Color.WHITE, 14) }
     c.addView(TextView(this).apply { text = it.title; maxLines = 2; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#222222")) })
+    val host = Core.hostOf(it.url)
+    c.addView(TextView(this).apply {
+      text = (if (host.isEmpty()) "" else host + " • ") + Core.modeLabel(it.mode, Core.engineInstalled(this@Main)) + (if (it.playlist) " • قائمة" else "")
+      textSize = 11f; setTextColor(Color.GRAY); setPadding(0, dp(2), 0, 0)
+    })
     fun row(vararg bs: View) = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; bs.forEach { b -> addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(8), dp(3), 0) }) } }
     when (it.state) {
       "queued" -> { c.addView(TextView(this).apply { text = "في الانتظار..."; setTextColor(Color.GRAY) }); c.addView(row(btn("إلغاء", false, R.drawable.ic_cancel) { Core.cancel(it) })) }
@@ -478,8 +574,23 @@ class Main : Activity() {
     } catch (e: Exception) { Toast.makeText(this, "مقدرتش أشارك الملف", Toast.LENGTH_SHORT).show() }
   }
 
-  private fun confirmDelete(it: Item) {
-    AlertDialog.Builder(this).setMessage("تمسح الملف من التليفون كمان؟")
+  private fun pickThreads() {
+    val opts = arrayOf("1 • أهدى للنت", "2 • متوازن (الافتراضي)", "3 • أسرع")
+    AlertDialog.Builder(this).setTitle("عدد التحميلات في نفس الوقت").setSingleChoiceItems(opts, Core.threads - 1) { d, i ->
+      Core.setConcurrency(this, i + 1); d.dismiss(); refresh()
+    }.show()
+  }
+
+  /** Launcher shortcut: read the clipboard and open the download sheet for the link in it. */
+  private fun pasteFromClipboard() {
+    val t = try { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() } catch (_: Throwable) { null }
+    val us = t?.let { s -> urlRe.findAll(s).map { it.value }.toList() } ?: emptyList()
+    if (us.isEmpty()) { Toast.makeText(this, "مفيش رابط في الحافظة. انسخ رابط الأول وجرب تاني.", Toast.LENGTH_SHORT).show(); return }
+    clipUrlSeen = us[0]
+    if (us.size > 1) enqueueMany(us) else sheet(us[0], us[0])
+  }
+
+  private fun confirmDelete(it: Item) {    AlertDialog.Builder(this).setMessage("تمسح الملف من التليفون كمان؟")
       .setPositiveButton("امسح الملف") { _, _ -> Core.delete(this, it, true) }
       .setNeutralButton("من القائمة بس") { _, _ -> Core.delete(this, it, false) }
       .setNegativeButton("إلغاء", null).show()
