@@ -781,6 +781,12 @@ public class EditorDeviceTest {
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.widget.EditText r=titleField(g.getChildAt(i));if(r!=null)return r;}}
   return null;
  }
+ /** The ScrollView that is actually on screen, so a hidden home-screen list is never used. */
+ private static android.widget.ScrollView shownScroll(android.view.View v){
+  if(v instanceof android.widget.ScrollView&&v.isShown())return (android.widget.ScrollView)v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.widget.ScrollView r=shownScroll(g.getChildAt(i));if(r!=null)return r;}}
+  return null;
+ }
  /** Like findText, but only matches views the user can actually see right now. */
  private static android.view.View findShownText(android.view.View v,String t){
   if(v instanceof android.widget.TextView&&v.isShown()&&((android.widget.TextView)v).getText().toString().contains(t))return v;
@@ -818,12 +824,12 @@ public class EditorDeviceTest {
    Thread.sleep(1200);
    // real swipe gestures inside the sheet, bottom-up, like a finger would
    final int[] geo=new int[4];
-   s.onActivity((MainActivity a)->{android.view.View sv=findType(a.getWindow().getDecorView(),android.widget.ScrollView.class);int[] loc=new int[2];sv.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=sv.getWidth();geo[3]=sv.getHeight();});
+   s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());int[] loc=new int[2];sv.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=sv.getWidth();geo[3]=sv.getHeight();});
    Assert.assertTrue("tool sheet not found",geo[3]>0);
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    for(int k=0;k<16;k++){
     final boolean[] more={false};
-    s.onActivity((MainActivity a)->{android.view.View sv=findType(a.getWindow().getDecorView(),android.widget.ScrollView.class);more[0]=sv.canScrollVertically(1);});
+    s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());more[0]=sv.canScrollVertically(1);});
     if(!more[0])break;
     float cx=geo[0]+geo[2]/2f, from=geo[1]+geo[3]*0.88f, to=geo[1]+geo[3]*0.12f;
     long t0=android.os.SystemClock.uptimeMillis();
@@ -833,7 +839,7 @@ public class EditorDeviceTest {
    shot("ui_filters_scrolled.png");
    final int[] m={-1,-1,-1,-1};
    s.onActivity((MainActivity a)->{
-    android.view.View sv=findType(a.getWindow().getDecorView(),android.widget.ScrollView.class);
+    android.view.View sv=shownScroll(a.getWindow().getDecorView());
     android.view.ViewGroup host=(android.view.ViewGroup)((android.widget.ScrollView)sv).getChildAt(0);
     android.view.View last=null;
     for(int i=0;i<host.getChildCount();i++){android.view.View panel=host.getChildAt(i);if(panel.getVisibility()!=android.view.View.VISIBLE)continue;for(int j=0;j<((android.view.ViewGroup)panel).getChildCount();j++){android.view.View c=((android.view.ViewGroup)panel).getChildAt(j);if(c.getVisibility()==android.view.View.VISIBLE)last=c;}}
