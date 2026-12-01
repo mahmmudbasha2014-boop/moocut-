@@ -150,6 +150,90 @@ public class EditorDeviceTest {
   }
  }
 
+ /** A cut edit must be saved as a project and come back when the project is reopened. */
+ @Test public void projectSavesAndReopens() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   // move the playhead and cut the start there
+   final int[] geo=new int[4];
+   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+   float px=geo[0]+geo[2]*0.75f, py=geo[1]+geo[3]/2f;
+   long t1=android.os.SystemClock.uptimeMillis();
+   android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
+   dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
+   for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-72f*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
+   android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-72f,py,0);
+   up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
+   Thread.sleep(700);
+   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"قص البداية هنا");Assert.assertNotNull("cut start button",b);b.performClick();});
+   Thread.sleep(2000);
+   final long[] cut={-1};
+   s.onActivity((MainActivity a)->{cut[0]=a.bar.startMs();});
+   Assert.assertTrue("the start was not cut ("+cut[0]+")",cut[0]>800);
+   // go home: the project must be listed
+   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"رجوع");Assert.assertNotNull("close button",b);b.performClick();});
+   Thread.sleep(1200);
+   shot("ui_projects.png");
+   final android.view.View[] open={null};
+   for(int i=0;i<20&&open[0]==null;i++){Thread.sleep(300);s.onActivity((MainActivity a)->{open[0]=findText(a.getWindow().getDecorView(),"افتح");});}
+   Assert.assertNotNull("no saved project on the home screen",open[0]);
+   s.onActivity((MainActivity a)->{open[0].performClick();});
+   final android.view.View[] again={null};
+   for(int i=0;i<40&&again[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{again[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("the project did not reopen",again[0]);
+   Thread.sleep(2500);
+   final long[] back={-1};
+   s.onActivity((MainActivity a)->{back[0]=a.bar.startMs();});
+   shot("ui_project_reopened.png");
+   Assert.assertEquals("the saved cut did not come back",cut[0],back[0],60);
+  }
+ }
+
+ /** A built-in template must change the export: the reels template must make a portrait file. */
+ @Test public void templateReachesExportedFile() throws Exception {
+  final File in=stage("red_blue.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"tpl.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"قوالب");Assert.assertNotNull("templates tool",t);t.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"قالب ريلز");Assert.assertNotNull("reels template",c);c.performClick();});
+   Thread.sleep(700);
+   final String[] said={""};
+   s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();});
+   Assert.assertTrue("template was not applied: "+said[0],said[0].contains("ريلز"));
+   shot("ui_templates.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap f=r.getFrameAtTime(500000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
+   Assert.assertNotNull("could not read a frame",f);
+   int w=f.getWidth(),h=f.getHeight();f.recycle();
+   Assert.assertTrue("the reels template did not make a portrait file: "+w+"x"+h,h>w);
+  }
+ }
+
  /** Typing a title must put bright text pixels on the exported frame. */
  @Test public void titleReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");

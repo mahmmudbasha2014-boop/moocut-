@@ -1,0 +1,174 @@
+package com.mahmoud.videoeditor;
+
+import android.content.Context;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Projects on disk: one small JSON file per project, so an edit can be reopened later. */
+final class ProjectStore {
+  static final class Project {
+    String id = "";
+    String name = "";
+    String uri = "";
+    String musicUri = "";
+    long updatedAt;
+    long durationMs;
+    long startMs;
+    long endMs;
+    final ArrayList<Long> splits = new ArrayList<>();
+    final ArrayList<long[]> holes = new ArrayList<>();
+    final ArrayList<Long> order = new ArrayList<>();
+    final ArrayList<long[]> cues = new ArrayList<>();
+    final ArrayList<String> cueText = new ArrayList<>();
+    int opacityPct = 100;
+    int filterPos = 0;
+    int maskPos = 0;
+    int speedPos = 1;
+    int volPos = 2;
+    int ratioPos = 0;
+    int rotPos = 0;
+    int qualPos = 0;
+    int titleSize = 1;
+    int titleColor = 0;
+    int titlePos = 0;
+    String titleText = "";
+    String titleStart = "0";
+    String titleEnd = "";
+    boolean titleBg = true;
+
+    JSONObject toJson() throws Exception {
+      JSONObject o = new JSONObject();
+      o.put("id", id);
+      o.put("name", name);
+      o.put("uri", uri);
+      o.put("musicUri", musicUri);
+      o.put("updatedAt", updatedAt);
+      o.put("durationMs", durationMs);
+      o.put("startMs", startMs);
+      o.put("endMs", endMs);
+      JSONArray sp = new JSONArray();
+      for (Long v : splits) sp.put(v);
+      o.put("splits", sp);
+      JSONArray ho = new JSONArray();
+      for (long[] h : holes) ho.put(new JSONArray().put(h[0]).put(h[1]));
+      o.put("holes", ho);
+      JSONArray or = new JSONArray();
+      for (Long v : order) or.put(v);
+      o.put("order", or);
+      JSONArray cu = new JSONArray();
+      for (int i = 0; i < cues.size(); i++) {
+        cu.put(new JSONObject().put("s", cues.get(i)[0]).put("e", cues.get(i)[1]).put("t", cueText.get(i)));
+      }
+      o.put("cues", cu);
+      o.put("opacityPct", opacityPct);
+      o.put("filterPos", filterPos);
+      o.put("maskPos", maskPos);
+      o.put("speedPos", speedPos);
+      o.put("volPos", volPos);
+      o.put("ratioPos", ratioPos);
+      o.put("rotPos", rotPos);
+      o.put("qualPos", qualPos);
+      o.put("titleSize", titleSize);
+      o.put("titleColor", titleColor);
+      o.put("titlePos", titlePos);
+      o.put("titleText", titleText);
+      o.put("titleStart", titleStart);
+      o.put("titleEnd", titleEnd);
+      o.put("titleBg", titleBg);
+      return o;
+    }
+
+    static Project fromJson(JSONObject o) throws Exception {
+      Project p = new Project();
+      p.id = o.optString("id");
+      p.name = o.optString("name");
+      p.uri = o.optString("uri");
+      p.musicUri = o.optString("musicUri", "");
+      p.updatedAt = o.optLong("updatedAt");
+      p.durationMs = o.optLong("durationMs");
+      p.startMs = o.optLong("startMs");
+      p.endMs = o.optLong("endMs", p.durationMs);
+      JSONArray sp = o.optJSONArray("splits");
+      if (sp != null) for (int i = 0; i < sp.length(); i++) p.splits.add(sp.getLong(i));
+      JSONArray ho = o.optJSONArray("holes");
+      if (ho != null)
+        for (int i = 0; i < ho.length(); i++)
+          p.holes.add(new long[] {ho.getJSONArray(i).getLong(0), ho.getJSONArray(i).getLong(1)});
+      JSONArray or = o.optJSONArray("order");
+      if (or != null) for (int i = 0; i < or.length(); i++) p.order.add(or.getLong(i));
+      JSONArray cu = o.optJSONArray("cues");
+      if (cu != null)
+        for (int i = 0; i < cu.length(); i++) {
+          JSONObject c = cu.getJSONObject(i);
+          p.cues.add(new long[] {c.optLong("s"), c.optLong("e")});
+          p.cueText.add(c.optString("t"));
+        }
+      p.opacityPct = o.optInt("opacityPct", 100);
+      p.filterPos = o.optInt("filterPos");
+      p.maskPos = o.optInt("maskPos");
+      p.speedPos = o.optInt("speedPos", 1);
+      p.volPos = o.optInt("volPos", 2);
+      p.ratioPos = o.optInt("ratioPos");
+      p.rotPos = o.optInt("rotPos");
+      p.qualPos = o.optInt("qualPos");
+      p.titleSize = o.optInt("titleSize", 1);
+      p.titleColor = o.optInt("titleColor");
+      p.titlePos = o.optInt("titlePos");
+      p.titleText = o.optString("titleText", "");
+      p.titleStart = o.optString("titleStart", "0");
+      p.titleEnd = o.optString("titleEnd", "");
+      p.titleBg = o.optBoolean("titleBg", true);
+      return p;
+    }
+  }
+
+  static File dir(Context context) {
+    File d = new File(context.getFilesDir(), "projects");
+    if (!d.isDirectory()) d.mkdirs();
+    return d;
+  }
+
+  static void save(Context context, Project p) {
+    try {
+      p.updatedAt = System.currentTimeMillis();
+      File f = new File(dir(context), p.id + ".json");
+      try (FileOutputStream out = new FileOutputStream(f)) {
+        out.write(p.toJson().toString().getBytes("UTF-8"));
+        out.getFD().sync();
+      }
+    } catch (Exception ignored) {
+      // A failed save must never break editing.
+    }
+  }
+
+  static ArrayList<Project> list(Context context) {
+    ArrayList<Project> out = new ArrayList<>();
+    File[] files = dir(context).listFiles();
+    if (files == null) return out;
+    for (File f : files) {
+      if (!f.getName().endsWith(".json")) continue;
+      try (FileInputStream in = new FileInputStream(f)) {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        int n;
+        while ((n = in.read(b)) > 0) buffer.write(b, 0, n);
+        out.add(Project.fromJson(new JSONObject(new String(buffer.toByteArray(), "UTF-8"))));
+      } catch (Exception ignored) {
+      }
+    }
+    Collections.sort(out, (a, b) -> Long.compare(b.updatedAt, a.updatedAt));
+    return out;
+  }
+
+  static void delete(Context context, String id) {
+    new File(dir(context), id + ".json").delete();
+  }
+
+  private ProjectStore() {}
+}

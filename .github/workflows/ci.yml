@@ -61,6 +61,9 @@ jobs:
             adb pull /sdcard/Download/ui_cutout.png ui_cutout.png || true
             adb pull /sdcard/Download/ui_reorder.png ui_reorder.png || true
             adb pull /sdcard/Download/ui_fade.png ui_fade.png || true
+            adb pull /sdcard/Download/ui_templates.png ui_templates.png || true
+            adb pull /sdcard/Download/ui_project_reopened.png ui_project_reopened.png || true
+            adb pull /sdcard/Download/ui_projects.png ui_projects.png || true
             adb pull /sdcard/Download/ui_title.png ui_title.png || true
             adb pull /sdcard/Download/ui_editor.png ui_editor.png || true
             adb pull /sdcard/Download/ui_after_export.png ui_after_export.png || true
@@ -90,6 +93,9 @@ jobs:
             ui_cutout.png
             ui_reorder.png
             ui_fade.png
+            ui_templates.png
+            ui_project_reopened.png
+            ui_projects.png
             ui_title.png
             ui_editor.png
             ui_after_export.png
