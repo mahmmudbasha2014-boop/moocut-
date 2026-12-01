@@ -95,6 +95,72 @@ public class EditorDeviceTest {
   }
  }
  private static double luma(Bitmap b,int x,int y){int px=b.getPixel(Math.max(0,Math.min(b.getWidth()-1,x)),Math.max(0,Math.min(b.getHeight()-1,y)));return 0.299*((px>>16)&255)+0.587*((px>>8)&255)+0.114*(px&255);}
+ /** Picking 2x speed through the real spinner must halve the exported duration. */
+ @Test public void speedReachesExportedFile() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"fast.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"سرعة");Assert.assertNotNull("speed tool",t);t.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{android.widget.Spinner sp=shownSpinner(a.getWindow().getDecorView());Assert.assertNotNull("speed spinner",sp);Assert.assertTrue("speed spinner has too few options",sp.getCount()>=4);sp.setSelection(3);});
+   Thread.sleep(500);
+   shot("ui_speed.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long d2=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   Assert.assertEquals("2x speed on a 4s clip",2000,d2,600);
+  }
+ }
+
+ /** Muting the clip through the real control must leave the exported file with no audio track. */
+ @Test public void muteReachesExportedFile() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"silent.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{android.widget.Spinner sp=shownSpinner(a.getWindow().getDecorView());Assert.assertNotNull("volume spinner",sp);sp.setSelection(0);});
+   Thread.sleep(500);
+   shot("ui_mute.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   String has=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO);r.release();
+   Assert.assertTrue("exported file still has an audio track (has_audio="+has+")",has==null||"no".equals(has));
+  }
+ }
+
  /** Splitting and deleting a part through the real controls must shorten the exported file by that part. */
  @Test public void splitDeleteReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
@@ -306,6 +372,12 @@ public class EditorDeviceTest {
  private static android.view.View findDesc(android.view.View v,String d){
   if(d.contentEquals(v.getContentDescription()==null?"":v.getContentDescription()))return v;
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findDesc(g.getChildAt(i),d);if(r!=null)return r;}}
+  return null;
+ }
+ /** The first Spinner that is actually on screen, so a test sets the control the user can see. */
+ private static android.widget.Spinner shownSpinner(android.view.View v){
+  if(v instanceof android.widget.Spinner&&v.isShown())return (android.widget.Spinner)v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.widget.Spinner r=shownSpinner(g.getChildAt(i));if(r!=null)return r;}}
   return null;
  }
  private static android.view.View findType(android.view.View v,Class<?> k){
