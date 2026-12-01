@@ -58,6 +58,44 @@ public class EditorDeviceTest {
   }
  }
 
+ /** The two trim fields in the UI must drive the length of the exported file. */
+ @Test public void trimFieldsReachExportedFile() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"trimmed.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{
+    android.view.View lbl=findText(a.getWindow().getDecorView(),"البداية بالثواني");
+    Assert.assertNotNull("start field label",lbl);
+    android.view.ViewGroup col=(android.view.ViewGroup)lbl.getParent();
+    android.widget.EditText e=(android.widget.EditText)col.getChildAt(1);e.setText("1");
+    android.view.View lbl2=findText(a.getWindow().getDecorView(),"النهاية بالثواني");
+    Assert.assertNotNull("end field label",lbl2);
+    android.view.ViewGroup col2=(android.view.ViewGroup)lbl2.getParent();
+    android.widget.EditText e2=(android.widget.EditText)col2.getChildAt(1);e2.setText("3");
+   });
+   Thread.sleep(900);shot("ui_trim_fields.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   Assert.assertEquals("exported length for a 1s-3s trim",2000,d,450);
+  }
+ }
  /** Mean colour spread of a frame; near zero means the frame is grey. */
  private static float colourSpread(File f) throws Exception {
   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
