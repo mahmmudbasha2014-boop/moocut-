@@ -228,7 +228,7 @@ public class MainActivity extends Activity {
    tt.addView(text("فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+" • كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+" • "+asp,11,0xff94a3b8));
    tt.setPadding(dp(12),dp(9),dp(8),dp(9));card.addView(tt,new LinearLayout.LayoutParams(0,-2,1));
    TextView go=text("طبّق",13,0xff00D8F0);go.setPadding(dp(12),dp(10),dp(12),dp(10));card.addView(go);
-   card.setOnClickListener(v->applyTemplate(tn));
+   View.OnClickListener apply=v->applyTemplate(tn);card.setOnClickListener(apply);nm.setOnClickListener(apply);go.setOnClickListener(apply);for(int ci=0;ci<tt.getChildCount();ci++)tt.getChildAt(ci).setOnClickListener(apply);
    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,dp(4),0,dp(4));box.addView(card,cp);
   }
  box=panels[0];

@@ -209,7 +209,7 @@ public class EditorDeviceTest {
    Thread.sleep(2500);
    s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"قوالب");Assert.assertNotNull("templates tool",t);t.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"قالب ريلز");Assert.assertNotNull("reels template",c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"قالب ريلز");Assert.assertNotNull("reels template card on screen",c);c.performClick();});
    Thread.sleep(700);
    final String[] said={""};
    s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();});
@@ -709,6 +709,12 @@ public class EditorDeviceTest {
  private static android.widget.EditText titleField(android.view.View v){
   if(v instanceof android.widget.EditText&&String.valueOf(((android.widget.EditText)v).getHint()).contains("اكتب العنوان"))return (android.widget.EditText)v;
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.widget.EditText r=titleField(g.getChildAt(i));if(r!=null)return r;}}
+  return null;
+ }
+ /** Like findText, but only matches views the user can actually see right now. */
+ private static android.view.View findShownText(android.view.View v,String t){
+  if(v instanceof android.widget.TextView&&v.isShown()&&((android.widget.TextView)v).getText().toString().contains(t))return v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findShownText(g.getChildAt(i),t);if(r!=null)return r;}}
   return null;
  }
  /** A clickable Button whose label is exactly this text, so status sentences that quote the label do not match. */
