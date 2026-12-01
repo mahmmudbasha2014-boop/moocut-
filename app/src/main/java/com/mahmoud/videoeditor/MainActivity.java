@@ -357,7 +357,7 @@ public class MainActivity extends Activity {
   ProjectStore.Project p=new ProjectStore.Project();
   if(projectId==null)projectId=java.util.UUID.randomUUID().toString().substring(0,8);
   p.id=projectId;
-  p.name=projectName==null||projectName.isEmpty()?("مشروع "+new java.text.SimpleDateFormat("d MMM HH:mm",java.util.Locale.US).format(new java.util.Date())):projectName;
+  p.name=projectName==null||projectName.isEmpty()?("مشروع "+new java.text.SimpleDateFormat("d/M HH:mm",java.util.Locale.US).format(new java.util.Date())):projectName;
   p.uri=source.toString();
   p.musicUri=music==null?"":music.toString();
   p.durationMs=duration;p.startMs=bar.startMs();p.endMs=bar.endMs();
@@ -383,7 +383,7 @@ public class MainActivity extends Activity {
    android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(14));g.setColor(0xff141B24);row.setBackground(g);
    LinearLayout texts=new LinearLayout(this);texts.setOrientation(LinearLayout.VERTICAL);
    TextView name=text(p.name,14,Color.WHITE);name.setMaxLines(1);texts.addView(name);
-   String when=new java.text.SimpleDateFormat("d MMM HH:mm",java.util.Locale.US).format(new java.util.Date(p.updatedAt));
+   String when=new java.text.SimpleDateFormat("d/M HH:mm",java.util.Locale.US).format(new java.util.Date(p.updatedAt));
    TextView sub=text(String.format(java.util.Locale.US,"%.1f ثانية • %s",p.durationMs/1000.0,when),11,0xff7C8CA0);texts.addView(sub);
    texts.setPadding(dp(12),dp(8),dp(8),dp(8));row.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
    TextView open=text("افتح",12,0xff00D8F0);open.setPadding(dp(10),dp(8),dp(10),dp(8));open.setOnClickListener(v->openProject(p));row.addView(open);
