@@ -58,6 +58,53 @@ public class EditorDeviceTest {
   }
  }
 
+ private static android.view.View findDesc(android.view.View v,String d){
+  if(d.contentEquals(v.getContentDescription()==null?"":v.getContentDescription()))return v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findDesc(g.getChildAt(i),d);if(r!=null)return r;}}
+  return null;
+ }
+ private static android.view.View findType(android.view.View v,Class<?> k){
+  if(k.isInstance(v))return v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findType(g.getChildAt(i),k);if(r!=null)return r;}}
+  return null;
+ }
+ /** Walks the redesigned screens on the device and proves the bottom tool bar is fully on screen. */
+ @Test public void uiRedesignScreens() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(2000);
+   shot("ui_home.png");
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor screen did not appear after picking a video",exp[0]);
+   Thread.sleep(3000);shot("ui_editor.png");
+   // layout proof: the tool bar sits fully on screen, below the timeline, not on top of it
+   final int[] m={-1,-1,-1,-1,-1};
+   s.onActivity((MainActivity a)->{
+    android.view.View decor=a.getWindow().getDecorView();
+    android.view.View trim=findType(decor,TrimBar.class);
+    android.view.View cut=findDesc(decor,"قص");
+    int[] loc=new int[2];int[] loc2=new int[2];
+    if(trim!=null)trim.getLocationOnScreen(loc);
+    if(cut!=null)cut.getLocationOnScreen(loc2);
+    m[0]=loc[1]+(trim==null?0:trim.getHeight());
+    m[1]=loc2[1];m[2]=loc2[1]+(cut==null?0:cut.getHeight());
+    m[3]=a.getResources().getDisplayMetrics().heightPixels;
+    m[4]=trim==null?0:trim.getHeight();
+   });
+   Assert.assertTrue("timeline bar not laid out",m[4]>0);
+   Assert.assertTrue("timeline ("+m[0]+") overlaps the tool bar ("+m[1]+")",m[0]<=m[1]);
+   Assert.assertTrue("tool bar runs off screen: bottom "+m[2]+" > screen "+m[3],m[2]<=m[3]);
+   // each tool panel, opened by a real click on the real bottom-bar icon
+   String[][] panels={{"كابشن","ui_captions.png"},{"فلتر","ui_filters.png"},{"نص","ui_text.png"},{"ماسك","ui_mask.png"}};
+   for(String[] p:panels){
+    final String d=p[0];
+    s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),d);Assert.assertNotNull("tool icon "+d,b);b.performClick();});
+    Thread.sleep(1200);shot(p[1]);
+   }
+  }
+ }
  private void shot(String name) throws Exception {
   try(java.io.InputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("screencap -p /sdcard/Download/"+name))){while(in.read()>=0){}}
   Thread.sleep(700);

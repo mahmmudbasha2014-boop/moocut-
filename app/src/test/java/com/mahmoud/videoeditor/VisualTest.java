@@ -18,6 +18,20 @@ public class VisualTest {
   for(int pi=0;pi<8;pi++){a.showEditorForTest(pi);org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks();v.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.EXACTLY));v.layout(0,0,1080,2400);Bitmap pb=Bitmap.createBitmap(1080,2400,Bitmap.Config.ARGB_8888);v.draw(new Canvas(pb));try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/panel"+pi+".png")){pb.compress(Bitmap.CompressFormat.PNG,100,f);}}
   a.showEditorForTest(1);org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks();v.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2400,View.MeasureSpec.EXACTLY));v.layout(0,0,1080,2400);v.draw(new Canvas(b));try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/ui-editor-captions.png")){b.compress(Bitmap.CompressFormat.PNG,100,f);}
  }
+ @Test @Config(sdk=28,qualifiers="w320dp-h640dp-mdpi") public void renderAtEmulatorSize()throws Exception{
+  MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+  View v=a.getWindow().getDecorView();int W=320,H=640;
+  new File("/tmp/proj/visual").mkdirs();
+  v.measure(View.MeasureSpec.makeMeasureSpec(W,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(H,View.MeasureSpec.EXACTLY));v.layout(0,0,W,H);
+  Bitmap b=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);v.draw(new Canvas(b));
+  try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/emu-home.png")){b.compress(Bitmap.CompressFormat.PNG,100,f);}
+  for(int pi:new int[]{0,1,3,4}){
+   a.showEditorForTest(pi);org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+   v.measure(View.MeasureSpec.makeMeasureSpec(W,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(H,View.MeasureSpec.EXACTLY));v.layout(0,0,W,H);
+   Bitmap pb=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);v.draw(new Canvas(pb));
+   try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/emu-panel"+pi+".png")){pb.compress(Bitmap.CompressFormat.PNG,100,f);}
+  }
+ }
  @Test public void renderTitleStylesAndTiming()throws Exception{
   java.util.List<CaptionOverlay.Cue> cues=java.util.Collections.singletonList(new CaptionOverlay.Cue(1000,3000,"عنوان عربي تجريبي\nVideo title 123"));
   Bitmap frame=Bitmap.createBitmap(720,1280,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(frame);c.drawColor(0xff164e63);

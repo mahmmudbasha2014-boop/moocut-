@@ -34,14 +34,14 @@ public class TrimBar extends View {
  private float x(long ms){return getWidth()/2f+(ms-Math.max(0,playMs))*ppm();}
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round(Math.max(0,playMs)+(x-getWidth()/2f)/ppm())));}
  private float lastX;
- @Override protected void onMeasure(int w,int h){setMeasuredDimension(View.getDefaultSize(0,w),(int)(108*d));}
+ @Override protected void onMeasure(int w,int h){setMeasuredDimension(View.getDefaultSize(0,w),(int)(84*d));}
  @Override protected void onDraw(Canvas c){
-  float top=26*d,bot=getHeight()-26*d;
+  float top=20*d,bot=getHeight()-20*d;
   if(duration<=0)return;
   float a=x(startMs),b=x(endMs),x0=x(0),x1=x(duration);
   p.setStyle(Paint.Style.FILL);p.setColor(0xff1e293b);c.drawRect(x0,top,x1,bot,p);
   p.setColor(0xff94a3b8);p.setTextSize(10*d);
-  for(long t=0;t<=duration;t+=1000){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;boolean five=t%5000==0;c.drawRect(tx-0.5f*d,five?14*d:19*d,tx+0.5f*d,24*d,p);if(five)c.drawText((t/60000)+":"+String.format("%02d",(t/1000)%60),tx+3*d,13*d,p);}
+  for(long t=0;t<=duration;t+=1000){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;boolean five=t%5000==0;c.drawRect(tx-0.5f*d,five?9*d:14*d,tx+0.5f*d,18*d,p);if(five)c.drawText((t/60000)+":"+String.format("%02d",(t/1000)%60),tx+3*d,8*d,p);}
   if(thumbs!=null&&thumbs.length>0){float tw=(x1-x0)/thumbs.length;Rect dst=new Rect();for(int i=0;i<thumbs.length;i++){if(thumbs[i]==null)continue;dst.set(Math.round(x0+i*tw),(int)top,Math.round(x0+(i+1)*tw),(int)bot);c.drawBitmap(thumbs[i],null,dst,null);}
    p.setColor(0xaa0f172a);c.drawRect(x0,top,a,bot,p);c.drawRect(b,top,x1,bot,p);}else{p.setColor(0xff2c5f5b);c.drawRect(a,top,b,bot,p);}
   p.setColor(0xffffffff);p.setStrokeWidth(2*d);c.drawLine(a,top,b,top,p);c.drawLine(a,bot,b,bot,p);
@@ -52,7 +52,7 @@ public class TrimBar extends View {
   for(long[] h:holes){float hx0=x(h[0]),hx1=x(h[1]);p.setColor(0xcc0f172a);c.drawRect(hx0,top,hx1,bot,p);p.setColor(0xffef4444);p.setStrokeWidth(2*d);c.drawLine(hx0,top,hx1,bot,p);c.drawLine(hx0,bot,hx1,top,p);c.drawRect(hx0-d,top,hx0+d,bot,p);c.drawRect(hx1-d,top,hx1+d,bot,p);}
   if(segA>=0&&segB>segA){float sx0=x(segA),sx1=x(segB);p.setStyle(Paint.Style.STROKE);p.setColor(0xff22d3ee);p.setStrokeWidth(3*d);c.drawRect(sx0+1.5f*d,top+1.5f*d,sx1-1.5f*d,bot-1.5f*d,p);p.setStyle(Paint.Style.FILL);}
   for(long sp:splits){float sx=x(sp);p.setColor(0xff0f172a);c.drawRect(sx-2.5f*d,top-4*d,sx+2.5f*d,bot+4*d,p);p.setColor(0xffffffff);c.drawRect(sx-0.75f*d,top-4*d,sx+0.75f*d,bot+4*d,p);}
-  if(titleA>=0&&titleB>titleA){float tx0=x(Math.max(0,titleA)),tx1=x(Math.min(duration,titleB));float ty=bot+6*d;RectF tr=new RectF(tx0,ty,tx1,ty+16*d);p.setColor(0xff7c3aed);c.drawRoundRect(tr,5*d,5*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);c.drawText("نص",tx0+6*d,ty+12*d,p);}
+  if(titleA>=0&&titleB>titleA){float tx0=x(Math.max(0,titleA)),tx1=x(Math.min(duration,titleB));float ty=bot+4*d;RectF tr=new RectF(tx0,ty,tx1,ty+14*d);p.setColor(0xff7c3aed);c.drawRoundRect(tr,5*d,5*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);c.drawText("نص",tx0+5*d,ty+11*d,p);}
   p.setColor(0xffffffff);float px=getWidth()/2f;c.drawRect(px-d,4*d,px+d,getHeight()-2*d,p);
  }
  @Override public boolean onTouchEvent(MotionEvent e){

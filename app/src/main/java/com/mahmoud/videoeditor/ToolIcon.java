@@ -11,15 +11,23 @@ public class ToolIcon extends View {
  private boolean selected;
  private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
  private final float d=getResources().getDisplayMetrics().density;
- public ToolIcon(Context c,int kind,String label,int panel){super(c);this.kind=kind;this.label=label;this.panel=panel;}
+ public ToolIcon(Context c,int kind,String label,int panel){super(c);this.kind=kind;this.label=label;this.panel=panel;setContentDescription(available()?label:label+" قريبًا");}
  public boolean available(){return panel>=0;}
  public void setSelected2(boolean s){selected=s;invalidate();}
- @Override protected void onMeasure(int w,int h){setMeasuredDimension((int)(68*d),(int)(66*d));}
+ @Override protected void onMeasure(int w,int h){setMeasuredDimension((int)(62*d),(int)(66*d));}
  @Override protected void onDraw(Canvas c){
-  int color=!available()?0xff64748b:selected?0xff67e8f9:0xffe2e8f0;
-  if(selected){p.setStyle(Paint.Style.FILL);p.setColor(0x22000000+0x0e7490);c.drawRoundRect(3*d,2*d,getWidth()-3*d,getHeight()-2*d,10*d,10*d,p);}
+  int accent=0xff00D8F0;
+  int color=!available()?0xff5C6B7C:selected?accent:0xffC2D0E0;
+  if(selected){
+   p.setStyle(Paint.Style.FILL);
+   p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),0x3300D8F0,0x33B000E0,Shader.TileMode.CLAMP));
+   c.drawRoundRect(4*d,3*d,getWidth()-4*d,getHeight()-3*d,12*d,12*d,p);
+   p.setShader(null);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f*d);p.setColor(0x9900D8F0);
+   c.drawRoundRect(4*d,3*d,getWidth()-4*d,getHeight()-3*d,12*d,12*d,p);
+  }
   p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2*d);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
-  float cx=getWidth()/2f,cy=19*d,r=10*d;
+  float cx=getWidth()/2f,cy=20*d,r=10*d;
   switch(kind){
    case TRIM:c.drawCircle(cx-5*d,cy+6*d,3.5f*d,p);c.drawCircle(cx+5*d,cy+6*d,3.5f*d,p);c.drawLine(cx-3*d,cy+3*d,cx+6*d,cy-9*d,p);c.drawLine(cx+3*d,cy+3*d,cx-6*d,cy-9*d,p);break;
    case CAPTIONS:{RectF b=new RectF(cx-r-1*d,cy-r+2*d,cx+r+1*d,cy+r-2*d);c.drawRoundRect(b,3*d,3*d,p);p.setStyle(Paint.Style.FILL);p.setTextSize(9*d);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);c.drawText("CC",cx,cy+3.5f*d,p);break;}
@@ -32,8 +40,9 @@ public class ToolIcon extends View {
    case FRAME:{c.drawRoundRect(new RectF(cx-6*d,cy-r,cx+6*d,cy+r),2*d,2*d,p);c.drawLine(cx-r,cy-4*d,cx-r,cy+4*d,p);c.drawLine(cx+r,cy-4*d,cx+r,cy+4*d,p);break;}
    case EXPORT:c.drawLine(cx-r,cy+2*d,cx-r,cy+r,p);c.drawLine(cx-r,cy+r,cx+r,cy+r,p);c.drawLine(cx+r,cy+r,cx+r,cy+2*d,p);c.drawLine(cx,cy+4*d,cx,cy-r,p);c.drawLine(cx,cy-r,cx-5*d,cy-r+5*d,p);c.drawLine(cx,cy-r,cx+5*d,cy-r+5*d,p);break;
   }
-  p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTypeface(Typeface.DEFAULT);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(11*d);
-  c.drawText(label,cx,43*d,p);
-  if(!available()){p.setTextSize(9*d);c.drawText("قريبًا",cx,56*d,p);}
+  p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTypeface(selected?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(11*d);
+  c.drawText(label,cx,44*d,p);
+  if(!available()){p.setTypeface(Typeface.DEFAULT);p.setTextSize(9*d);c.drawText("قريبًا",cx,56*d,p);}
+  if(selected){p.setColor(accent);c.drawCircle(cx,getHeight()-6*d,1.8f*d,p);}
  }
 }
