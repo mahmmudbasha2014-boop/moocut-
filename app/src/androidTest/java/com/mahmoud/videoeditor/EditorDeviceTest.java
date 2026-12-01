@@ -152,7 +152,7 @@ public class EditorDeviceTest {
    final int[] geo=new int[4];
    s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-   float px=geo[0]+geo[2]*0.75f, py=geo[1]+geo[3]/2f;
+   float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
    android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
    dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
@@ -312,7 +312,7 @@ public class EditorDeviceTest {
    final int[] geo=new int[4];
    s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-   float px=geo[0]+geo[2]*0.75f, py=geo[1]+geo[3]/2f;
+   float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
    android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
    dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
@@ -655,7 +655,7 @@ public class EditorDeviceTest {
    final int[] geo=new int[4];
    s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-   float px=geo[0]+geo[2]*0.75f, py=geo[1]+geo[3]/2f;
+   float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t0=android.os.SystemClock.uptimeMillis();
    // horizontal drag: down at 75% of the bar, move left 40px
    long t1=android.os.SystemClock.uptimeMillis();
@@ -721,7 +721,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"شفافية");Assert.assertNotNull("opacity tool",b);b.performClick();});
    Thread.sleep(900);
    s.onActivity((MainActivity a)->{
-    android.view.View bar=findType(a.getWindow().getDecorView(),android.widget.SeekBar.class);
+    android.view.View bar=shownSeekBar(a.getWindow().getDecorView());
     Assert.assertNotNull("opacity slider",bar);
     ((android.widget.SeekBar)bar).setProgress(50);
    });
@@ -860,6 +860,11 @@ public class EditorDeviceTest {
   return null;
  }
  /** The ScrollView that is actually on screen, so a hidden home-screen list is never used. */
+ private static android.widget.SeekBar shownSeekBar(android.view.View v){
+  if(v instanceof android.widget.SeekBar&&v.isShown())return (android.widget.SeekBar)v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.widget.SeekBar r=shownSeekBar(g.getChildAt(i));if(r!=null)return r;}}
+  return null;
+ }
  private static android.widget.ScrollView shownScroll(android.view.View v){
   if(v instanceof android.widget.ScrollView&&v.isShown())return (android.widget.ScrollView)v;
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.widget.ScrollView r=shownScroll(g.getChildAt(i));if(r!=null)return r;}}
