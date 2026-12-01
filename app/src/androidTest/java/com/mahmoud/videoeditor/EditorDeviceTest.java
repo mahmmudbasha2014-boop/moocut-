@@ -213,7 +213,9 @@ public class EditorDeviceTest {
    f.recycle();
    int cr=(corner>>16)&255,cg=(corner>>8)&255,cb=corner&255;
    int fr=(face>>16)&255,fg=(face>>8)&255,fb=face&255;
-   Assert.assertTrue("background corner was not cut out: "+cr+","+cg+","+cb,cr<50&&cg<50&&cb<50);
+   final String[] why={""};
+   s.onActivity((MainActivity a)->{why[0]=a.status==null?"":a.status.getText().toString();});
+   Assert.assertTrue("background corner was not cut out: "+cr+","+cg+","+cb+" | app said: "+why[0],cr<50&&cg<50&&cb<50);
    Assert.assertTrue("the person was cut out too: face "+fr+","+fg+","+fb,fr+fg+fb>120);
   }
  }

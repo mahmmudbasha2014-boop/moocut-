@@ -42,6 +42,8 @@ public final class CutoutOverlay extends BitmapOverlay {
   private long lastMaskKey = Long.MIN_VALUE;
   private int frameW = 16, frameH = 16;
   private volatile String problem;
+  /** Diagnostics for the caller: how many frames were asked for, and how many had a person in them. */
+  public int frames, personFrames;
 
   public CutoutOverlay(Context context, Uri source, long startMs, float speed) {
     this.context = context.getApplicationContext();
@@ -65,6 +67,7 @@ public final class CutoutOverlay extends BitmapOverlay {
   @Override
   public Bitmap getBitmap(long presentationTimeUs) {
     long key = presentationTimeUs / MASK_STEP_US;
+    frames++;
     if (lastMask != null && key == lastMaskKey) return lastMask;
     Bitmap mask = null;
     try {
@@ -109,6 +112,9 @@ public final class CutoutOverlay extends BitmapOverlay {
       int a = (int) (Math.max(0f, Math.min(1f, (conf - 0.25f) / 0.5f)) * 255f);
       alpha[i] = (a << 24) | 0x00FFFFFF;
     }
+    int lit = 0;
+    for (int a : alpha) if ((a >>> 24) > 128) lit++;
+    if (lit > mw * mh / 50) personFrames++;
     Bitmap person = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888);
     person.setPixels(alpha, 0, mw, 0, 0, mw, mh);
 
