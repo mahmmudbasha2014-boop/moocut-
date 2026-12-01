@@ -68,6 +68,50 @@ public class EditorDeviceTest {
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findType(g.getChildAt(i),k);if(r!=null)return r;}}
   return null;
  }
+ /** Swipes the open tool sheet to its end with real finger events and proves the last control is reachable. */
+ @Test public void panelScrollReachesLastControl() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"فلتر");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(1200);
+   // real swipe gestures inside the sheet, bottom-up, like a finger would
+   final int[] geo=new int[4];
+   s.onActivity((MainActivity a)->{android.view.View sv=findType(a.getWindow().getDecorView(),android.widget.ScrollView.class);int[] loc=new int[2];sv.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=sv.getWidth();geo[3]=sv.getHeight();});
+   Assert.assertTrue("tool sheet not found",geo[3]>0);
+   android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+   for(int k=0;k<4;k++){
+    float cx=geo[0]+geo[2]/2f, from=geo[1]+geo[3]*0.85f, to=geo[1]+geo[3]*0.2f;
+    long t0=android.os.SystemClock.uptimeMillis();
+    android.view.MotionEvent d=android.view.MotionEvent.obtain(t0,t0,android.view.MotionEvent.ACTION_DOWN,cx,from,0);
+    ua.injectInputEvent(d,true);d.recycle();
+    for(int i=1;i<=8;i++){long tt=t0+i*16;float y=from+(to-from)*i/8f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t0,tt,android.view.MotionEvent.ACTION_MOVE,cx,y,0);ua.injectInputEvent(m,true);m.recycle();}
+    long t1=t0+9*16;android.view.MotionEvent up=android.view.MotionEvent.obtain(t0,t1,android.view.MotionEvent.ACTION_UP,cx,to,0);ua.injectInputEvent(up,true);up.recycle();
+    Thread.sleep(350);
+   }
+   shot("ui_filters_scrolled.png");
+   final int[] m={-1,-1,-1};
+   s.onActivity((MainActivity a)->{
+    android.view.View sv=findType(a.getWindow().getDecorView(),android.widget.ScrollView.class);
+    android.view.ViewGroup host=(android.view.ViewGroup)((android.widget.ScrollView)sv).getChildAt(0);
+    android.view.View last=null;
+    for(int i=0;i<host.getChildCount();i++){android.view.View panel=host.getChildAt(i);if(panel.getVisibility()!=android.view.View.VISIBLE)continue;for(int j=0;j<((android.view.ViewGroup)panel).getChildCount();j++){android.view.View c=((android.view.ViewGroup)panel).getChildAt(j);if(c.getVisibility()==android.view.View.VISIBLE)last=c;}}
+    int[] sl=new int[2];int[] ll=new int[2];sv.getLocationOnScreen(sl);
+    if(last!=null)last.getLocationOnScreen(ll);
+    m[0]=sl[1]+sv.getHeight();
+    m[1]=last==null?-1:ll[1]+last.getHeight();
+    m[2]=((android.widget.ScrollView)sv).canScrollVertically(1)?1:0;
+   });
+   Assert.assertTrue("no control found in the sheet",m[1]>0);
+   Assert.assertEquals("sheet still has content below after swiping to the end",0,m[2]);
+   Assert.assertTrue("last control ("+m[1]+") is clipped by the sheet edge ("+m[0]+")",m[1]<=m[0]);
+  }
+ }
  /** Walks the redesigned screens on the device and proves the bottom tool bar is fully on screen. */
  @Test public void uiRedesignScreens() throws Exception {
   final File in=stage("h264_aac.mp4");
