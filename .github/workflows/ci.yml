@@ -56,6 +56,7 @@ jobs:
             adb pull /sdcard/Download/ui_speed.png ui_speed.png || true
             adb pull /sdcard/Download/ui_mute.png ui_mute.png || true
             adb pull /sdcard/Download/ui_bg_removal.png ui_bg_removal.png || true
+            adb pull /sdcard/Download/ui_cutout.png ui_cutout.png || true
             adb pull /sdcard/Download/ui_editor.png ui_editor.png || true
             adb pull /sdcard/Download/ui_after_export.png ui_after_export.png || true
             adb exec-out screencap -p > screen_end.png || true
@@ -81,6 +82,7 @@ jobs:
             ui_speed.png
             ui_mute.png
             ui_bg_removal.png
+            ui_cutout.png
             ui_editor.png
             ui_after_export.png
             screen_end.png

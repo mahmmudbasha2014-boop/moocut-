@@ -95,6 +95,49 @@ public class EditorDeviceTest {
   }
  }
  private static double luma(Bitmap b,int x,int y){int px=b.getPixel(Math.max(0,Math.min(b.getWidth()-1,x)),Math.max(0,Math.min(b.getHeight()-1,y)));return 0.299*((px>>16)&255)+0.587*((px>>8)&255)+0.114*(px&255);}
+ /** The on-device person cutout must leave the person and black out the background in the exported file. */
+ @Test public void personCutoutReachesExportedFile() throws Exception {
+  final File in=stage("person.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"cutout.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"إزالة خلفية");Assert.assertNotNull("background tool",t);t.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{android.view.View sw=findText(a.getWindow().getDecorView(),"شيل الشخص");Assert.assertNotNull("person switch",sw);sw.performClick();});
+   Thread.sleep(400);
+   final boolean[] on={false};
+   s.onActivity((MainActivity a)->{android.view.View sw=findText(a.getWindow().getDecorView(),"شيل الشخص");on[0]=sw instanceof android.widget.CompoundButton&&((android.widget.CompoundButton)sw).isChecked();});
+   Assert.assertTrue("person cutout switch did not turn on",on[0]);
+   shot("ui_cutout.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
+   Assert.assertNotNull("could not read a frame from the export",f);
+   int w=f.getWidth(),h=f.getHeight();
+   int corner=f.getPixel(w/12,h/12),face=f.getPixel(w/2,Math.round(h*0.375f));
+   f.recycle();
+   int cr=(corner>>16)&255,cg=(corner>>8)&255,cb=corner&255;
+   int fr=(face>>16)&255,fg=(face>>8)&255,fb=face&255;
+   Assert.assertTrue("background corner was not cut out: "+cr+","+cg+","+cb,cr<50&&cg<50&&cb<50);
+   Assert.assertTrue("the person was cut out too: face "+fr+","+fg+","+fb,fr+fg+fb>120);
+  }
+ }
+
  /** Turning on background removal through the real control must turn the keyed colour black in the exported file. */
  @Test public void backgroundRemovalReachesExportedFile() throws Exception {
   final File in=stage("green_bg.mp4");
