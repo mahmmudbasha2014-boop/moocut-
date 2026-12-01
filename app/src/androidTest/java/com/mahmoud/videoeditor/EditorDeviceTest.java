@@ -151,6 +151,41 @@ public class EditorDeviceTest {
  }
 
  /** Rotating 90 degrees must turn the exported file portrait. */
+ @Test public void aspectOnlyReachesExportedFile() throws Exception {
+  // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
+  final File in=stage("red_blue.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"ratio.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"أبعاد");Assert.assertNotNull("frame tool",t);t.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"٩:١٦");Assert.assertNotNull("9:16 chip",c);c.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap f=r.getFrameAtTime(500000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
+   Assert.assertNotNull("could not read a frame",f);
+   int w=f.getWidth(),h=f.getHeight();f.recycle();
+   Assert.assertTrue("9:16 ratio did not make a portrait file: "+w+"x"+h,h>w);
+   double ar=(double)h/w;
+   Assert.assertTrue("ratio is not close to 9:16, got "+w+"x"+h,(ar>1.55&&ar<1.95));
+  }
+ }
  @Test public void rotationReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"rot.mp4");out.delete();
