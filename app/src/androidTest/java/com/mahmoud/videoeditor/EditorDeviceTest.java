@@ -85,14 +85,17 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View sv=findType(a.getWindow().getDecorView(),android.widget.ScrollView.class);int[] loc=new int[2];sv.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=sv.getWidth();geo[3]=sv.getHeight();});
    Assert.assertTrue("tool sheet not found",geo[3]>0);
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-   for(int k=0;k<4;k++){
-    float cx=geo[0]+geo[2]/2f, from=geo[1]+geo[3]*0.85f, to=geo[1]+geo[3]*0.2f;
+   for(int k=0;k<16;k++){
+    final boolean[] more={false};
+    s.onActivity((MainActivity a)->{android.view.View sv=findType(a.getWindow().getDecorView(),android.widget.ScrollView.class);more[0]=sv.canScrollVertically(1);});
+    if(!more[0])break;
+    float cx=geo[0]+geo[2]/2f, from=geo[1]+geo[3]*0.85f, to=geo[1]+geo[3]*0.15f;
     long t0=android.os.SystemClock.uptimeMillis();
     android.view.MotionEvent d=android.view.MotionEvent.obtain(t0,t0,android.view.MotionEvent.ACTION_DOWN,cx,from,0);
     ua.injectInputEvent(d,true);d.recycle();
-    for(int i=1;i<=8;i++){long tt=t0+i*16;float y=from+(to-from)*i/8f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t0,tt,android.view.MotionEvent.ACTION_MOVE,cx,y,0);ua.injectInputEvent(m,true);m.recycle();}
-    long t1=t0+9*16;android.view.MotionEvent up=android.view.MotionEvent.obtain(t0,t1,android.view.MotionEvent.ACTION_UP,cx,to,0);ua.injectInputEvent(up,true);up.recycle();
-    Thread.sleep(350);
+    for(int i=1;i<=10;i++){long tt=t0+i*16;float y=from+(to-from)*i/10f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t0,tt,android.view.MotionEvent.ACTION_MOVE,cx,y,0);ua.injectInputEvent(m,true);m.recycle();}
+    long t1=t0+11*16;android.view.MotionEvent up=android.view.MotionEvent.obtain(t0,t1,android.view.MotionEvent.ACTION_UP,cx,to,0);ua.injectInputEvent(up,true);up.recycle();
+    Thread.sleep(300);
    }
    shot("ui_filters_scrolled.png");
    final int[] m={-1,-1,-1};
