@@ -35,6 +35,8 @@ final class ProjectStore {
     int ratioPos = 0;
     int rotPos = 0;
     int qualPos = 0;
+    int fpsPos = 0;
+    int qualLevel = 0;
     int titleSize = 1;
     int titleColor = 0;
     int titlePos = 0;
@@ -76,6 +78,8 @@ final class ProjectStore {
       o.put("ratioPos", ratioPos);
       o.put("rotPos", rotPos);
       o.put("qualPos", qualPos);
+      o.put("fpsPos", fpsPos);
+      o.put("qualLevel", qualLevel);
       o.put("titleSize", titleSize);
       o.put("titleColor", titleColor);
       o.put("titlePos", titlePos);
@@ -120,6 +124,8 @@ final class ProjectStore {
       p.ratioPos = o.optInt("ratioPos");
       p.rotPos = o.optInt("rotPos");
       p.qualPos = o.optInt("qualPos");
+      p.fpsPos = o.optInt("fpsPos");
+      p.qualLevel = o.optInt("qualLevel");
       p.titleSize = o.optInt("titleSize", 1);
       p.titleColor = o.optInt("titleColor");
       p.titlePos = o.optInt("titlePos");

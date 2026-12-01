@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
  private String[] fontFiles,fontLabels;
  private Uri source; private long duration; private Transformer transformer; private File output;
  private boolean exporting=false,previewing=false,saving=false; private TrimRange playingRange;
- ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin; private ToolIcon[] toolBtns; private Button play; private TextView timecode;
+ ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode;
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
  private void loadStrip(final Uri u,final long dur){final int n=10;new Thread(()->{MediaMetadataRetriever r=new MediaMetadataRetriever();android.graphics.Bitmap[] t=new android.graphics.Bitmap[n];try{r.setDataSource(this,u);for(int i=0;i<n;i++){if(isDestroyed()||source!=u)return;android.graphics.Bitmap f=r.getFrameAtTime(dur*1000L*i/n,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(f!=null){int h=120,w=Math.max(1,f.getWidth()*h/Math.max(1,f.getHeight()));t[i]=android.graphics.Bitmap.createScaledBitmap(f,w,h,true);}}}catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}runOnUiThread(()->{if(!isDestroyed()&&source==u)bar.setThumbs(t);});},"strip").start();}
  long lastHeadMs=0; private MediaMetadataRetriever frameRet; private Uri frameRetUri;
@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
   root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);root.addView(outer,new FrameLayout.LayoutParams(-1,-1));
   status=text("ابدأ باختيار فيديو. الملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(3),dp(16),dp(3));status.setBackgroundColor(0xff0F151D);status.setMaxLines(2);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
-  FrameLayout content=new FrameLayout(this);outer.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+  FrameLayout content=new FrameLayout(this);contentBox=content;outer.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout box;
   // ===== home =====
   homeScreen=new LinearLayout(this);homeScreen.setOrientation(LinearLayout.VERTICAL);homeScreen.setGravity(Gravity.CENTER_HORIZONTAL);content.addView(homeScreen,new FrameLayout.LayoutParams(-1,-1));
@@ -207,7 +207,7 @@ public class MainActivity extends Activity {
  musicInfo=text("مفيش ملف صوت مضاف.",14,0xff67e8f9);panels[7].addView(musicInfo);
  musicVol=setting(panels[7],"مستوى الموسيقى",new String[]{"٢٥٪","٥٠٪","١٠٠٪"});musicVol.setSelection(1);
  panels[7].addView(text("الموسيقى بتبدأ مع أول الفيديو وبتتقص عند آخره، وبتتخلط مع صوت الفيديو. الملف بيفضل على الموبايل، مفيش رفع. مش بتظهر في المعاينة.",13,0xff94a3b8));
- ratioSpin=setting(panels[6],"أبعاد الفيديو",new String[]{"الأصلي","٩:١٦","١:١","١٦:٩"});rotSpin=setting(panels[6],"تدوير",new String[]{"بدون","٩٠°","١٨٠°","٢٧٠°"});qualSpin=setting(panels[6],"الجودة",new String[]{"٤٨٠","٧٢٠","١٠٨٠"});qualSpin.setSelection(1);panels[6].addView(text("بتظهر في الملف المُصدَّر مش في المعاينة. ١٠٨٠ ممكن يبطّأ أو يفشل.",13,0xff94a3b8));
+ ratioSpin=setting(panels[6],"أبعاد الفيديو",new String[]{"الأصلي","٩:١٦","١:١","١٦:٩"});rotSpin=setting(panels[6],"تدوير",new String[]{"بدون","٩٠°","١٨٠°","٢٧٠°"});panels[6].addView(text("بتظهر في الملف المُصدَّر مش في المعاينة. الدقة والفريمات وجودة الضغط في «إعدادات التصدير» جنب زرار التصدير.",13,0xff94a3b8));
  box=panels[8];maskSpin=setting(panels[8],"شكل الماسك",new String[]{"بدون","دائرة","مربع مدور","قلب"});settingHook=this::refreshMask;
   featherLabel=text("نعومة الحواف: ٣٠٪",13,0xffcbd5e1);panels[8].addView(featherLabel);
   featherBar=new SeekBar(this);featherBar.setMax(100);featherBar.setProgress(featherPct);panels[8].addView(featherBar,new LinearLayout.LayoutParams(-1,dp(40)));
@@ -304,11 +304,12 @@ public class MainActivity extends Activity {
   titleBackground=new CheckBox(this);titleBackground.setText("خلفية داكنة للعنوان");titleBackground.setTextColor(Color.WHITE);titleBackground.setChecked(true);box.addView(titleBackground);
   titleBackground.setOnCheckedChangeListener((b,checked)->{if(!exporting&&!saving)discardOutput();});
  box=panels[4];
-  preview=button("معاينة الجزء المحدد",box);export=button("تجهيز الفيديو المقصوص",box);styleBtn(export,true);
+  preview=button("معاينة الجزء المحدد",box);export=button("تصدير الفيديو",box);styleBtn(export,true);
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setVisibility(View.GONE);box.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
   save=button("حفظ نسخة MP4",box);styleBtn(save,true);save.setVisibility(View.GONE);cancel=button("إلغاء التصدير",box);cancel.setVisibility(View.GONE);
   box.addView(text("البداية دي لفيديو واحد. الماسك وإزالة الخلفية والدمج لسه مش موجودين. الكابشن والفلتر محتاجين اختبار فعلي.",13,0xff94a3b8));
-  preview.setOnClickListener(v->preview());export.setOnClickListener(v->export());save.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("video/mp4").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"edited-video.mp4");startActivityForResult(i,SAVE);});
+  preview.setOnClickListener(v->preview());export.setOnClickListener(v->export());
+  buildExportSheet();save.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("video/mp4").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"edited-video.mp4");startActivityForResult(i,SAVE);});
   cancel.setOnClickListener(v->cancelExport());setReady(false);
  showPanel(0);
   status.setText("ابدأ باختيار فيديو. الملف الأصلي مش هيتغير.");
@@ -385,7 +386,7 @@ public class MainActivity extends Activity {
   for(CaptionOverlay.Cue c:cues){p.cues.add(new long[]{c.startMs,c.endMs});p.cueText.add(c.text);}
   p.opacityPct=opacityPct;p.featherPct=featherPct;p.filterPos=filter.getSelectedItemPosition();p.maskPos=maskSpin.getSelectedItemPosition();
   p.speedPos=speedSpin.getSelectedItemPosition();p.volPos=volSpin.getSelectedItemPosition();
-  p.ratioPos=ratioSpin.getSelectedItemPosition();p.rotPos=rotSpin.getSelectedItemPosition();p.qualPos=qualSpin.getSelectedItemPosition();
+  p.ratioPos=ratioSpin.getSelectedItemPosition();p.rotPos=rotSpin.getSelectedItemPosition();p.qualPos=qualSpin.getSelectedItemPosition();p.fpsPos=fpsSpin==null?0:fpsSpin.getSelectedItemPosition();p.qualLevel=qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition();
   p.titleText=titleText.getText().toString();p.titleStart=titleStart.getText().toString();p.titleEnd=titleEnd.getText().toString();
   p.titleSize=titleSize.getSelectedItemPosition();p.titleColor=titleColor.getSelectedItemPosition();p.titlePos=titlePosition.getSelectedItemPosition();p.titleBg=titleBackground.isChecked();
   return p;
@@ -426,7 +427,7 @@ public class MainActivity extends Activity {
    if(opacityBar!=null)opacityBar.setProgress(opacityPct);
    if(opacityLabel!=null)opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");
    filter.setSelection(p.filterPos);maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
-   ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);
+   ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
    cues.clear();for(int i=0;i<p.cues.size();i++)cues.add(new CaptionOverlay.Cue(p.cues.get(i)[0],p.cues.get(i)[1],p.cueText.get(i)));
@@ -438,7 +439,31 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){}
  }
 /** Entry point from the export button: the person cutout is computed first, then the export runs. */
+ /** The export button opens the export settings first; the sheet's confirm button starts the export. */
  private void export(){
+  if(source==null||exporting||saving||transcribing||importing)return;
+  if(exportSheet!=null){exportSheet.setVisibility(View.VISIBLE);return;}
+  exportNow();
+ }
+ void showExportSheetForTest(){if(exportSheet!=null)exportSheet.setVisibility(View.VISIBLE);}
+ void buildExportSheet(){
+  exportSheet=new LinearLayout(this);exportSheet.setOrientation(LinearLayout.VERTICAL);exportSheet.setBackgroundColor(0xff0f172a);exportSheet.setPadding(dp(14),dp(14),dp(14),dp(14));
+  exportSheet.addView(text("إعدادات التصدير",17,Color.WHITE));
+  qualSpin=setting(exportSheet,"الدقة",new String[]{"٤٨٠p","٧٢٠p","١٠٨٠p"});qualSpin.setSelection(1);
+  fpsSpin=setting(exportSheet,"الفريمات",new String[]{"الأصلي","٢٤","٢٥","٣٠"});
+  qualLevelSpin=setting(exportSheet,"جودة الضغط",new String[]{"تلقائي","عالي","متوسط","منخفض"});
+  exportSheet.addView(text("الصيغة: MP4 (H.264 + AAC) — ثابتة. الفريمات بتقلّل بس مش بتزوّد، والدقة العالية بتاخد وقت أطول.",12,0xff94a3b8));
+  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+  Button cancelBtn=button("إلغاء",row);cancelBtn.setOnClickListener(v->exportSheet.setVisibility(View.GONE));
+  Button go=button("تجهيز الفيديو المقصوص",row);styleBtn(go,true);go.setOnClickListener(v->{exportSheet.setVisibility(View.GONE);exportNow();});
+  LinearLayout.LayoutParams half=new LinearLayout.LayoutParams(0,dp(50),1f);half.setMargins(dp(3),dp(8),dp(3),0);
+  cancelBtn.setLayoutParams(new LinearLayout.LayoutParams(0,dp(50),1f));((LinearLayout.LayoutParams)cancelBtn.getLayoutParams()).setMargins(dp(3),dp(8),dp(3),0);
+  go.setLayoutParams(new LinearLayout.LayoutParams(0,dp(50),1f));((LinearLayout.LayoutParams)go.getLayoutParams()).setMargins(dp(3),dp(8),dp(3),0);
+  exportSheet.addView(row,new LinearLayout.LayoutParams(-1,-2));
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-2);lp.gravity=Gravity.BOTTOM;
+  contentBox.addView(exportSheet,lp);exportSheet.setVisibility(View.GONE);
+ }
+ private void exportNow(){
   if(bgPerson!=null&&bgPerson.isChecked()&&source!=null){
    if(!holes.isEmpty()||!splits.isEmpty()||reordered()){status.setText("إزالة الخلفية بالذكاء الاصطناعي مش شغالة مع تقسيم أو ترتيب لسه. رجّعهم الأول.");return;}
    if(bar.endMs()-bar.startMs()>60000){status.setText("إزالة الخلفية بالذكاء الاصطناعي محدودة بأول دقيقة من الفيديو.");return;}
@@ -467,7 +492,11 @@ public class MainActivity extends Activity {
   output=new File(getCacheDir(),"export-"+System.currentTimeMillis()+".mp4");
   try{
    MediaItem item=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(r.startMs).setEndPositionMs(r.endMs).build()).build();
-   transformer=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).addListener(new Transformer.Listener(){
+   Transformer.Builder tb=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
+   int[] bitrates={0,12000000,8000000,4000000};
+   int wanted=bitrates[Math.max(0,Math.min(3,qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition()))];
+   if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).build()).build());}catch(Exception ignored){}}
+   transformer=tb.addListener(new Transformer.Listener(){
     @Override public void onCompleted(Composition c,ExportResult result){cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+").";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
     @Override public void onError(Composition c,ExportResult result,ExportException ex){cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText("التصدير فشل على الملف ده ("+ex.errorCode+"). جرّب MP4 أقصر أو بجودة أقل.");}
    }).build();
@@ -475,7 +504,9 @@ public class MainActivity extends Activity {
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
    int rot=rotSpin.getSelectedItemPosition();if(rot>0)effects.add(new androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees(rot*90f).build());
    float[] ratios={0,9f/16f,1f,16f/9f};int ri=ratioSpin.getSelectedItemPosition();if(ri>0)effects.add(androidx.media3.effect.Presentation.createForAspectRatio(ratios[ri],androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
-   int[] heights={480,720,1080};effects.add(androidx.media3.effect.Presentation.createForHeight(heights[qualSpin.getSelectedItemPosition()]));
+   int fpsTarget=new int[]{0,24,25,30}[Math.max(0,Math.min(3,fpsSpin==null?0:fpsSpin.getSelectedItemPosition()))];
+   if(fpsTarget>0)effects.add(androidx.media3.effect.FrameDropEffect.createDefaultFrameDropEffect(fpsTarget));
+   int[] heights={480,720,1080};effects.add(androidx.media3.effect.Presentation.createForHeight(heights[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
    java.util.List<androidx.media3.common.audio.AudioProcessor> audio=new java.util.ArrayList<>();
    float[] speeds={0.5f,1f,1.5f,2f};final float sp=speeds[speedSpin.getSelectedItemPosition()];
    if(sp!=1f&&(music!=null||!holes.isEmpty()||!splits.isEmpty()||!order.isEmpty())){cancelExport();status.setText("السرعة مش شغالة مع تقسيم الفيديو أو الموسيقى لسه. رجّع السرعة ١× أو شيل التقسيم/الصوت.");return;}
