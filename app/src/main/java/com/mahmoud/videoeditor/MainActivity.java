@@ -47,8 +47,14 @@ public class MainActivity extends Activity {
  void applyTemplate(int n){filter.setSelection((Integer)TEMPLATES[n][1]);capPreset.setSelection((Integer)TEMPLATES[n][2]);ratioSpin.setSelection((Integer)TEMPLATES[n][3]);status.setText("اتطبّق قالب «"+TEMPLATES[n][0]+"»: فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+"، نمط كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+"، وأبعاد جديدة. بيظهر كله في الملف المُصدَّر.");}
  /** Applies the preview colour matrix to the live video and to the still frame shown on top of it. */
  private void setPreviewMatrix(float[] a){if(video!=null)video.setColorMatrix(a);if(thumb!=null){if(a==null)thumb.clearColorFilter();else thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(a));}}
- void applyFilterPreview(){if(video==null||filter==null)return;int f=filter.getSelectedItemPosition();if(f<=0){setPreviewMatrix(null);return;}Object[] o=FILTERS[f];android.graphics.ColorMatrix m=new android.graphics.ColorMatrix();if((Integer)o[8]==1){m.set(new float[]{-1,0,0,0,255,0,-1,0,0,255,0,0,-1,0,255,0,0,0,1,0});setPreviewMatrix(m.getArray());return;}
-  m.setSaturation((Integer)o[7]==1?0f:Math.max(0f,1f+(Float)o[4]/100f));android.graphics.ColorMatrix g=new android.graphics.ColorMatrix(new float[]{(Float)o[1],0,0,0,0,0,(Float)o[2],0,0,0,0,0,(Float)o[3],0,0,0,0,0,1,0});m.postConcat(g);float c=1f+(Float)o[5],b=(Float)o[6]*255f,tr=127.5f*(1f-c)+b;m.postConcat(new android.graphics.ColorMatrix(new float[]{c,0,0,0,tr,0,c,0,0,tr,0,0,c,0,tr,0,0,0,1,0}));setPreviewMatrix(m.getArray());}
+ void applyFilterPreview(){if(video==null||filter==null)return;int f=filter.getSelectedItemPosition();float opa=Math.max(0,Math.min(100,opacityPct))/100f;
+  if(f<=0&&opa>=1f){setPreviewMatrix(null);return;}
+  android.graphics.ColorMatrix m=new android.graphics.ColorMatrix();
+  if(f>0){Object[] o=FILTERS[f];
+   if((Integer)o[8]==1)m.set(new float[]{-1,0,0,0,255,0,-1,0,0,255,0,0,-1,0,255,0,0,0,1,0});
+   else{m.setSaturation((Integer)o[7]==1?0f:Math.max(0f,1f+(Float)o[4]/100f));android.graphics.ColorMatrix g=new android.graphics.ColorMatrix(new float[]{(Float)o[1],0,0,0,0,0,(Float)o[2],0,0,0,0,0,(Float)o[3],0,0,0,0,0,1,0});m.postConcat(g);float c=1f+(Float)o[5],b=(Float)o[6]*255f,tr=127.5f*(1f-c)+b;m.postConcat(new android.graphics.ColorMatrix(new float[]{c,0,0,0,tr,0,c,0,0,tr,0,0,c,0,tr,0,0,0,1,0}));}}
+  if(opa<1f){android.graphics.ColorMatrix sc=new android.graphics.ColorMatrix();sc.setScale(opa,opa,opa,1f);m.postConcat(sc);}
+  setPreviewMatrix(m.getArray());}
  void refreshCaptionPreview(){if(capView==null||capPreset==null||fontPicker==null)return;CaptionStyles.Preset ps=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];int f=fontPicker.getSelectedItemPosition();Typeface tf=faceFor(f>0?fontFiles[f-1]:ps.font);String txt=null;int wi=-1;
   if(!cues.isEmpty()&&captionStart>=0){long rel=lastHeadMs-captionStart;for(CaptionOverlay.Cue c:cues)if(rel>=c.startMs&&rel<c.endMs){txt=c.text;if(ps.hi!=0)wi=CaptionStyles.activeWord(c.text,rel,c.startMs,c.endMs);break;}}
   if(txt==null&&panels!=null&&panels[1].getVisibility()==View.VISIBLE)txt=cues.isEmpty()?"هذا مثال لشكل الكابشن":null;
@@ -164,14 +170,14 @@ public class MainActivity extends Activity {
   panelSheet=new LinearLayout(this);panelSheet.setOrientation(LinearLayout.VERTICAL);panelSheet.setBackgroundColor(0xff0F151D);editor.addView(panelSheet,new LinearLayout.LayoutParams(-1,panelHeight()));
   {View handle=new View(this);android.graphics.drawable.GradientDrawable hg=new android.graphics.drawable.GradientDrawable();hg.setCornerRadius(dp(2));hg.setColor(0xff26313E);handle.setBackground(hg);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(34),dp(3));hp.gravity=Gravity.CENTER_HORIZONTAL;hp.setMargins(0,dp(5),0,dp(4));panelSheet.addView(handle,hp);}
   ScrollView ps=new ScrollView(this);panelSheet.addView(ps,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(16));ps.addView(host);panels=new LinearLayout[9];for(int n=0;n<9;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
+  LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(16));ps.addView(host);panels=new LinearLayout[10];for(int n=0;n<10;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
   // ===== bottom tool bar, pinned to the screen bottom =====
   toolBarWrap=new LinearLayout(this);toolBarWrap.setOrientation(LinearLayout.VERTICAL);toolBarWrap.setBackgroundColor(SURFACE);toolBarWrap.setVisibility(View.GONE);outer.addView(toolBarWrap,new LinearLayout.LayoutParams(-1,dp(70)));
   {View hair=new View(this);hair.setBackgroundColor(0xff1E2733);toolBarWrap.addView(hair,new LinearLayout.LayoutParams(-1,dp(1)));}
   HorizontalScrollView toolScroll=new HorizontalScrollView(this);toolScroll.setHorizontalScrollBarEnabled(false);toolBarWrap.addView(toolScroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout tools=new LinearLayout(this);tools.setOrientation(LinearLayout.HORIZONTAL);tools.setGravity(Gravity.CENTER_VERTICAL);toolScroll.addView(tools);
-  int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8},{ToolIcon.BG,-1},{ToolIcon.SPEED,5},{ToolIcon.AUDIO,7},{ToolIcon.FRAME,6},{ToolIcon.EXPORT,4}};
-  String[] names={"قص","كابشن","نص","فلتر","ماسك","إزالة خلفية","سرعة","صوت","أبعاد","تصدير"};
+  int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8},{ToolIcon.ALPHA,9},{ToolIcon.BG,-1},{ToolIcon.SPEED,5},{ToolIcon.AUDIO,7},{ToolIcon.FRAME,6},{ToolIcon.EXPORT,4}};
+  String[] names={"قص","كابشن","نص","فلتر","ماسك","شفافية","إزالة خلفية","سرعة","صوت","أبعاد","تصدير"};
   toolBtns=new ToolIcon[specs.length];for(int n=0;n<specs.length;n++){final ToolIcon t=new ToolIcon(this,specs[n][0],names[n],specs[n][1]);toolBtns[n]=t;t.setOnClickListener(v->{if(t.available()){if(t.kind==ToolIcon.TRIM&&panels[0].getVisibility()==View.VISIBLE&&source!=null&&duration>0)splitHere();else showPanel(t.panel);}else status.setText(t.label+": لسه مش شغالة في moocut. هتتضاف بعدين، ومش هتظهر كأنها شغالة قبل كده.");});tools.addView(t);}
  speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"٠٫٥×","١×","١٫٥×","٢×"});speedSpin.setSelection(1);panels[5].addView(text("مع السرعة مش بنقدر نضيف كابشن أو عنوان لسه. الصوت بيتغير مع السرعة. لازم تجربة على موبايلك.",13,0xff94a3b8));
  volSpin=setting(panels[7],"مستوى الصوت",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});volSpin.setSelection(2);panels[7].addView(text("بيتطبّق على الملف المُصدَّر. مفيش معاينة للصوت المعدّل.",13,0xff94a3b8));
@@ -183,6 +189,14 @@ public class MainActivity extends Activity {
  panels[7].addView(text("الموسيقى بتبدأ مع أول الفيديو وبتتقص عند آخره، وبتتخلط مع صوت الفيديو. الملف بيفضل على الموبايل، مفيش رفع. مش بتظهر في المعاينة.",13,0xff94a3b8));
  ratioSpin=setting(panels[6],"أبعاد الفيديو",new String[]{"الأصلي","٩:١٦","١:١","١٦:٩"});rotSpin=setting(panels[6],"تدوير",new String[]{"بدون","٩٠°","١٨٠°","٢٧٠°"});qualSpin=setting(panels[6],"الجودة",new String[]{"٤٨٠","٧٢٠","١٠٨٠"});qualSpin.setSelection(1);panels[6].addView(text("بتظهر في الملف المُصدَّر مش في المعاينة. ١٠٨٠ ممكن يبطّأ أو يفشل.",13,0xff94a3b8));
  box=panels[8];maskSpin=setting(panels[8],"شكل الماسك",new String[]{"بدون","دائرة","مربع مدور","قلب"});settingHook=this::refreshMask;panels[8].addView(text("الفيديو بيظهر جوه الشكل والباقي أسود. الشكل بيظهر في المعاينة وفي الملف المُصدَّر.",13,0xff94a3b8));
+ box=panels[9];
+  opacityLabel=text("شفافية المقطع: ١٠٠٪",15,0xffcbd5e1);box.addView(opacityLabel);
+  opacityBar=new SeekBar(this);opacityBar.setMax(100);opacityBar.setProgress(100);box.addView(opacityBar,new LinearLayout.LayoutParams(-1,dp(40)));
+  opacityBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){opacityPct=Math.max(0,Math.min(100,v));opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");applyFilterPreview();if(fromUser&&!exporting&&!saving)discardOutput();}
+   public void onStartTrackingTouch(android.widget.SeekBar sb){}
+   public void onStopTrackingTouch(android.widget.SeekBar sb){}});
+  box.addView(text("الشفافية بتخلط الفيديو مع خلفية سوداء: ١٠٠٪ = الفيديو زي ما هو، ٥٠٪ = نص ظهور. بتظهر في المعاينة وفي الملف المُصدَّر.",13,0xff94a3b8));
  box=panels[0];
   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);box.addView(row);
   LinearLayout splitRow=new LinearLayout(this);splitRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(splitRow);Button splitBtn=new Button(this);splitBtn.setAllCaps(false);styleBtn(splitBtn,true);splitBtn.setText("✂  قسّم هنا");splitBtn.setOnClickListener(v->splitHere());Button delSeg=new Button(this);delSeg.setAllCaps(false);styleBtn(delSeg,false);delSeg.setText("احذف الجزء ده");delSeg.setOnClickListener(v->deleteSegment());{LinearLayout.LayoutParams sp1=new LinearLayout.LayoutParams(0,dp(48),1);sp1.setMargins(dp(4),0,dp(4),dp(4));splitRow.addView(splitBtn,sp1);splitRow.addView(delSeg,new LinearLayout.LayoutParams(sp1));}splitUndo=text("",14,0xff67e8f9);splitUndo.setOnClickListener(v->{if(!splits.isEmpty()){splits.remove(splits.size()-1);refreshSegment();status.setText("اتشال آخر قسم.");}});box.addView(splitUndo);
@@ -259,6 +273,7 @@ public class MainActivity extends Activity {
  }
  private Button topExport; private boolean inlineSettings=false;
  private LinearLayout homeScreen,toolBarWrap,panelSheet; private Button changeBtn,closeBtn;
+ private SeekBar opacityBar; private TextView opacityLabel; private int opacityPct=100;
  private Spinner setting(LinearLayout box,String label,String[] values){final boolean inl=inlineSettings;if(!inl)box.addView(text(label,14,0xffcbd5e1));final TextView[] chips=new TextView[values.length];
   final Spinner sp=new Spinner(this){@Override public void setSelection(int pos){super.setSelection(pos);for(int k=0;k<chips.length;k++)if(chips[k]!=null)styleChip(chips[k],k==pos);if(settingHook!=null)settingHook.run();}};
   sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,values));
@@ -332,6 +347,7 @@ public class MainActivity extends Activity {
      if((Float)fo[5]!=0f)effects.add(new androidx.media3.effect.Contrast((Float)fo[5]));
      if((Float)fo[6]!=0f)effects.add(new androidx.media3.effect.Brightness((Float)fo[6]));
     }}
+   if(opacityPct<100){float opa=Math.max(0,opacityPct)/100f;effects.add(new androidx.media3.effect.RgbAdjustment.Builder().setRedScale(opa).setGreenScale(opa).setBlueScale(opa).build());}
    android.graphics.Typeface face=android.graphics.Typeface.DEFAULT;int f=fontPicker.getSelectedItemPosition();if(f>0)face=android.graphics.Typeface.createFromAsset(getAssets(),"fonts/"+fontFiles[f-1]);CaptionStyles.Preset capStyle=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];android.graphics.Typeface capFace=f>0?face:faceFor(capStyle.font);
    java.util.List<androidx.media3.effect.TextureOverlay> overlays=new java.util.ArrayList<>();
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<long[]> sgs=clipList();for(int q=0;q<sgs.size();q++){cum+=(sgs.get(q)[1]-sgs.get(q)[0])*1000L;if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}

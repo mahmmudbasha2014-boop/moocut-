@@ -6,7 +6,7 @@ import android.view.View;
 
 /** Bottom tool bar item: a drawn icon with an Arabic label. Unavailable tools are dimmed and marked soon. */
 public class ToolIcon extends View {
- public static final int TRIM=0,CAPTIONS=1,TEXT=2,FILTER=3,MASK=4,BG=5,SPEED=6,AUDIO=7,EXPORT=8,FRAME=9;
+ public static final int TRIM=0,CAPTIONS=1,TEXT=2,FILTER=3,MASK=4,BG=5,SPEED=6,AUDIO=7,EXPORT=8,FRAME=9,ALPHA=10;
  public final int kind,panel; public final String label;
  private boolean selected;
  private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -38,6 +38,7 @@ public class ToolIcon extends View {
    case SPEED:c.drawArc(new RectF(cx-r,cy-r+3*d,cx+r,cy+r+3*d),180,180,false,p);c.drawLine(cx,cy+3*d,cx+6*d,cy-5*d,p);c.drawLine(cx-r,cy+3*d,cx+r,cy+3*d,p);break;
    case AUDIO:{Path q=new Path();q.moveTo(cx-9*d,cy-3*d);q.lineTo(cx-4*d,cy-3*d);q.lineTo(cx+1*d,cy-8*d);q.lineTo(cx+1*d,cy+8*d);q.lineTo(cx-4*d,cy+3*d);q.lineTo(cx-9*d,cy+3*d);q.close();c.drawPath(q,p);c.drawArc(new RectF(cx+1*d,cy-6*d,cx+11*d,cy+6*d),-50,100,false,p);break;}
    case FRAME:{c.drawRoundRect(new RectF(cx-6*d,cy-r,cx+6*d,cy+r),2*d,2*d,p);c.drawLine(cx-r,cy-4*d,cx-r,cy+4*d,p);c.drawLine(cx+r,cy-4*d,cx+r,cy+4*d,p);break;}
+   case ALPHA:{RectF a=new RectF(cx-r,cy-r,cx+r,cy+r);p.setColor(color);p.setStyle(Paint.Style.STROKE);c.drawRoundRect(a,3*d,3*d,p);p.setStyle(Paint.Style.FILL);p.setAlpha(110);c.drawCircle(cx,cy+2*d,6*d,p);p.setAlpha(255);break;}
    case EXPORT:c.drawLine(cx-r,cy+2*d,cx-r,cy+r,p);c.drawLine(cx-r,cy+r,cx+r,cy+r,p);c.drawLine(cx+r,cy+r,cx+r,cy+2*d,p);c.drawLine(cx,cy+4*d,cx,cy-r,p);c.drawLine(cx,cy-r,cx-5*d,cy-r+5*d,p);c.drawLine(cx,cy-r,cx+5*d,cy-r+5*d,p);break;
   }
   p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTypeface(selected?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(11*d);

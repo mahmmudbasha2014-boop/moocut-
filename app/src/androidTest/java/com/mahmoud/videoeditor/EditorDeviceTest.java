@@ -58,6 +58,51 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Mean luma of a frame, 0-255. */
+ private static float meanLuma(File f) throws Exception {
+  MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
+  Bitmap b=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
+  Assert.assertNotNull("no frame decoded from "+f.getName(),b);
+  int w=b.getWidth(),h=b.getHeight();double sum=0;int n=0;
+  for(int y=h/6;y<h*5/6;y+=Math.max(1,h/24))for(int x=w/6;x<w*5/6;x+=Math.max(1,w/24)){int px=b.getPixel(x,y);sum+=0.299*((px>>16)&255)+0.587*((px>>8)&255)+0.114*(px&255);n++;}
+  return n==0?0f:(float)(sum/n);
+ }
+ /** The opacity slider must halve the exported picture, not just move a control. */
+ @Test public void opacityReachesExportedFile() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"faded.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"شفافية");Assert.assertNotNull("opacity tool",b);b.performClick();});
+   Thread.sleep(900);
+   s.onActivity((MainActivity a)->{
+    android.view.View bar=findType(a.getWindow().getDecorView(),android.widget.SeekBar.class);
+    Assert.assertNotNull("opacity slider",bar);
+    ((android.widget.SeekBar)bar).setProgress(50);
+   });
+   Thread.sleep(900);shot("ui_opacity.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   float src=meanLuma(in),dst=meanLuma(out);
+   float ratio=src<=1f?-1f:dst/src;
+   Assert.assertTrue("source frame too dark to compare ("+src+")",src>40f);
+   Assert.assertTrue("50% opacity should roughly halve the picture, got ratio "+ratio+" (source "+src+", exported "+dst+")",ratio>0.40f&&ratio<0.60f);
+  }
+ }
  /** The two trim fields in the UI must drive the length of the exported file. */
  @Test public void trimFieldsReachExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
