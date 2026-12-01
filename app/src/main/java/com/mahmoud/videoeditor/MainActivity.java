@@ -18,6 +18,15 @@ import androidx.media3.transformer.*;
 @androidx.media3.common.util.UnstableApi
 public class MainActivity extends Activity {
  private static final int PICK=10,SAVE=11,MODEL=12,MUSIC=13;
+
+ /** The installed version with Arabic-Indic digits, so the home label never drifts from the build. */
+ private String arabicVersion(){
+  String v="0.12.0";
+  try{ String n=getPackageManager().getPackageInfo(getPackageName(),0).versionName; if(n!=null) v=n; }catch(Exception ignored){}
+  StringBuilder b=new StringBuilder();
+  for(char c: v.toCharArray()){ if(c>='0'&&c<='9') b.append((char)('\u0660'+(c-'0'))); else if(c=='.') b.append('\u066B'); else b.append(c); }
+  return b.toString();
+ }
  private final Handler handler=new Handler(Looper.getMainLooper());
  TrimBar bar; private boolean syncing=false; private LinearLayout editor; private TexVideo video; TextView status,metadata; EditText start,end;
  private Button choose,preview,export,save,cancel; private ProgressBar progress;
@@ -131,7 +140,7 @@ public class MainActivity extends Activity {
   homeScreen=new LinearLayout(this);homeScreen.setOrientation(LinearLayout.VERTICAL);homeScreen.setGravity(Gravity.CENTER_HORIZONTAL);content.addView(homeScreen,new FrameLayout.LayoutParams(-1,-1));
   homeLogo=new ImageView(this);homeLogo.setImageResource(R.drawable.logo_home);homeLogo.setAdjustViewBounds(true);{LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(96),dp(96));lp.gravity=Gravity.CENTER_HORIZONTAL;lp.topMargin=dp(16);homeScreen.addView(homeLogo,lp);}
   homeHead=text("moocut",24,Color.WHITE);homeHead.setGravity(Gravity.CENTER);homeHead.setTypeface(Typeface.DEFAULT_BOLD);homeScreen.addView(homeHead);
-  homeSub=text("محرر فيديو عربي • نسخة تجريبية ٠٫١١٫٠",12,0xff7C8CA0);homeSub.setGravity(Gravity.CENTER);homeScreen.addView(homeSub);
+  homeSub=text("محرر فيديو عربي • نسخة تجريبية "+arabicVersion(),12,0xff7C8CA0);homeSub.setGravity(Gravity.CENTER);homeScreen.addView(homeSub);
   choose=new Button(this);choose.setAllCaps(false);choose.setText("＋   مشروع جديد");choose.setTextSize(17);gradientBtn(choose);choose.setOnClickListener(v->pickVideo());
   {LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,dp(50));clp.setMargins(dp(20),dp(18),dp(20),dp(6));homeScreen.addView(choose,clp);}
   TextView homeHint=text("اختار فيديو من الموبايل • القص والتصدير من غير رفع",12,0xff7C8CA0);homeHint.setGravity(Gravity.CENTER);homeScreen.addView(homeHint);
