@@ -52,6 +52,7 @@ jobs:
             adb pull /sdcard/Download/ui_trim_fields.png ui_trim_fields.png || true
             adb pull /sdcard/Download/ui_opacity.png ui_opacity.png || true
             adb pull /sdcard/Download/ui_mask_circle.png ui_mask_circle.png || true
+            adb pull /sdcard/Download/ui_split_delete.png ui_split_delete.png || true
             adb pull /sdcard/Download/ui_editor.png ui_editor.png || true
             adb pull /sdcard/Download/ui_after_export.png ui_after_export.png || true
             adb exec-out screencap -p > screen_end.png || true
@@ -73,6 +74,7 @@ jobs:
             ui_trim_fields.png
             ui_opacity.png
             ui_mask_circle.png
+            ui_split_delete.png
             ui_editor.png
             ui_after_export.png
             screen_end.png

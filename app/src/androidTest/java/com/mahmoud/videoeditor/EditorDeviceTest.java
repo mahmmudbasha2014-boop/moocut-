@@ -95,6 +95,64 @@ public class EditorDeviceTest {
   }
  }
  private static double luma(Bitmap b,int x,int y){int px=b.getPixel(Math.max(0,Math.min(b.getWidth()-1,x)),Math.max(0,Math.min(b.getHeight()-1,y)));return 0.299*((px>>16)&255)+0.587*((px>>8)&255)+0.114*(px&255);}
+ /** Splitting and deleting a part through the real controls must shorten the exported file by that part. */
+ @Test public void splitDeleteReachesExportedFile() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"split.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   // drag the playhead leftwards on the timeline (the axis is centred on the playhead, so a left drag moves forward in time)
+   final int[] geo=new int[4];
+   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+   float px=geo[0]+geo[2]*0.75f, py=geo[1]+geo[3]/2f;
+   long t0=android.os.SystemClock.uptimeMillis();
+   // horizontal drag: down at 75% of the bar, move left 40px
+   long t1=android.os.SystemClock.uptimeMillis();
+   android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
+   dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
+   for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-72f*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
+   android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-72f,py,0);
+   up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
+   Thread.sleep(700);
+   final long[] head={-1};
+   s.onActivity((MainActivity a)->{head[0]=a.lastHeadMs;});
+   Assert.assertTrue("playhead did not move off the start ("+head[0]+")",head[0]>300&&head[0]<3600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
+   Thread.sleep(700);
+   final int[] nsplit={-1};
+   s.onActivity((MainActivity a)->{nsplit[0]=a.splits.size();});
+   Assert.assertEquals("split button did not create a split",1,nsplit[0]);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
+   Thread.sleep(700);
+   shot("ui_split_delete.png");
+   final long[] removed={-1};
+   s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];});
+   Assert.assertTrue("deleted part is empty",removed[0]>300);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   final long[] rng={0};
+   s.onActivity((MainActivity a)->{rng[0]=a.bar.endMs()-a.bar.startMs();});
+   long expected=rng[0]-removed[0];
+   Assert.assertEquals("exported length: trim range "+rng[0]+"ms minus deleted "+removed[0]+"ms",expected,d,700);
+  }
+ }
  /** Mean luma of a frame, 0-255. */
  private static float meanLuma(File f) throws Exception {
   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
