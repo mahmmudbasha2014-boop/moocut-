@@ -58,6 +58,43 @@ public class EditorDeviceTest {
   }
  }
 
+ /** The circle mask must leave the corners black in the exported file. */
+ @Test public void maskReachesExportedFile() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"ماسك");Assert.assertNotNull("mask tool",b);b.performClick();});
+   Thread.sleep(900);
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"دائرة");Assert.assertNotNull("circle chip",c);c.performClick();});
+   Thread.sleep(900);shot("ui_mask_circle.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   Bitmap b=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
+   Assert.assertNotNull("no frame in the masked export",b);
+   int w=b.getWidth(),h=b.getHeight();
+   double corner=(luma(b,2,2)+luma(b,w-3,2)+luma(b,2,h-3)+luma(b,w-3,h-3))/4.0;
+   double centre=luma(b,w/2,h/2);
+   Assert.assertTrue("corners are not black with a circle mask (corner "+corner+")",corner<20);
+   Assert.assertTrue("centre is black too ("+centre+"), the mask ate the whole picture",centre>40);
+  }
+ }
+ private static double luma(Bitmap b,int x,int y){int px=b.getPixel(Math.max(0,Math.min(b.getWidth()-1,x)),Math.max(0,Math.min(b.getHeight()-1,y)));return 0.299*((px>>16)&255)+0.587*((px>>8)&255)+0.114*(px&255);}
  /** Mean luma of a frame, 0-255. */
  private static float meanLuma(File f) throws Exception {
   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
