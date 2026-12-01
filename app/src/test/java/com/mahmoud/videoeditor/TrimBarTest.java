@@ -17,17 +17,20 @@ public class TrimBarTest {
   final long[] got=new long[2];final int[] calls={0};final boolean[] fin={false};
   b.setListener((s,e,ms,f)->{got[0]=s;got[1]=e;calls[0]++;fin[0]=f;});
   b.setDuration(10000);b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));b.layout(0,0,1080,b.getMeasuredHeight());
-  float ppm=36*3/1000f,cx=540; // playhead at 0 ms is at center; x(ms)=cx+ms*ppm
+  // same mapping the bar uses: the whole clip is fitted to the width, capped at 36 px per second
+  float d3=3f,ppm=Math.min(36*d3/1000f,(1080-24*d3)/10000f),left=(1080-10000*ppm)/2f;
+  java.util.function.LongFunction<Float> xOf=ms->left+ms*ppm;
   b.setPlayhead(0);
   // start handle sits just left of x(0); drag it to 2000ms
-  Assert.assertTrue(touch(b,MotionEvent.ACTION_DOWN,cx-20));touch(b,MotionEvent.ACTION_MOVE,cx+2000*ppm);touch(b,MotionEvent.ACTION_UP,cx+2000*ppm);
+  float sx=xOf.apply(0L)-7*d3;
+  Assert.assertTrue(touch(b,MotionEvent.ACTION_DOWN,sx));touch(b,MotionEvent.ACTION_MOVE,xOf.apply(2000L));touch(b,MotionEvent.ACTION_UP,xOf.apply(2000L));
   Assert.assertEquals(2000,got[0],30);Assert.assertEquals(10000,got[1]);Assert.assertTrue(fin[0]);
   // scrubbing: drag on the strip middle moves the playhead, handles untouched
   final long[] sc={-1};b.setScrubListener(m->sc[0]=m);
-  touch(b,MotionEvent.ACTION_DOWN,cx+5000*ppm);touch(b,MotionEvent.ACTION_MOVE,cx+5000*ppm-3000*ppm);touch(b,MotionEvent.ACTION_UP,cx+2000*ppm);
+  touch(b,MotionEvent.ACTION_DOWN,xOf.apply(5000L));touch(b,MotionEvent.ACTION_MOVE,xOf.apply(5000L)-3000*ppm);touch(b,MotionEvent.ACTION_UP,xOf.apply(2000L));
   Assert.assertEquals(3000,sc[0],40);Assert.assertEquals(2000,got[0],30);
-  // end handle drag (playhead now 3000): end at x=cx+(10000-3000)*ppm; drag to 7000ms absolute
-  float ex=cx+7000*ppm;touch(b,MotionEvent.ACTION_DOWN,cx+7000*ppm+20);touch(b,MotionEvent.ACTION_MOVE,cx+(7000-3000)*ppm);touch(b,MotionEvent.ACTION_UP,cx+(7000-3000)*ppm);
+  // end handle drag (playhead now 3000): grab the end handle at 10000 and pull it back to 7000
+  touch(b,MotionEvent.ACTION_DOWN,xOf.apply(10000L)+7*d3);touch(b,MotionEvent.ACTION_MOVE,xOf.apply(7000L));touch(b,MotionEvent.ACTION_UP,xOf.apply(7000L));
   Assert.assertEquals(7000,got[1],40);
   b.setPlayhead(4000);
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
