@@ -238,7 +238,7 @@ public class EditorDeviceTest {
    final int[] nsplit={-1};
    s.onActivity((MainActivity a)->{nsplit[0]=a.splits.size();});
    Assert.assertEquals("split button did not create a split",1,nsplit[0]);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
    Thread.sleep(700);
    shot("ui_split_delete.png");
    final long[] removed={-1};
@@ -416,6 +416,12 @@ public class EditorDeviceTest {
  private static android.view.View findDesc(android.view.View v,String d){
   if(d.contentEquals(v.getContentDescription()==null?"":v.getContentDescription()))return v;
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findDesc(g.getChildAt(i),d);if(r!=null)return r;}}
+  return null;
+ }
+ /** A clickable Button whose label is exactly this text, so status sentences that quote the label do not match. */
+ private static android.view.View findButton(android.view.View v,String t){
+  if(v instanceof android.widget.Button&&((android.widget.Button)v).getText().toString().trim().equals(t))return v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findButton(g.getChildAt(i),t);if(r!=null)return r;}}
   return null;
  }
  /** The first Spinner that is actually on screen, so a test sets the control the user can see. */
