@@ -58,6 +58,47 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Mean colour spread of a frame; near zero means the frame is grey. */
+ private static float colourSpread(File f) throws Exception {
+  MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
+  Bitmap b=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
+  Assert.assertNotNull("no frame decoded from "+f.getName(),b);
+  int w=b.getWidth(),h=b.getHeight();long sum=0;int n=0;
+  for(int y=h/6;y<h*5/6;y+=Math.max(1,h/24))for(int x=w/6;x<w*5/6;x+=Math.max(1,w/24)){int px=b.getPixel(x,y);int rr=(px>>16)&255,gg=(px>>8)&255,bb=px&255;sum+=Math.abs(rr-gg)+Math.abs(gg-bb);n++;}
+  return n==0?0f:(float)sum/n;
+ }
+ /** Picks the black-and-white filter through the real UI, exports, saves, and checks the file really lost its colour. */
+ @Test public void filterReachesExportedFile() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"filtered.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"فلتر");Assert.assertNotNull("filter tool",b);b.performClick();});
+   Thread.sleep(900);
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"أبيض وأسود");Assert.assertNotNull("black-and-white chip",c);c.performClick();});
+   Thread.sleep(900);
+   shot("ui_filter_mono.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull("export tab",b);b.performClick();});
+   Thread.sleep(700);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1500);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   float src=colourSpread(in),dst=colourSpread(out);
+   Assert.assertTrue("the test clip is not colourful ("+src+"), nothing could be proven",src>40f);
+   Assert.assertTrue("exported video is still colourful ("+dst+"), the filter did not reach the file",dst<15f);
+  }
+ }
  /** One real finger swipe, with the touchscreen source set so the system accepts it. */
  private static void swipe(android.app.UiAutomation ua,long t0,float cx,float from,float to) throws Exception {
   android.view.MotionEvent d=android.view.MotionEvent.obtain(t0,t0,android.view.MotionEvent.ACTION_DOWN,cx,from,0);
