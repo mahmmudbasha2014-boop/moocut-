@@ -20,41 +20,88 @@ import com.google.mlkit.vision.segmentation.SegmentationMask;
 import com.google.mlkit.vision.segmentation.Segmenter;
 import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Person cutout for export: on-device selfie segmentation runs on frames decoded from the source,
- * and the result is a black layer with the person left visible. Everything stays on the phone.
- * The mask is refreshed 10 times a second and scaled up, which keeps memory small on long clips.
+ * Person cutout for export. Every mask is computed on the phone before the export starts, so a
+ * failure shows up as a message instead of a silently unchanged video. The overlay is black with
+ * the person left visible.
  */
 @UnstableApi
 public final class CutoutOverlay extends BitmapOverlay {
-  private static final long MASK_STEP_US = 100_000L;
-  private static final int MAX_SIDE = 640;
+  private static final int STEP_MS = 125; // eight masks a second
+  private static final int MASK_WIDTH = 192;
 
-  private final Context context;
-  private final Uri source;
-  private final long startMs;
-  private final float speed;
+  private final ArrayList<Bitmap> masks;
+  private final long stepMs;
+  private int frameW = 320, frameH = 240;
+  private int lastIndex = -1;
+  private Bitmap lastOverlay;
 
-  private Segmenter segmenter;
-  private MediaMetadataRetriever retriever;
-  private Bitmap lastMask;
-  private long lastMaskKey = Long.MIN_VALUE;
-  private int frameW = 16, frameH = 16;
-  private volatile String problem;
-  /** Diagnostics for the caller: how many frames were asked for, and how many had a person in them. */
-  public int frames, personFrames;
+  /** Masks found for a clip, in clip order. */
+  public final int maskCount;
+  /** How many of those masks had a person in them. */
+  public final int personCount;
 
-  public CutoutOverlay(Context context, Uri source, long startMs, float speed) {
-    this.context = context.getApplicationContext();
-    this.source = source;
-    this.startMs = Math.max(0, startMs);
-    this.speed = speed <= 0f ? 1f : speed;
+  private CutoutOverlay(ArrayList<Bitmap> masks, long stepMs, int personCount) {
+    this.masks = masks;
+    this.stepMs = stepMs;
+    this.maskCount = masks.size();
+    this.personCount = personCount;
   }
 
-  /** Non-null when the cutout could not run, so the caller can say why instead of pretending. */
-  public String problem() {
-    return problem;
+  /** Segments the clip on the phone. Throws with a message the user can read when it cannot. */
+  public static CutoutOverlay build(Context context, Uri source, long startMs, long endMs)
+      throws Exception {
+    ArrayList<Bitmap> masks = new ArrayList<>();
+    Segmenter segmenter =
+        Segmentation.getClient(
+            new SelfieSegmenterOptions.Builder()
+                .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
+                .build());
+    MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+    int person = 0;
+    try {
+      retriever.setDataSource(context, source);
+      for (long t = Math.max(0, startMs); t < endMs; t += STEP_MS) {
+        Bitmap frame = retriever.getFrameAtTime(t * 1000L, MediaMetadataRetriever.OPTION_CLOSEST);
+        if (frame == null) break;
+        int w = Math.min(MASK_WIDTH, Math.max(16, frame.getWidth()));
+        int h = Math.max(12, Math.round(w * (float) frame.getHeight() / frame.getWidth()));
+        Bitmap small = Bitmap.createScaledBitmap(frame, w, h, true);
+        frame.recycle();
+        SegmentationMask mask =
+            Tasks.await(segmenter.process(InputImage.fromBitmap(small, 0)), 30, TimeUnit.SECONDS);
+        small.recycle();
+        int mw = mask.getWidth(), mh = mask.getHeight();
+        ByteBuffer buffer = mask.getBuffer();
+        byte[] alpha = new byte[mw * mh];
+        int lit = 0;
+        for (int i = 0; i < alpha.length; i++) {
+          float confidence = buffer.getFloat();
+          int value = Math.round(Math.max(0f, Math.min(1f, (confidence - 0.25f) / 0.5f)) * 255f);
+          alpha[i] = (byte) value;
+          if (value > 128) lit++;
+        }
+        if (lit > mw * mh / 50) person++;
+        Bitmap bitmap = Bitmap.createBitmap(mw, mh, Bitmap.Config.ALPHA_8);
+        bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(alpha));
+        masks.add(bitmap);
+      }
+    } finally {
+      try {
+        segmenter.close();
+      } catch (Exception ignored) {
+      }
+      try {
+        retriever.release();
+      } catch (Exception ignored) {
+      }
+    }
+    if (masks.isEmpty()) throw new Exception("مقدرتش أقرا فريمات الفيديو");
+    if (person == 0) throw new Exception("مفيش شخص واضح في الفيديو ده");
+    return new CutoutOverlay(masks, STEP_MS, person);
   }
 
   @Override
@@ -66,91 +113,24 @@ public final class CutoutOverlay extends BitmapOverlay {
 
   @Override
   public Bitmap getBitmap(long presentationTimeUs) {
-    long key = presentationTimeUs / MASK_STEP_US;
-    frames++;
-    if (lastMask != null && key == lastMaskKey) return lastMask;
-    Bitmap mask = null;
-    try {
-      if (segmenter == null) {
-        SelfieSegmenterOptions options =
-            new SelfieSegmenterOptions.Builder()
-                .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
-                .build();
-        segmenter = Segmentation.getClient(options);
-        retriever = new MediaMetadataRetriever();
-        retriever.setDataSource(context, source);
-      }
-      long sourceUs = (startMs * 1000L) + Math.round(presentationTimeUs * speed);
-      Bitmap frame = retriever.getFrameAtTime(sourceUs, MediaMetadataRetriever.OPTION_CLOSEST);
-      if (frame != null) {
-        mask = buildMask(frame);
-        frame.recycle();
-      }
-    } catch (Exception e) {
-      problem = e.getClass().getSimpleName() + ": " + e.getMessage();
+    if (masks.isEmpty()) return null;
+    int index = (int) (presentationTimeUs / 1000L / stepMs);
+    index = Math.max(0, Math.min(masks.size() - 1, index));
+    if (lastOverlay == null || index != lastIndex) {
+      lastOverlay = compose(masks.get(index));
+      lastIndex = index;
     }
-    if (mask == null) mask = blankOverlay();
-    lastMask = mask;
-    lastMaskKey = key;
-    return mask;
+    return lastOverlay;
   }
 
   /** Black everywhere except the person. */
-  private Bitmap buildMask(Bitmap frame) throws Exception {
-    float scale = Math.min(1f, (float) MAX_SIDE / Math.max(frame.getWidth(), frame.getHeight()));
-    int w = Math.max(16, Math.round(frame.getWidth() * scale));
-    int h = Math.max(16, Math.round(frame.getHeight() * scale));
-    Bitmap small = Bitmap.createScaledBitmap(frame, w, h, true);
-
-    SegmentationMask sm = Tasks.await(segmenter.process(InputImage.fromBitmap(small, 0)));
-    small.recycle();
-    int mw = sm.getWidth(), mh = sm.getHeight();
-    ByteBuffer buf = sm.getBuffer();
-    int[] alpha = new int[mw * mh];
-    for (int i = 0; i < alpha.length; i++) {
-      float conf = buf.getFloat();
-      int a = (int) (Math.max(0f, Math.min(1f, (conf - 0.25f) / 0.5f)) * 255f);
-      alpha[i] = (a << 24) | 0x00FFFFFF;
-    }
-    int lit = 0;
-    for (int a : alpha) if ((a >>> 24) > 128) lit++;
-    if (lit > mw * mh / 50) personFrames++;
-    Bitmap person = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888);
-    person.setPixels(alpha, 0, mw, 0, 0, mw, mh);
-
-    Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-    Canvas c = new Canvas(out);
-    c.drawColor(Color.BLACK);
+  private Bitmap compose(Bitmap mask) {
+    Bitmap out = Bitmap.createBitmap(frameW, frameH, Bitmap.Config.ARGB_8888);
+    Canvas canvas = new Canvas(out);
+    canvas.drawColor(Color.BLACK);
     Paint punch = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     punch.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
-    c.drawBitmap(person, null, new RectF(0, 0, w, h), punch);
-    person.recycle();
+    canvas.drawBitmap(mask, null, new RectF(0, 0, frameW, frameH), punch);
     return out;
-  }
-
-  private Bitmap blankOverlay() {
-    Bitmap out = Bitmap.createBitmap(Math.max(16, frameW / 2), Math.max(16, frameH / 2), Bitmap.Config.ARGB_8888);
-    new Canvas(out).drawColor(Color.TRANSPARENT);
-    return out;
-  }
-
-  /** Free the decoder and the model when the export ends. */
-  public void release() {
-    if (retriever != null) {
-      try {
-        retriever.release();
-      } catch (Exception ignored) {
-      }
-      retriever = null;
-    }
-    if (segmenter != null) {
-      try {
-        segmenter.close();
-      } catch (Exception ignored) {
-      }
-      segmenter = null;
-    }
-    lastMask = null;
-    lastMaskKey = Long.MIN_VALUE;
   }
 }

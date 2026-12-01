@@ -325,7 +325,27 @@ public class MainActivity extends Activity {
  private TrimRange range(){try{return TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);}catch(Exception e){status.setText("راجع الوقت: البداية من صفر، والنهاية بعدها وفي حدود مدة الفيديو. أقل جزء ٠٫١ ثانية.");return null;}}
  private void preview(){TrimRange r=range();if(r==null)return;playingRange=r;previewing=true;video.seekTo((int)r.startMs);video.start();handler.removeCallbacks(playTick);handler.post(playTick);handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);status.setText("معاينة الجزء المحدد. التصدير هو المرجع النهائي لتوقيت القص.");}
  private final Runnable previewTick=new Runnable(){public void run(){if(!previewing)return;bar.setPlayhead(video.getCurrentPosition());if(video.getCurrentPosition()>=playingRange.endMs){video.pause();previewing=false;}else handler.postDelayed(this,50);}};
+ /** Entry point from the export button: the person cutout is computed first, then the export runs. */
  private void export(){
+  if(bgPerson!=null&&bgPerson.isChecked()&&source!=null){
+   if(!holes.isEmpty()||!splits.isEmpty()||reordered()){status.setText("إزالة الخلفية بالذكاء الاصطناعي مش شغالة مع تقسيم أو ترتيب لسه. رجّعهم الأول.");return;}
+   if(bar.endMs()-bar.startMs()>60000){status.setText("إزالة الخلفية بالذكاء الاصطناعي محدودة بأول دقيقة من الفيديو.");return;}
+   final long from=bar.startMs(),to=bar.endMs();
+   status.setText("بحسب إزالة الخلفية على الموبايل... استنى شوية.");
+   progress.setVisibility(View.VISIBLE);progress.setIndeterminate(true);setReady(false);
+   new Thread(()->{
+    try{
+     final CutoutOverlay built=CutoutOverlay.build(getApplicationContext(),source,from,to);
+     runOnUiThread(()->{progress.setVisibility(View.GONE);setReady(source!=null);cutout=built;startExportNow();});
+    }catch(final Exception e){
+     runOnUiThread(()->{progress.setVisibility(View.GONE);setReady(source!=null);status.setText("إزالة الخلفية بالذكاء الاصطناعي مشتغلتش ("+e.getMessage()+"). جرّب فيديو فيه شخص واضح، أو استخدم إزالة لون الخلفية.");});
+    }
+   }).start();
+   return;
+  }
+  startExportNow();
+ }
+ private void startExportNow(){
   TrimRange r=range();if(r==null||source==null)return;
   if(!cues.isEmpty()&&(r.startMs!=captionStart||r.endMs!=captionEnd)){status.setText("أوقات القص اتغيرت. ولّد الكابشن من جديد عشان التوقيت يفضل صحيح.");return;}
   if(!cues.isEmpty()){String[] lines=captionReview.getText().toString().split("\\n",-1);if(lines.length!=cues.size()){status.setText("خلي نفس عدد سطور الكابشن. عدّل الكلام من غير إضافة أو حذف سطور.");return;}for(int i=0;i<lines.length;i++)cues.get(i).text=lines[i].trim();}
@@ -336,8 +356,8 @@ public class MainActivity extends Activity {
   try{
    MediaItem item=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(r.startMs).setEndPositionMs(r.endMs).build()).build();
    transformer=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).addListener(new Transformer.Listener(){
-    @Override public void onCompleted(Composition c,ExportResult result){String cutProblem=cutout==null?null:cutout.problem();int cutFrames=cutout==null?0:cutout.frames,cutPerson=cutout==null?0:cutout.personFrames;if(cutout!=null){cutout.release();cutout=null;}exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);if(cutProblem!=null)status.setText("إزالة الخلفية بالذكاء الاصطناعي مشتغلتش على الفيديو ده ("+cutProblem+"). الملف اتصدّر من غير إزالة الخلفية.");else if(bgPerson!=null&&bgPerson.isChecked()&&(cutFrames==0||cutPerson==0))status.setText("إزالة الخلفية بالذكاء الاصطناعي: "+cutFrames+" إطار، اتلقى شخص في "+cutPerson+" منهم. الملف اتصدّر زي ما هو.");String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+").";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
-    @Override public void onError(Composition c,ExportResult result,ExportException ex){if(cutout!=null){cutout.release();cutout=null;}exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText("التصدير فشل على الملف ده ("+ex.errorCode+"). جرّب MP4 أقصر أو بجودة أقل.");}
+    @Override public void onCompleted(Composition c,ExportResult result){cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+").";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
+    @Override public void onError(Composition c,ExportResult result,ExportException ex){cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText("التصدير فشل على الملف ده ("+ex.errorCode+"). جرّب MP4 أقصر أو بجودة أقل.");}
    }).build();
    exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);status.setText("جاري تجهيز الفيديو… سيب الشاشة مفتوحة لحد ما يخلص.");
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
@@ -365,7 +385,7 @@ public class MainActivity extends Activity {
    if(bgSwitch!=null&&bgSwitch.isChecked()){float[][] bgKeys={{0.129f,0.722f,0.2f},{0.1f,0.35f,0.85f},{0.95f,0.95f,0.95f},{0.03f,0.03f,0.03f}};int bk=Math.max(0,Math.min(3,bgColorSpin==null?0:bgColorSpin.getSelectedItemPosition()));float btol=Math.max(2,bgTolBar==null?35:bgTolBar.getProgress())/100f;effects.add(new ChromaKeyEffect(bgKeys[bk],btol));}
    android.graphics.Typeface face=android.graphics.Typeface.DEFAULT;int f=fontPicker.getSelectedItemPosition();if(f>0)face=android.graphics.Typeface.createFromAsset(getAssets(),"fonts/"+fontFiles[f-1]);CaptionStyles.Preset capStyle=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];android.graphics.Typeface capFace=f>0?face:faceFor(capStyle.font);
    java.util.List<androidx.media3.effect.TextureOverlay> overlays=new java.util.ArrayList<>();
-   if(bgPerson!=null&&bgPerson.isChecked()){if(!holes.isEmpty()||!splits.isEmpty()||reordered()||sp!=1f){cancelExport();status.setText("إزالة الخلفية بالذكاء الاصطناعي مش شغالة مع تقسيم أو ترتيب أو تغيير سرعة لسه. رجّعهم الأول.");return;}cutout=new CutoutOverlay(this,source,bar.startMs(),1f);overlays.add(cutout);}
+   if(cutout!=null)overlays.add(cutout);
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<long[]> sgs=clipList();for(int q=0;q<sgs.size();q++){cum+=(sgs.get(q)[1]-sgs.get(q)[0])*1000L;if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
    if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition()));
