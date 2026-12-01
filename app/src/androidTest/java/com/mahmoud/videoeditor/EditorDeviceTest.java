@@ -150,6 +150,31 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Isolates the on-device segmenter: it must find a person in the fixture frame at all. */
+ @Test public void cutoutSegmenterFindsPerson() throws Exception {
+  final File in=stage("person.mp4");
+  android.media.MediaMetadataRetriever r=new android.media.MediaMetadataRetriever();
+  r.setDataSource(in.getAbsolutePath());
+  Bitmap frame=r.getFrameAtTime(1000000,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+  r.release();
+  Assert.assertNotNull("could not decode the fixture frame",frame);
+  int person=0,max=0,total=0;
+  try{
+   com.google.mlkit.vision.segmentation.Segmenter seg=com.google.mlkit.vision.segmentation.Segmentation.getClient(
+     new com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions.Builder()
+       .setDetectorMode(com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions.SINGLE_IMAGE_MODE).build());
+   com.google.mlkit.vision.segmentation.SegmentationMask m=com.google.android.gms.tasks.Tasks.await(
+     seg.process(com.google.mlkit.vision.common.InputImage.fromBitmap(frame,0)),60,java.util.concurrent.TimeUnit.SECONDS);
+   int w=m.getWidth(),h=m.getHeight();total=w*h;
+   java.nio.ByteBuffer b=m.getBuffer();
+   for(int i=0;i<total;i++){float c=b.getFloat();if(c>0.5f)person++;if(c>max)max=Math.round(c*100);}
+   seg.close();
+  }catch(Throwable e){Assert.fail("segmenter threw "+e.getClass().getName()+": "+e.getMessage());}
+  frame.recycle();
+  Assert.assertTrue("segmenter found no person (max confidence "+max+"%, "+person+" of "+total+" pixels)",
+    person>total/20);
+ }
+
  /** The on-device person cutout must leave the person and black out the background in the exported file. */
  @Test public void personCutoutReachesExportedFile() throws Exception {
   final File in=stage("person.mp4");
