@@ -58,6 +58,19 @@ public class EditorDeviceTest {
   }
  }
 
+ /** One real finger swipe, with the touchscreen source set so the system accepts it. */
+ private static void swipe(android.app.UiAutomation ua,long t0,float cx,float from,float to) throws Exception {
+  android.view.MotionEvent d=android.view.MotionEvent.obtain(t0,t0,android.view.MotionEvent.ACTION_DOWN,cx,from,0);
+  d.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(d,true);d.recycle();
+  for(int i=1;i<=24;i++){
+   long tt=t0+i*18;float y=from+(to-from)*i/24f;
+   android.view.MotionEvent m=android.view.MotionEvent.obtain(t0,tt,android.view.MotionEvent.ACTION_MOVE,cx,y,0);
+   m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();
+  }
+  long t1=t0+25*18;
+  android.view.MotionEvent up=android.view.MotionEvent.obtain(t0,t1,android.view.MotionEvent.ACTION_UP,cx,to,0);
+  up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
+ }
  private static android.view.View findDesc(android.view.View v,String d){
   if(d.contentEquals(v.getContentDescription()==null?"":v.getContentDescription()))return v;
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findDesc(g.getChildAt(i),d);if(r!=null)return r;}}
@@ -89,16 +102,13 @@ public class EditorDeviceTest {
     final boolean[] more={false};
     s.onActivity((MainActivity a)->{android.view.View sv=findType(a.getWindow().getDecorView(),android.widget.ScrollView.class);more[0]=sv.canScrollVertically(1);});
     if(!more[0])break;
-    float cx=geo[0]+geo[2]/2f, from=geo[1]+geo[3]*0.85f, to=geo[1]+geo[3]*0.15f;
+    float cx=geo[0]+geo[2]/2f, from=geo[1]+geo[3]*0.88f, to=geo[1]+geo[3]*0.12f;
     long t0=android.os.SystemClock.uptimeMillis();
-    android.view.MotionEvent d=android.view.MotionEvent.obtain(t0,t0,android.view.MotionEvent.ACTION_DOWN,cx,from,0);
-    ua.injectInputEvent(d,true);d.recycle();
-    for(int i=1;i<=10;i++){long tt=t0+i*16;float y=from+(to-from)*i/10f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t0,tt,android.view.MotionEvent.ACTION_MOVE,cx,y,0);ua.injectInputEvent(m,true);m.recycle();}
-    long t1=t0+11*16;android.view.MotionEvent up=android.view.MotionEvent.obtain(t0,t1,android.view.MotionEvent.ACTION_UP,cx,to,0);ua.injectInputEvent(up,true);up.recycle();
-    Thread.sleep(300);
+    swipe(ua,t0,cx,from,to);
+    Thread.sleep(400);
    }
    shot("ui_filters_scrolled.png");
-   final int[] m={-1,-1,-1};
+   final int[] m={-1,-1,-1,-1};
    s.onActivity((MainActivity a)->{
     android.view.View sv=findType(a.getWindow().getDecorView(),android.widget.ScrollView.class);
     android.view.ViewGroup host=(android.view.ViewGroup)((android.widget.ScrollView)sv).getChildAt(0);
@@ -109,9 +119,10 @@ public class EditorDeviceTest {
     m[0]=sl[1]+sv.getHeight();
     m[1]=last==null?-1:ll[1]+last.getHeight();
     m[2]=((android.widget.ScrollView)sv).canScrollVertically(1)?1:0;
+    m[3]=((android.widget.ScrollView)sv).getScrollY();
    });
    Assert.assertTrue("no control found in the sheet",m[1]>0);
-   Assert.assertEquals("sheet still has content below after swiping to the end",0,m[2]);
+   Assert.assertEquals("sheet still has content below after swiping to the end (scrollY="+m[3]+")",0,m[2]);
    Assert.assertTrue("last control ("+m[1]+") is clipped by the sheet edge ("+m[0]+")",m[1]<=m[0]);
   }
  }
