@@ -445,6 +445,7 @@ public class MainActivity extends Activity {
   if(exportSheet!=null){exportSheet.setVisibility(View.VISIBLE);return;}
   exportNow();
  }
+ void setExportForTest(int res,int fps,int level){qualSpin.setSelection(res);fpsSpin.setSelection(fps);qualLevelSpin.setSelection(level);}
  void showExportSheetForTest(){if(exportSheet!=null)exportSheet.setVisibility(View.VISIBLE);}
  void buildExportSheet(){
   exportSheet=new LinearLayout(this);exportSheet.setOrientation(LinearLayout.VERTICAL);exportSheet.setBackgroundColor(0xff0f172a);exportSheet.setPadding(dp(14),dp(14),dp(14),dp(14));

@@ -229,6 +229,47 @@ public class EditorDeviceTest {
    Assert.assertTrue("ratio is not close to 9:16, got "+w+"x"+h,(ar>1.55&&ar<1.95));
   }
  }
+ /** Exports h264_aac.mp4 (1280x720, 30 fps, 4 s) with the given export settings and returns {videoSamples, fileBytes}. */
+ private long[] exportWithSettings(String name,final int res,final int fps,final int level) throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),name);out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->a.setExportForTest(res,fps,level));
+   Thread.sleep(400);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1500);
+  }
+  Assert.assertTrue("saved file is empty",out.length()>2000);
+  android.media.MediaExtractor ex=new android.media.MediaExtractor();ex.setDataSource(out.getAbsolutePath());
+  int n=0;for(int i=0;i<ex.getTrackCount();i++){String m=ex.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME);if(m!=null&&m.startsWith("video/")){ex.selectTrack(i);while(ex.getSampleTime()>=0){n++;if(!ex.advance())break;}}}
+  ex.release();
+  return new long[]{n,out.length()};
+ }
+ @Test public void frameRateReachesExportedFile() throws Exception {
+  long[] orig=exportWithSettings("fps_orig.mp4",0,0,0);
+  long[] f24=exportWithSettings("fps_24.mp4",0,1,0);
+  Assert.assertTrue("original export should keep about 30 fps, got "+orig[0]+" frames",orig[0]>=100);
+  Assert.assertTrue("24 fps export should have clearly fewer frames than original: "+f24[0]+" vs "+orig[0],f24[0]<=orig[0]*0.88&&f24[0]>=80);
+ }
+ @Test public void compressionQualityReachesExportedFile() throws Exception {
+  long[] high=exportWithSettings("q_high.mp4",1,0,1);
+  long[] low=exportWithSettings("q_low.mp4",1,0,3);
+  Assert.assertTrue("low quality file should be clearly smaller than high: low "+low[1]+" bytes vs high "+high[1]+" bytes",low[1]<high[1]*0.8);
+ }
  @Test public void rotationReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"rot.mp4");out.delete();
