@@ -455,9 +455,11 @@ public class MainActivity extends Activity {
   exportSheet=new LinearLayout(this);exportSheet.setOrientation(LinearLayout.VERTICAL);exportSheet.setBackgroundColor(0xff0f172a);exportSheet.setPadding(dp(14),dp(14),dp(14),dp(14));
   exportSheet.addView(text("إعدادات التصدير",17,Color.WHITE));
   qualSpin=setting(exportSheet,"الدقة",new String[]{"٤٨٠p","٧٢٠p","١٠٨٠p"});qualSpin.setSelection(1);
-  fpsSpin=setting(exportSheet,"الفريمات",new String[]{"الأصلي","٢٤","٢٥","٣٠"});
-  qualLevelSpin=setting(exportSheet,"جودة الضغط",new String[]{"تلقائي","عالي","متوسط","منخفض"});
-  exportSheet.addView(text("الصيغة: MP4 (H.264 + AAC) — ثابتة. الفريمات بتقلّل بس مش بتزوّد، والدقة العالية بتاخد وقت أطول.",12,0xff94a3b8));
+  // Frame rate and compression quality did not change the exported file in emulator tests, so they are not offered. The spinners stay at "original"/"auto" and are not shown.
+  LinearLayout hiddenBox=new LinearLayout(this);
+  fpsSpin=setting(hiddenBox,"الفريمات",new String[]{"الأصلي","٢٤","٢٥","٣٠"});
+  qualLevelSpin=setting(hiddenBox,"جودة الضغط",new String[]{"تلقائي","عالي","متوسط","منخفض"});
+  exportSheet.addView(text("الصيغة: MP4 (H.264 + AAC) — ثابتة. الدقة العالية بتاخد وقت أطول. الفريمات وجودة الضغط لسه مش متاحين لأنهم ماتأكدوش.",12,0xff94a3b8));
   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
   Button cancelBtn=button("إلغاء",row);cancelBtn.setOnClickListener(v->exportSheet.setVisibility(View.GONE));
   Button go=button("تجهيز الفيديو المقصوص",row);styleBtn(go,true);go.setOnClickListener(v->{exportSheet.setVisibility(View.GONE);exportNow();});
@@ -500,7 +502,7 @@ public class MainActivity extends Activity {
    Transformer.Builder tb=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
    int[] bitrates={0,12000000,8000000,4000000};
    int wanted=bitrates[Math.max(0,Math.min(3,qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition()))];
-   if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).setBitrateMode(android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR).build()).build());}catch(Exception ignored){}}
+   if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).build()).build());}catch(Exception ignored){}}
    transformer=tb.addListener(new Transformer.Listener(){
     @Override public void onCompleted(Composition c,ExportResult result){cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+").";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
     @Override public void onError(Composition c,ExportResult result,ExportException ex){cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText("التصدير فشل على الملف ده ("+ex.errorCode+"). جرّب MP4 أقصر أو بجودة أقل.");}

@@ -263,17 +263,6 @@ public class EditorDeviceTest {
   ex.release();
   return new long[]{n,out.length()};
  }
- @Test public void frameRateReachesExportedFile() throws Exception {
-  long[] orig=exportWithSettings("fps_orig.mp4",0,0,0);
-  long[] f24=exportWithSettings("fps_24.mp4",0,1,0);
-  Assert.assertTrue("original export should keep about 30 fps, got "+orig[0]+" frames",orig[0]>=100);
-  Assert.assertTrue("24 fps export should have clearly fewer frames than original: "+f24[0]+" vs "+orig[0]+" (size "+f24[1]+" vs "+orig[1]+")",f24[0]<=orig[0]*0.88&&f24[0]>=80);
- }
- @Test public void compressionQualityReachesExportedFile() throws Exception {
-  long[] high=exportWithSettings("q_high.mp4",1,0,1);
-  long[] low=exportWithSettings("q_low.mp4",1,0,3);
-  Assert.assertTrue("low quality file should be clearly smaller than high: low "+low[1]+" bytes vs high "+high[1]+" bytes",low[1]<high[1]*0.8);
- }
  @Test public void rotationReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"rot.mp4");out.delete();
