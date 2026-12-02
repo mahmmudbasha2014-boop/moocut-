@@ -445,6 +445,9 @@ public class MainActivity extends Activity {
   if(exportSheet!=null){exportSheet.setVisibility(View.VISIBLE);return;}
   exportNow();
  }
+ private int exportFps=0;
+ /** Frame dropping goes last so it sees the final frames, after every filter and overlay. */
+ private java.util.List<androidx.media3.common.Effect> withFrameDrop(java.util.List<androidx.media3.common.Effect> list){java.util.List<androidx.media3.common.Effect> r=new java.util.ArrayList<>(list);if(exportFps>0)r.add(androidx.media3.effect.FrameDropEffect.createDefaultFrameDropEffect(exportFps));return r;}
  void setExportForTest(int res,int fps,int level){qualSpin.setSelection(res);fpsSpin.setSelection(fps);qualLevelSpin.setSelection(level);}
  String exportSettingsForTest(){return qualSpin.getSelectedItemPosition()+","+fpsSpin.getSelectedItemPosition()+","+qualLevelSpin.getSelectedItemPosition();}
  void showExportSheetForTest(){if(exportSheet!=null)exportSheet.setVisibility(View.VISIBLE);}
@@ -497,7 +500,7 @@ public class MainActivity extends Activity {
    Transformer.Builder tb=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
    int[] bitrates={0,12000000,8000000,4000000};
    int wanted=bitrates[Math.max(0,Math.min(3,qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition()))];
-   if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).build()).build());}catch(Exception ignored){}}
+   if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).setBitrateMode(android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR).build()).build());}catch(Exception ignored){}}
    transformer=tb.addListener(new Transformer.Listener(){
     @Override public void onCompleted(Composition c,ExportResult result){cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+").";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
     @Override public void onError(Composition c,ExportResult result,ExportException ex){cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText("التصدير فشل على الملف ده ("+ex.errorCode+"). جرّب MP4 أقصر أو بجودة أقل.");}
@@ -507,7 +510,7 @@ public class MainActivity extends Activity {
    int rot=rotSpin.getSelectedItemPosition();if(rot>0)effects.add(new androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees(rot*90f).build());
    float[] ratios={0,9f/16f,1f,16f/9f};int ri=ratioSpin.getSelectedItemPosition();if(ri>0)effects.add(androidx.media3.effect.Presentation.createForAspectRatio(ratios[ri],androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
    int fpsTarget=new int[]{0,24,25,30}[Math.max(0,Math.min(3,fpsSpin==null?0:fpsSpin.getSelectedItemPosition()))];
-   if(fpsTarget>0)effects.add(androidx.media3.effect.FrameDropEffect.createDefaultFrameDropEffect(fpsTarget));
+   exportFps=fpsTarget;
    int[] heights={480,720,1080};effects.add(androidx.media3.effect.Presentation.createForHeight(heights[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
    java.util.List<androidx.media3.common.audio.AudioProcessor> audio=new java.util.ArrayList<>();
    float[] speeds={0.5f,1f,1.5f,2f};final float sp=speeds[speedSpin.getSelectedItemPosition()];
@@ -567,9 +570,9 @@ public class MainActivity extends Activity {
       if(mv[musicVol.getSelectedItemPosition()]!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mm=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mm.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(mv[musicVol.getSelectedItemPosition()]));mau.add(mm);}
       MediaItem mi2=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(endMs).build()).build();
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(new EditedMediaItem.Builder(mi2).setRemoveVideo(true).setEffects(new Effects(mau,new java.util.ArrayList<>())).build()).build());}
-     transformer.start(new Composition.Builder(seqs).setEffects(new Effects(new java.util.ArrayList<>(),compEffects)).build(),output.getAbsolutePath());handler.post(progressTick);
+     transformer.start(new Composition.Builder(seqs).setEffects(new Effects(new java.util.ArrayList<>(),withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
-    transformer.start(new EditedMediaItem.Builder(item).setRemoveAudio(volSpin.getSelectedItemPosition()==0).setEffects(new Effects(audio,effects)).build(),output.getAbsolutePath());handler.post(progressTick);}
+    transformer.start(new EditedMediaItem.Builder(item).setRemoveAudio(volSpin.getSelectedItemPosition()==0).setEffects(new Effects(audio,withFrameDrop(effects))).build(),output.getAbsolutePath());handler.post(progressTick);}
   }catch(Exception e){cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
