@@ -242,8 +242,12 @@ public class EditorDeviceTest {
    Thread.sleep(2000);
    s.onActivity((MainActivity a)->a.setExportForTest(res,fps,level));
    Thread.sleep(400);
+   final String[] got={""};s.onActivity((MainActivity a)->{got[0]=a.exportSettingsForTest();});
+   Assert.assertEquals("export settings were not kept after setting them",res+","+fps+","+level,got[0]);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
+   s.onActivity((MainActivity a)->{got[0]=a.exportSettingsForTest();});
+   Assert.assertEquals("export settings changed before export started",res+","+fps+","+level,got[0]);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
@@ -263,7 +267,7 @@ public class EditorDeviceTest {
   long[] orig=exportWithSettings("fps_orig.mp4",0,0,0);
   long[] f24=exportWithSettings("fps_24.mp4",0,1,0);
   Assert.assertTrue("original export should keep about 30 fps, got "+orig[0]+" frames",orig[0]>=100);
-  Assert.assertTrue("24 fps export should have clearly fewer frames than original: "+f24[0]+" vs "+orig[0],f24[0]<=orig[0]*0.88&&f24[0]>=80);
+  Assert.assertTrue("24 fps export should have clearly fewer frames than original: "+f24[0]+" vs "+orig[0]+" (size "+f24[1]+" vs "+orig[1]+")",f24[0]<=orig[0]*0.88&&f24[0]>=80);
  }
  @Test public void compressionQualityReachesExportedFile() throws Exception {
   long[] high=exportWithSettings("q_high.mp4",1,0,1);

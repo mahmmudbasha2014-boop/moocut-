@@ -446,6 +446,7 @@ public class MainActivity extends Activity {
   exportNow();
  }
  void setExportForTest(int res,int fps,int level){qualSpin.setSelection(res);fpsSpin.setSelection(fps);qualLevelSpin.setSelection(level);}
+ String exportSettingsForTest(){return qualSpin.getSelectedItemPosition()+","+fpsSpin.getSelectedItemPosition()+","+qualLevelSpin.getSelectedItemPosition();}
  void showExportSheetForTest(){if(exportSheet!=null)exportSheet.setVisibility(View.VISIBLE);}
  void buildExportSheet(){
   exportSheet=new LinearLayout(this);exportSheet.setOrientation(LinearLayout.VERTICAL);exportSheet.setBackgroundColor(0xff0f172a);exportSheet.setPadding(dp(14),dp(14),dp(14),dp(14));
