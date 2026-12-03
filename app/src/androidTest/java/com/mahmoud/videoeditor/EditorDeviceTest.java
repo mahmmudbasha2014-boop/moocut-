@@ -494,6 +494,7 @@ public class EditorDeviceTest {
     java.lang.reflect.Field f1=MainActivity.class.getDeclaredField("captionStart");f1.setAccessible(true);f1.setLong(a,st);
     java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("captionEnd");f2.setAccessible(true);f2.setLong(a,en);
     cue[0].startMs=2400;cue[0].endMs=3700;
+    java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("captionReview");rf.setAccessible(true);((android.widget.EditText)rf.get(a)).setText("اختبار الكابشن");
    }catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(400);
    s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"كابشن");Assert.assertNotNull("caption tool",t);t.performClick();});
@@ -797,6 +798,8 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{rng[0]=a.bar.endMs()-a.bar.startMs();});
    long expected=rng[0]-removed[0];
    Assert.assertEquals("exported length: trim range "+rng[0]+"ms minus deleted "+removed[0]+"ms",expected,d,700);
+   {android.media.MediaExtractor ex=new android.media.MediaExtractor();ex.setDataSource(out.getAbsolutePath());long av=-1,vv=-1;for(int t=0;t<ex.getTrackCount();t++){android.media.MediaFormat f=ex.getTrackFormat(t);String m=f.getString(android.media.MediaFormat.KEY_MIME);if(m.startsWith("audio/")&&f.containsKey(android.media.MediaFormat.KEY_DURATION))av=f.getLong(android.media.MediaFormat.KEY_DURATION)/1000;if(m.startsWith("video/")&&f.containsKey(android.media.MediaFormat.KEY_DURATION))vv=f.getLong(android.media.MediaFormat.KEY_DURATION)/1000;}ex.release();
+   Assert.assertTrue("exported file has no audio track after the cut",av>0);Assert.assertEquals("audio and video length differ after the cut (audio "+av+"ms, video "+vv+"ms)",vv,av,300);}
   }
  }
  /** Mean luma of a frame, 0-255. */
