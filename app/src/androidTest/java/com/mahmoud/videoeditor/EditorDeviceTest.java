@@ -474,6 +474,52 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Caption cue with edited timing must show only inside its window in the exported file. Cues are injected (no ASR model on the emulator). */
+ @Test public void captionTimingReachesExportedFile() throws Exception {
+  final File in=stage("red_blue.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"captioned.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   final CaptionOverlay.Cue[] cue={null};
+   s.onActivity((MainActivity a)->{try{
+    java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(a);
+    long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
+    java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
+    java.util.List<CaptionOverlay.Cue> l=new java.util.ArrayList<>();cue[0]=new CaptionOverlay.Cue(200,1200,"اختبار الكابشن");l.add(cue[0]);cf.set(a,l);
+    java.lang.reflect.Field f1=MainActivity.class.getDeclaredField("captionStart");f1.setAccessible(true);f1.setLong(a,st);
+    java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("captionEnd");f2.setAccessible(true);f2.setLong(a,en);
+    cue[0].startMs=2400;cue[0].endMs=3700;
+   }catch(Exception e){throw new RuntimeException(e);}});
+   Thread.sleep(400);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"كابشن");Assert.assertNotNull("caption tool",t);t.performClick();});
+   Thread.sleep(600);shot("ui_caption_cue.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export did not finish",ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap early=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);
+   android.graphics.Bitmap inside=r.getFrameAtTime(3000000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
+   Assert.assertNotNull(early);Assert.assertNotNull(inside);
+   int be=brightCount(early),bi=brightCount(inside);
+   Assert.assertTrue("caption must be absent at 1s (bright "+be+") and present at 3s (bright "+bi+")",bi>be+60);
+  }
+ }
+
+ private static int brightCount(android.graphics.Bitmap f){int w=f.getWidth(),h=f.getHeight(),n=0;for(int y=0;y<h;y+=2)for(int x=0;x<w;x+=2){int p=f.getPixel(x,y);int l=(((p>>16)&255)*299+((p>>8)&255)*587+(p&255)*114)/1000;if(l>200)n++;}return n;}
+
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");

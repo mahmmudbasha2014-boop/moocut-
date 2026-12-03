@@ -45,6 +45,7 @@ jobs:
             adb shell wm size >> /tmp/device.txt 2>&1; adb shell wm density >> /tmp/device.txt 2>&1; cat /tmp/device.txt
             adb pull /sdcard/Download/home.png home.png || true
             adb pull /sdcard/Download/ui_home.png ui_home.png || true
+            adb pull /sdcard/Download/ui_caption_cue.png ui_caption_cue.png || true
             adb pull /sdcard/Download/ui_panel_tick.png ui_panel_tick.png || true
             adb pull /sdcard/Download/ui_panel_closed.png ui_panel_closed.png || true
             adb pull /sdcard/Download/ui_captions.png ui_captions.png || true
