@@ -57,7 +57,7 @@ public class TrimBar extends View {
   // audio lane: only when a music file is chosen
   p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
   if(!audioName.isEmpty()){long ae=audioMs>0?Math.min(duration,audioMs):duration;float ax0=x(0),ax1=x(ae);RectF ar=new RectF(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(ar,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);float lx=Math.max(ax0,x0)+8*d;if(lx<0)lx=8*d;c.drawText("♪ "+audioName,lx,aBot-8*d,p);}
-  else{p.setColor(0xff475569);p.setTextSize(11*d);{float lx0=Math.max(x0,0)+8*d;c.drawText("مسار الصوت: مفيش موسيقى",lx0,aBot-6*d,p);}}
+  else{p.setColor(0xff9fb0c6);p.setTextSize(11*d);{float lx0=Math.max(x0,0)+8*d;c.drawText("مسار الصوت: مفيش موسيقى",lx0,aBot-6*d,p);}}
   // text lane
   p.setColor(0xff16202c);c.drawRect(x0,tTop,x1,tBot,p);
   p.setColor(0xffffffff);p.setStrokeWidth(2*d);c.drawLine(a,top,b,top,p);c.drawLine(a,bot,b,bot,p);
