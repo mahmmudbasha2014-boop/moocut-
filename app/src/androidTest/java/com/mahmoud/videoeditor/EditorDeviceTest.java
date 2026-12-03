@@ -58,6 +58,27 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Panel header shows the tool name and the tick closes the panel. */
+ @Test public void panelConfirmTickClosesPanel() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"ماسك");Assert.assertNotNull("mask tool",b);b.performClick();});
+   Thread.sleep(700);
+   s.onActivity((MainActivity a)->{Assert.assertNotNull("title shows tool name",findShownText(a.getWindow().getDecorView(),"ماسك"));Assert.assertNotNull("mask options shown",findShownText(a.getWindow().getDecorView(),"دائرة"));});
+   shot("ui_panel_tick.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"تأكيد");Assert.assertNotNull("tick",b);b.performClick();});
+   Thread.sleep(700);
+   s.onActivity((MainActivity a)->{Assert.assertNull("panel closed",findShownText(a.getWindow().getDecorView(),"دائرة"));Assert.assertNotNull("tool bar still there",findDesc(a.getWindow().getDecorView(),"ماسك"));});
+   shot("ui_panel_closed.png");
+  }
+ }
+
  /** The circle mask must leave the corners black in the exported file. */
  @Test public void maskFeatherReachesExportedFile() throws Exception {
   // Circle mask with soft edges: the boundary must fade through many intermediate pixels instead of one hard step.
