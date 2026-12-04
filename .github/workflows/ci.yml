@@ -49,6 +49,8 @@ jobs:
             adb pull /sdcard/Download/ui_tab_templates.png ui_tab_templates.png || true
             adb pull /sdcard/Download/ui_tab_tools.png ui_tab_tools.png || true
             adb pull /sdcard/Download/ui_tool_flow.png ui_tool_flow.png || true
+            adb pull /sdcard/Download/ui_card_tap_tool.png ui_card_tap_tool.png || true
+            adb pull /sdcard/Download/ui_card_tap_template.png ui_card_tap_template.png || true
             adb pull /sdcard/Download/ui_template_flow.png ui_template_flow.png || true
             adb pull /sdcard/Download/ui_caption_cue.png ui_caption_cue.png || true
             adb pull /sdcard/Download/ui_panel_tick.png ui_panel_tick.png || true
@@ -92,6 +94,8 @@ jobs:
             ui_tab_templates.png
             ui_tab_tools.png
             ui_tool_flow.png
+            ui_card_tap_tool.png
+            ui_card_tap_template.png
             ui_template_flow.png
             ui_caption_cue.png
             ui_panel_tick.png

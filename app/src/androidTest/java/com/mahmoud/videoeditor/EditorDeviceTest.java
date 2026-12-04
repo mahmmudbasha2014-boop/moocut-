@@ -597,6 +597,44 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** Real card tap: tapping a tool card and a template card must request a video, then open the tool / apply the template. */
+ @Test public void tappingCardsRequestsVideoThenOpens() throws Exception {
+  final File in=stage("red_blue.mp4");
+  MainActivity.swallowPick=true;
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   MainActivity.lastPickIntent=null;
+   s.onActivity((MainActivity a)->{findTag(a.getWindow().getDecorView(),"home-tab-2").performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"tool-card");Assert.assertNotNull(c);c.performClick();});
+   Thread.sleep(500);
+   Assert.assertNotNull("tool card tap did not request a video",MainActivity.lastPickIntent);
+   Assert.assertEquals("video/*",MainActivity.lastPickIntent.getType());
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   android.view.View[] f={null};
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"قسم هنا");});}
+   Assert.assertNotNull("trim panel did not open after tool card tap + pick",f[0]);
+   shot("ui_card_tap_tool.png");
+  } finally {MainActivity.swallowPick=false;}
+  MainActivity.swallowPick=true;
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   MainActivity.lastPickIntent=null;
+   s.onActivity((MainActivity a)->{findTag(a.getWindow().getDecorView(),"home-tab-1").performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"template-card");Assert.assertNotNull(c);c.performClick();});
+   Thread.sleep(500);
+   Assert.assertNotNull("template card tap did not request a video",MainActivity.lastPickIntent);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   android.view.View[] f={null};
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"تصدير");});}
+   Assert.assertNotNull("editor did not open after template card tap + pick",f[0]);
+   Thread.sleep(2000);
+   shot("ui_card_tap_template.png");
+  } finally {MainActivity.swallowPick=false;}
+ }
+
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
