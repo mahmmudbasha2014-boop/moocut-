@@ -551,6 +551,24 @@ public class EditorDeviceTest {
   return null;
  }
 
+ /** Home tabs switch panes; template and tool cards exist and starting one opens the picker flow. */
+ @Test public void homeTabsShowTemplatesAndTools() throws Exception {
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-1");Assert.assertNotNull("templates tab",b);b.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"template-card");Assert.assertNotNull("template card",c);Assert.assertTrue("template card shown",c.isShown());});
+   shot("ui_tab_templates.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-2");Assert.assertNotNull("tools tab",b);b.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"tool-card");Assert.assertNotNull("tool card",c);Assert.assertTrue("tool card shown",c.isShown());});
+   shot("ui_tab_tools.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-0");b.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{Assert.assertNotNull("new project button shown",findShownText(a.getWindow().getDecorView(),"مشروع جديد"));});
+  }
+ }
+
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");

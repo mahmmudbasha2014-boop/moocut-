@@ -189,7 +189,7 @@ public class MainActivity extends Activity {
   final View[] panesArr={editPane,tplPane,toolPane};
   final int[] tabKinds={ToolIcon.TRIM,ToolIcon.TEMPLATES,ToolIcon.FRAME};String[] tabNames={"تحرير","قوالب","أدوات"};
   homeTabs=new ToolIcon[3];
-  for(int n=0;n<3;n++){final int tn=n;ToolIcon t=new ToolIcon(this,tabKinds[n],tabNames[n],n);homeTabs[n]=t;t.setOnClickListener(v->{for(int q=0;q<3;q++){panesArr[q].setVisibility(q==tn?View.VISIBLE:View.GONE);homeTabs[q].setSelected2(q==tn);}});tabBar.addView(t,new LinearLayout.LayoutParams(0,dp(62),1));}
+  for(int n=0;n<3;n++){final int tn=n;ToolIcon t=new ToolIcon(this,tabKinds[n],tabNames[n],n);homeTabs[n]=t;t.setTag("home-tab-"+n);t.setOnClickListener(v->{for(int q=0;q<3;q++){panesArr[q].setVisibility(q==tn?View.VISIBLE:View.GONE);homeTabs[q].setSelected2(q==tn);}});tabBar.addView(t,new LinearLayout.LayoutParams(0,dp(62),1));}
   homeTabs[0].setSelected2(true);
   homeScreen.addView(tabBar,new LinearLayout.LayoutParams(-1,-2));
   editor=new LinearLayout(this);editor.setOrientation(LinearLayout.VERTICAL);editor.setTag("editor");editor.setVisibility(View.GONE);content.addView(editor,new FrameLayout.LayoutParams(-1,-1));
