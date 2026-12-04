@@ -387,7 +387,7 @@ public class EditorDeviceTest {
    Thread.sleep(1200);
    shot("ui_projects.png");
    final android.view.View[] open={null};
-   for(int i=0;i<20&&open[0]==null;i++){Thread.sleep(300);s.onActivity((MainActivity a)->{open[0]=findText(a.getWindow().getDecorView(),"افتح");});}
+   for(int i=0;i<20&&open[0]==null;i++){Thread.sleep(300);s.onActivity((MainActivity a)->{open[0]=findTag(a.getWindow().getDecorView(),"project-card");});}
    Assert.assertNotNull("no saved project on the home screen",open[0]);
    s.onActivity((MainActivity a)->{open[0].performClick();});
    final android.view.View[] again={null};
@@ -522,6 +522,34 @@ public class EditorDeviceTest {
  }
 
  private static int brightCount(android.graphics.Bitmap f){int w=f.getWidth(),h=f.getHeight(),n=0;for(int y=0;y<h;y+=2)for(int x=0;x<w;x+=2){int p=f.getPixel(x,y);int l=(((p>>16)&255)*299+((p>>8)&255)*587+(p&255)*114)/1000;if(l>200)n++;}return n;}
+
+ /** Home shows saved projects as a grid of cards with a real thumbnail from the video. */
+ @Test public void homeShowsProjectGridWithThumbnails() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{a.saveProject();android.view.View b=findDesc(a.getWindow().getDecorView(),"رجوع");Assert.assertNotNull("back",b);b.performClick();});
+   boolean thumb=false;
+   for(int i=0;i<20&&!thumb;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"project-card");if(c!=null){android.widget.ImageView iv=firstImage(c);v[0]=iv!=null&&iv.getDrawable()!=null;}});thumb=v[0];}
+   Assert.assertTrue("project card with a thumbnail not shown",thumb);
+   shot("ui_home_grid.png");
+  }
+ }
+ private static android.view.View findTag(android.view.View v,String t){
+  if(t.equals(v.getTag()))return v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findTag(g.getChildAt(i),t);if(r!=null)return r;}}
+  return null;
+ }
+ private static android.widget.ImageView firstImage(android.view.View v){
+  if(v instanceof android.widget.ImageView)return (android.widget.ImageView)v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.widget.ImageView r=firstImage(g.getChildAt(i));if(r!=null)return r;}}
+  return null;
+ }
 
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {

@@ -141,14 +141,15 @@ public class MainActivity extends Activity {
   LinearLayout box;
   // ===== home =====
   homeScreen=new LinearLayout(this);homeScreen.setOrientation(LinearLayout.VERTICAL);homeScreen.setGravity(Gravity.CENTER_HORIZONTAL);content.addView(homeScreen,new FrameLayout.LayoutParams(-1,-1));
-  homeLogo=new ImageView(this);homeLogo.setImageResource(R.drawable.logo_home);homeLogo.setAdjustViewBounds(true);{LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(96),dp(96));lp.gravity=Gravity.CENTER_HORIZONTAL;lp.topMargin=dp(16);homeScreen.addView(homeLogo,lp);}
-  homeHead=text("moocut",24,Color.WHITE);homeHead.setGravity(Gravity.CENTER);homeHead.setTypeface(Typeface.DEFAULT_BOLD);homeScreen.addView(homeHead);
-  homeSub=text("محرر فيديو عربي • نسخة تجريبية "+arabicVersion(),12,0xff7C8CA0);homeSub.setGravity(Gravity.CENTER);homeScreen.addView(homeSub);
-  choose=new Button(this);choose.setAllCaps(false);choose.setText("＋   مشروع جديد");choose.setTextSize(17);gradientBtn(choose);choose.setOnClickListener(v->pickVideo());
-  {LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,dp(50));clp.setMargins(dp(20),dp(18),dp(20),dp(6));homeScreen.addView(choose,clp);}
-  TextView homeHint=text("اختار فيديو من الموبايل • القص والتصدير من غير رفع",12,0xff7C8CA0);homeHint.setGravity(Gravity.CENTER);homeScreen.addView(homeHint);
-  TextView homeWarn=text("مختبرة على محاكي أندرويد بس، مش على موبايلك",11,0xffB08A5A);homeWarn.setGravity(Gravity.CENTER);homeScreen.addView(homeWarn);
-  TextView projHead=text("مشاريعي",14,0xffC9D6E4);projHead.setGravity(Gravity.CENTER);{LinearLayout.LayoutParams ph=new LinearLayout.LayoutParams(-1,-2);ph.setMargins(dp(20),dp(10),dp(20),dp(2));homeScreen.addView(projHead,ph);}
+  LinearLayout hdr=new LinearLayout(this);hdr.setOrientation(LinearLayout.HORIZONTAL);hdr.setGravity(Gravity.CENTER_VERTICAL);hdr.setPadding(dp(16),dp(12),dp(16),dp(4));
+  homeLogo=new ImageView(this);homeLogo.setImageResource(R.drawable.logo_home);homeLogo.setAdjustViewBounds(true);hdr.addView(homeLogo,new LinearLayout.LayoutParams(dp(40),dp(40)));
+  LinearLayout ht=new LinearLayout(this);ht.setOrientation(LinearLayout.VERTICAL);ht.setPadding(dp(10),0,dp(10),0);
+  homeHead=text("moocut",20,Color.WHITE);homeHead.setTypeface(Typeface.DEFAULT_BOLD);ht.addView(homeHead);
+  homeSub=text("محرر فيديو عربي • "+arabicVersion(),11,0xff7C8CA0);ht.addView(homeSub);
+  hdr.addView(ht,new LinearLayout.LayoutParams(0,-2,1));homeScreen.addView(hdr,new LinearLayout.LayoutParams(-1,-2));
+  choose=new Button(this);choose.setAllCaps(false);choose.setText("＋   مشروع جديد");choose.setTextSize(18);gradientBtn(choose);choose.setOnClickListener(v->pickVideo());
+  {LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,dp(84));clp.setMargins(dp(16),dp(12),dp(16),dp(8));homeScreen.addView(choose,clp);}
+  projHead=text("مشاريعي",15,0xffE2E8F0);projHead.setTypeface(Typeface.DEFAULT_BOLD);{LinearLayout.LayoutParams ph=new LinearLayout.LayoutParams(-1,-2);ph.setMargins(dp(18),dp(10),dp(18),dp(6));homeScreen.addView(projHead,ph);}
   ScrollView projScroll=new ScrollView(this);projectList=new LinearLayout(this);projectList.setOrientation(LinearLayout.VERTICAL);projScroll.addView(projectList,new ScrollView.LayoutParams(-1,-2));
   {LinearLayout.LayoutParams pl=new LinearLayout.LayoutParams(-1,0,1);pl.setMargins(dp(14),0,dp(14),0);homeScreen.addView(projScroll,pl);}
   TextView tplHead=text("قوالب جاهزة",13,0xffC9D6E4);{LinearLayout.LayoutParams th=new LinearLayout.LayoutParams(-1,-2);th.setMargins(dp(20),dp(8),dp(20),dp(2));homeScreen.addView(tplHead,th);}
@@ -156,11 +157,6 @@ public class MainActivity extends Activity {
   LinearLayout tplRow=new LinearLayout(this);tplRow.setOrientation(LinearLayout.HORIZONTAL);tplScroll.addView(tplRow,new HorizontalScrollView.LayoutParams(-2,-2));
   for(int n=0;n<TEMPLATES.length;n++){final int tn=n;TextView chip=new TextView(this);chip.setText("قالب "+TEMPLATES[n][0]);chip.setTextSize(12);chip.setTextColor(0xffE2E8F0);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(12),dp(8),dp(12),dp(8));chip.setBackground(roundBg(0xff1B2531));chip.setOnClickListener(v->{pendingTemplate=tn;status.setText("القالب «"+TEMPLATES[tn][0]+"» مستني الفيديو. اختار فيديو وهيتطبّق عليه.");pickVideo();});LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.setMargins(dp(4),dp(2),dp(4),dp(2));tplRow.addView(chip,tp);}
   {LinearLayout.LayoutParams ts=new LinearLayout.LayoutParams(-1,-2);ts.setMargins(dp(14),0,dp(14),dp(6));homeScreen.addView(tplScroll,ts);}
-  LinearLayout featRow=new LinearLayout(this);featRow.setOrientation(LinearLayout.HORIZONTAL);featRow.setGravity(Gravity.CENTER);
-  {LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.setMargins(dp(12),dp(18),dp(12),0);homeScreen.addView(featRow,fp);}
-  String[] feats={"قص","كابشن","فلاتر","ماسك"};
-  for(String f:feats){TextView c=new TextView(this);c.setText(f);c.setTextSize(11);c.setTextColor(0xff9FB0C2);c.setGravity(Gravity.CENTER);c.setPadding(dp(6),dp(7),dp(6),dp(7));android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(10));g.setColor(0xff141B24);g.setStroke(dp(1),0xff20293A);c.setBackground(g);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),0);featRow.addView(c,lp);}
-  // ===== editor =====
   editor=new LinearLayout(this);editor.setOrientation(LinearLayout.VERTICAL);editor.setTag("editor");editor.setVisibility(View.GONE);content.addView(editor,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout topBar=new LinearLayout(this);topBar.setOrientation(LinearLayout.HORIZONTAL);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(dp(6),0,dp(6),0);editor.addView(topBar,new LinearLayout.LayoutParams(-1,dp(44)));
   closeBtn=flatBtn("✕",17,"رجوع");closeBtn.setOnClickListener(v->showHome());topBar.addView(closeBtn,new LinearLayout.LayoutParams(dp(34),dp(34)));
@@ -335,7 +331,7 @@ public class MainActivity extends Activity {
  private SeekBar featherBar; private TextView featherLabel; private int featherPct=30;
  private android.widget.Switch bgSwitch; private Spinner bgColorSpin; private SeekBar bgTolBar; private TextView bgTolLabel,bgInfo;
  private android.widget.Switch bgPerson; private CutoutOverlay cutout;
- private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private final Runnable saveTask=()->saveProject();
+ private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
  void bgInfo(){if(bgInfo==null)return;if(bgPerson!=null&&bgPerson.isChecked()){bgInfo.setText("بيحدد الشخص في الفيديو ويسيب الباقي أسود. بيشتغل على الموبايل من غير إنترنت ومن غير رفع. بيظهر في الملف المُصدَّر، ومش شغال مع تقسيم أو ترتيب أو تغيير سرعة لسه.");return;}boolean on=bgSwitch!=null&&bgSwitch.isChecked();bgInfo.setText(on?"الخلفية اللي بنفس اللون هتتحول لأسود في الملف المُصدَّر. لو اللون مش موحّد، زوّد «قوة الإزالة» شوية أو غيّر لون الخلفية. مش بيتشاف في المعاينة.":"فعّل الخلفية لو عايز تشيل لون واحد منها وتخلي مكانه أسود. بيشتغل على الخلفية الموحّدة زي شاشة خضراء أو حيطة بلون واحد. تحديد الشخص بالذكاء الاصطناعي لسه مش موجود.");}
  private Spinner setting(LinearLayout box,String label,String[] values){final boolean inl=inlineSettings;if(!inl)box.addView(text(label,14,0xffcbd5e1));final TextView[] chips=new TextView[values.length];
   final Spinner sp=new Spinner(this){@Override public void setSelection(int pos){super.setSelection(pos);for(int k=0;k<chips.length;k++)if(chips[k]!=null)styleChip(chips[k],k==pos);if(settingHook!=null)settingHook.run();}};
@@ -402,20 +398,36 @@ public class MainActivity extends Activity {
   if(projectList==null)return;
   projectList.removeAllViews();
   java.util.ArrayList<ProjectStore.Project> all=ProjectStore.list(this);
-  if(all.isEmpty()){TextView t=text("لسه مفيش مشاريع محفوظة. أي تعديل بتعمله بيتحفظ لوحده وتقدر ترجعله.",12,0xff7C8CA0);t.setGravity(Gravity.CENTER);t.setPadding(dp(8),dp(10),dp(8),dp(10));projectList.addView(t);return;}
-  for(final ProjectStore.Project p:all){
-   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
-   android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(14));g.setColor(0xff141B24);row.setBackground(g);
-   LinearLayout texts=new LinearLayout(this);texts.setOrientation(LinearLayout.VERTICAL);
-   TextView name=text(p.name,14,Color.WHITE);name.setMaxLines(1);texts.addView(name);
-   String when=new java.text.SimpleDateFormat("d/M HH:mm",java.util.Locale.US).format(new java.util.Date(p.updatedAt));
-   TextView sub=text(String.format(java.util.Locale.US,"%.1f ثانية • %s",p.durationMs/1000.0,when),11,0xff7C8CA0);texts.addView(sub);
-   texts.setPadding(dp(12),dp(8),dp(8),dp(8));row.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
-   TextView open=text("افتح",12,0xff00D8F0);open.setPadding(dp(10),dp(8),dp(10),dp(8));open.setOnClickListener(v->openProject(p));row.addView(open);
-   TextView del=text("✕",12,0xff7C8CA0);del.setPadding(dp(10),dp(8),dp(12),dp(8));del.setOnClickListener(v->{ProjectStore.delete(this,p.id);renderProjects();});row.addView(del);
-   row.setOnClickListener(v->openProject(p));
-   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.setMargins(0,dp(3),0,dp(3));projectList.addView(row,rp);
+  if(projHead!=null)projHead.setText(all.isEmpty()?"مشاريعي":"مشاريعي ("+all.size()+")");
+  if(all.isEmpty()){TextView t=text("لسه مفيش مشاريع. اضغط «مشروع جديد» وأي تعديل بتعمله بيتحفظ لوحده.",12,0xff7C8CA0);t.setGravity(Gravity.CENTER);t.setPadding(dp(8),dp(20),dp(8),dp(10));projectList.addView(t);return;}
+  int cw=(getResources().getDisplayMetrics().widthPixels-dp(14*2)-dp(6*4))/2;
+  for(int i=0;i<all.size();i+=2){
+   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+   for(int k=0;k<2;k++){
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(cw,-2);cp.setMargins(dp(6),dp(6),dp(6),dp(6));
+    if(i+k>=all.size()){row.addView(new View(this),cp);continue;}
+    row.addView(projectCard(all.get(i+k),cw),cp);
+   }
+   projectList.addView(row,new LinearLayout.LayoutParams(-1,-2));
   }
+ }
+ private View projectCard(final ProjectStore.Project p,int cw){
+  FrameLayout card=new FrameLayout(this);card.setTag("project-card");
+  android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(12));g.setColor(0xff141B24);card.setBackground(g);card.setClipToOutline(true);
+  LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);card.addView(col,new FrameLayout.LayoutParams(-1,-2));
+  final ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);img.setBackgroundColor(0xff1B2531);col.addView(img,new LinearLayout.LayoutParams(-1,(int)(cw*0.75f)));
+  android.graphics.Bitmap cached=thumbCache.get(p.id);
+  if(cached!=null)img.setImageBitmap(cached);else thumbExec.execute(()->{try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,Uri.parse(p.uri));android.graphics.Bitmap bm=mr.getFrameAtTime(Math.max(0,p.startMs)*1000L,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);mr.release();if(bm!=null){android.graphics.Bitmap sm=android.graphics.Bitmap.createScaledBitmap(bm,Math.max(2,cw/2),Math.max(2,(int)(cw*0.375f)),true);thumbCache.put(p.id,sm);runOnUiThread(()->img.setImageBitmap(sm));}}catch(Exception ignored){}});
+  LinearLayout t=new LinearLayout(this);t.setOrientation(LinearLayout.VERTICAL);t.setPadding(dp(10),dp(6),dp(10),dp(8));
+  TextView name=text(p.name,13,Color.WHITE);name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);t.addView(name);
+  String when=new java.text.SimpleDateFormat("d/M HH:mm",java.util.Locale.US).format(new java.util.Date(p.updatedAt));
+  t.addView(text(String.format(java.util.Locale.US,"%.1f ثانية • %s",p.durationMs/1000.0,when),10,0xff7C8CA0));
+  col.addView(t);
+  TextView del=text("✕",13,Color.WHITE);del.setGravity(Gravity.CENTER);del.setContentDescription("حذف المشروع");del.setBackground(roundBg(0x99000000));
+  FrameLayout.LayoutParams dp2=new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.TOP|Gravity.START);dp2.setMargins(dp(6),dp(6),dp(6),dp(6));
+  del.setOnClickListener(v->{ProjectStore.delete(this,p.id);thumbCache.remove(p.id);renderProjects();});card.addView(del,dp2);
+  card.setOnClickListener(v->openProject(p));
+  return card;
  }
  /** Reopens a saved project: the video loads first, then its edits are put back. */
  void openProject(ProjectStore.Project p){
