@@ -1,0 +1,48 @@
+name: verify-apk
+on:
+  workflow_dispatch:
+    inputs:
+      release_id: { description: 'draft release id', required: true }
+      asset_id: { description: 'asset id', required: true }
+      sha256: { description: 'expected sha256', required: true }
+jobs:
+  install-launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Download the release APK
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" -o moocut.apk "https://api.github.com/repos/${{ github.repository }}/releases/assets/${{ inputs.asset_id }}"
+          ls -l moocut.apk
+          echo "${{ inputs.sha256 }}  moocut.apk" | sha256sum -c -
+      - name: Install and launch on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r moocut.apk > install.txt 2>&1; cat install.txt
+            adb shell dumpsys package com.mahmoud.videoeditor | grep -E "versionName|versionCode" | head -3 > pkg.txt; cat pkg.txt
+            adb shell am start -W -n com.mahmoud.videoeditor/.MainActivity > launch.txt 2>&1; cat launch.txt
+            sleep 6
+            adb shell pidof com.mahmoud.videoeditor > pid.txt 2>&1; cat pid.txt
+            adb logcat -d -s AndroidRuntime:E > crash.txt 2>&1; wc -l crash.txt
+            adb exec-out screencap -p > installed_home.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-apk-result
+          path: |
+            installed_home.png
+            install.txt
+            pkg.txt
+            launch.txt
+            pid.txt
+            crash.txt
