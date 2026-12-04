@@ -363,6 +363,9 @@ object Core {
     try {
       var target = it.url
       if (target.contains("tiktok.com", true)) {
+        // TikTok goes through the app's own reader first; the Python engine is only the fallback.
+        if (tiktokNative(it, target, dir)) return
+        if (it.state == "paused" || it.state == "canceled") return
         val cands = tiktokCandidates(target)
         if (lastResolved.contains("/photo/") || target.contains("/photo/")) {
           if (tiktokPhoto(it, if (lastResolved.contains("/photo/")) lastResolved else target, dir)) {
@@ -386,7 +389,7 @@ object Core {
           }
           round++
         }
-        if (!found) throw RuntimeException((lastErr?.message ?: "فشل فتح رابط تيك توك") + (if ((lastErr?.message ?: "").lowercase().contains("unsupported")) " | TIKTOK_UNSUPPORTED" else ""))
+        if (!found) throw RuntimeException("TIKTOK_FAIL " + (lastErr?.message ?: ""))
       }
       if (!it.playlist && !target.contains("tiktok.com", true)) { try { val j = YoutubeDL.getInstance().getInfo(it.url); if (!j.title.isNullOrBlank()) { it.title = j.title!!; changed() } } catch (_: Throwable) {} }
       val req = YoutubeDLRequest(target)
@@ -435,8 +438,111 @@ object Core {
       it.progress = 100f; it.state = "done"; it.time = System.currentTimeMillis()
       notifyDone(it, true)
     } catch (e: Throwable) {
-      if (it.state != "canceled") { fail(it, explain(e.message ?: "")) }
-    } finally { dir.deleteRecursively(); save(); changed() }
+      if (it.state != "canceled" && it.state != "paused") { fail(it, explain(e.message ?: "")) }
+    } finally {
+      // a paused download keeps its temp folder, so continuing it later picks up where it stopped
+      if (it.state != "paused") dir.deleteRecursively()
+      save(); changed()
+    }
+  }
+
+  /** Reads a TikTok post straight from the page TikTok serves and downloads it. True when the file is saved. */
+  private fun tiktokNative(it: Item, raw: String, dir: File): Boolean {
+    val cookie = try { android.webkit.CookieManager.getInstance().getCookie("https://www.tiktok.com/") } catch (_: Throwable) { null }
+    var post: TikTok.Post? = null
+    for (c in tiktokCandidates(raw)) {
+      if (it.state == "paused" || it.state == "canceled") return false
+      val html = TikTok.page(c, cookie) ?: continue
+      post = TikTok.parse(html, TikTok.idOf(raw))
+      if (post != null) break
+    }
+    val p = post ?: return false
+    it.title = p.title
+    changed()
+    if (p.images.isNotEmpty()) return tiktokImages(it, p, dir, cookie)
+    if (it.mode == 4) return tiktokSound(it, p, dir, cookie)
+    val stop = { it.state == "paused" || it.state == "canceled" }
+    val dest = File(dir, "video.mp4")
+    val ok = TikTok.download(TikTok.pick(p, it.mode).map { s -> s.url }, dest, cookie, stop) { done, total ->
+      it.progress = if (total > 0) (done * 100f / total) else 0f
+      if (total > 0) { it.size = humanSize(total); it.eta = 0 }
+      val now = System.currentTimeMillis()
+      if (now - lastNotify > 700) { lastNotify = now; changed() }
+    }
+    if (!ok) return false
+    val name = p.title.take(60).trim().ifBlank { "tiktok " + p.id } + ".mp4"
+    val uri = saveMedia(dest, name) ?: throw RuntimeException("فشل حفظ الملف في المعرض")
+    it.uris.add(uri.toString())
+    it.progress = 100f; it.state = "done"; it.time = System.currentTimeMillis()
+    notifyDone(it, true)
+    return true
+  }
+
+  /** Audio-only TikTok download: the post's own sound track, turned into MP3/M4A when the engine is installed. */
+  private fun tiktokSound(it: Item, p: TikTok.Post, dir: File, cookie: String?): Boolean {
+    if (p.audio.isEmpty()) return false
+    val stop = { it.state == "paused" || it.state == "canceled" }
+    val dest = File(dir, "sound.m4a")
+    val ok = TikTok.download(listOf(p.audio), dest, cookie, stop) { done, total ->
+      it.progress = if (total > 0) (done * 100f / total) else 0f
+      val now = System.currentTimeMillis()
+      if (now - lastNotify > 700) { lastNotify = now; changed() }
+    }
+    if (!ok) return false
+    val afmt = prefs(app).getString("afmt", "mp3") ?: "mp3"
+    val enc = if (hasFfmpeg) encodeAudio(app, dest, afmt) else null
+    val out = enc ?: dest
+    val ext = out.extension.lowercase().ifBlank { "m4a" }
+    val name = p.title.take(60).trim().ifBlank { "tiktok " + p.id } + " (صوت)." + ext
+    val uri = saveMedia(out, name) ?: throw RuntimeException("فشل حفظ الملف في المعرض")
+    enc?.delete()
+    it.uris.add(uri.toString())
+    it.progress = 100f; it.state = "done"; it.time = System.currentTimeMillis()
+    notifyDone(it, true)
+    return true
+  }
+
+  /** TikTok photo posts: every picture, plus the sound when the post has one. */
+  private fun tiktokImages(it: Item, p: TikTok.Post, dir: File, cookie: String?): Boolean {
+    val stop = { it.state == "paused" || it.state == "canceled" }
+    val total = p.images.size + (if (p.audio.isNotEmpty()) 1 else 0)
+    var n = 0
+    p.images.forEachIndexed { i, u ->
+      if (stop()) return false
+      val f = File(dir, "img" + i + ".jpg")
+      if (TikTok.download(listOf(u), f, cookie, stop) { _, _ -> }) {
+        saveMedia(f, p.title.take(50) + " " + (i + 1) + ".jpg")?.let { uri -> it.uris.add(uri.toString()) }
+      }
+      n++; it.progress = n * 100f / total; changed()
+    }
+    if (p.audio.isNotEmpty()) {
+      val a = File(dir, "sound.m4a")
+      if (TikTok.download(listOf(p.audio), a, cookie, stop) { _, _ -> }) {
+        saveMedia(a, p.title.take(50) + ".m4a")?.let { uri -> it.uris.add(uri.toString()) }
+      }
+      n++
+    }
+    if (it.uris.isEmpty()) return false
+    it.progress = 100f; it.state = "done"; it.time = System.currentTimeMillis()
+    notifyDone(it, true)
+    return true
+  }
+
+  /** Runs the bundled ffmpeg on an audio file and returns the encoded result in the cache folder, or null. */
+  private fun encodeAudio(c: Context, input: File, format: String): File? {
+    val ff = ffmpegBin(c) ?: return null
+    val ext = if (format == "m4a") "m4a" else "mp3"
+    val out = File(c.cacheDir, "conv-out." + ext)
+    out.delete()
+    return try {
+      val cmd = if (ext == "mp3")
+        arrayOf(ff.absolutePath, "-y", "-i", input.absolutePath, "-vn", "-acodec", "libmp3lame", "-q:a", "2", out.absolutePath)
+      else
+        arrayOf(ff.absolutePath, "-y", "-i", input.absolutePath, "-vn", "-c:a", "aac", "-b:a", "192k", out.absolutePath)
+      val pr = ProcessBuilder(*cmd).redirectErrorStream(true).start()
+      pr.inputStream.bufferedReader().readText()
+      if (pr.waitFor() == 0 && out.exists() && out.length() > 0) out else null
+    } catch (_: Throwable) { null }
   }
 
   /** Clean TikTok links so the engine recognises them: resolve short links, host variants, /photo/ posts, tracking params. */
@@ -515,6 +621,7 @@ object Core {
     return when {
       m.contains("sign in") || m.contains("log in") || m.contains("login") || m.contains("cookies") || m.contains("confirm you") -> "الموقع ده طالب تسجيل دخول أو بيشك إنه روبوت. الفيديوهات الخاصة أو المقيدة بالسن مش هتتحمل. جرب فيديو عام، أو اضغط «تحديث المحرك» وجرب تاني."
       m.contains("private") -> "الفيديو خاص ومينفعش يتحمل."
+      m.contains("tiktok_fail") -> "تيك توك مردّش بالفيديو. اتأكد إن الفيديو عام (مش خاص) وإن الرابط مفتوح، وجرب تاني بعد شوية. لو بيفضل يفشل، افتح الفيديو من أيقونة TikTok جوه التطبيق وسجّل دخول مرة واحدة وبعدين حمّله."
       m.contains("tiktok_unsupported") -> "تيك توك: الرابط ده مش معروف (ممكن يكون ألبوم صور أو بوست مش فيديو). جرب «تحديث المحرك» وبعدين افتح الفيديو من أيقونة TikTok جوه التطبيق وحمّله بالزر الأحمر."
       m.contains("unsupported url") -> "الرابط ده مش مدعوم أو مش رابط فيديو مباشر."
       m.contains("unable to resolve") || m.contains("timed out") || m.contains("network") || m.contains("connection") || m.contains("urlopen") -> "مشكلة في النت. اتأكد من الاتصال وجرب تاني."
@@ -651,7 +758,7 @@ object Core {
   /** Pulls the sound out of a saved video into the music folder, without re-downloading anything. Returns the new file name, or an error message. */
   fun convertToAudio(c: Context, m: Media, format: String, onStep: (String) -> Unit): String {
     load(c)
-    val ff = ffmpegBin(c) ?: return "التحويل محتاج المحرك الكامل. ثبّت «matube engine 1» و«matube engine 2» وفعّلهم من الإعدادات الأول."
+    if (ffmpegBin(c) == null) return "التحويل محتاج المحرك الكامل. ثبّت «matube engine 1» و«matube engine 2» وفعّلهم من الإعدادات الأول."
     val ext = if (format == "m4a") "m4a" else "mp3"
     val tmpIn = File(c.cacheDir, "conv-in")
     val tmpOut = File(c.cacheDir, "conv-out." + ext)
@@ -662,19 +769,12 @@ object Core {
       opened.use { i -> tmpIn.outputStream().use { o -> i.copyTo(o) } }
       if (tmpIn.length() == 0L) return "الملف فاضي أو مش مقروء."
       onStep("بحوّل الصوت (ممكن ياخد شوية)...")
-      tmpOut.delete()
-      val cmd = if (ext == "mp3")
-        arrayOf(ff.absolutePath, "-y", "-i", tmpIn.absolutePath, "-vn", "-acodec", "libmp3lame", "-q:a", "2", tmpOut.absolutePath)
-      else
-        arrayOf(ff.absolutePath, "-y", "-i", tmpIn.absolutePath, "-vn", "-c:a", "aac", "-b:a", "192k", tmpOut.absolutePath)
-      val p = ProcessBuilder(*cmd).redirectErrorStream(true).start()
-      val log = p.inputStream.bufferedReader().readText()
-      val code = p.waitFor()
-      if (code != 0 || !tmpOut.exists() || tmpOut.length() == 0L) return "فشل التحويل: " + log.takeLast(160).replace("\n", " ")
+      val enc = encodeAudio(c, tmpIn, ext) ?: return "فشل التحويل. جرب جودة تانية أو اتأكد إن المحرك متثبت."
       onStep("بحفظ الملف...")
       val name = m.name.substringBeforeLast('.').take(70) + " (صوت)." + ext
       val named = File(c.cacheDir, name)
-      tmpOut.copyTo(named, true)
+      enc.copyTo(named, true)
+      enc.delete()
       val uri = saveMedia(named, name)
       named.delete()
       return if (uri == null) "مقدرتش أحفظ الملف في المعرض." else name
