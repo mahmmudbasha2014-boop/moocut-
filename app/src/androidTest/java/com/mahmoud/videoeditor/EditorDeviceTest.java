@@ -613,7 +613,7 @@ public class EditorDeviceTest {
    Assert.assertEquals("video/*",MainActivity.lastPickIntent.getType());
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] f={null};
-   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"قسم هنا");});}
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"البداية بالثواني");});}
    Assert.assertNotNull("trim panel did not open after tool card tap + pick",f[0]);
    shot("ui_card_tap_tool.png");
   } finally {MainActivity.swallowPick=false;}
