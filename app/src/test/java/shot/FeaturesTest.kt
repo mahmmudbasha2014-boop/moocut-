@@ -87,4 +87,27 @@ class FeaturesTest {
     assertEquals(listOf("a.mp3", "b.jpg", "c.mp4"), Core.filterMedia(all, "", -1, Core.SORT_NAME).map { it.name })
     assertEquals(0, Core.filterMedia(all, "zzz", -1, Core.SORT_NEW).size)
   }
+
+  @Test fun playlistCounter() {
+    assertEquals("3/12", Core.itemCounter("[download] Downloading item 3 of 12"))
+    assertEquals(null, Core.itemCounter("[download]  45.2% of 5MiB at 1MiB/s"))
+    assertEquals(null, Core.itemCounter(null))
+  }
+
+  @Test fun cookiesFile() {
+    val t = Core.cookieText("www.instagram.com", "csrftoken=abc; mid=xyz")
+    val lines = t.trim().split("\n")
+    assertEquals("# Netscape HTTP Cookie File", lines[0])
+    assertEquals("www.instagram.com\tTRUE\t/\tFALSE\t0\tcsrftoken\tabc", lines[1])
+    assertEquals("www.instagram.com\tTRUE\t/\tFALSE\t0\tmid\txyz", lines[2])
+    assertEquals("", Core.cookieText("", "a=b"))
+    assertEquals("", Core.cookieText("x.com", ""))
+    assertEquals("", Core.cookieText("x.com", "novalue"))
+  }
+
+  @Test fun audioFormatLabel() {
+    assertEquals("MP3", Core.modeLabel(4, true, "mp3"))
+    assertEquals("M4A", Core.modeLabel(4, true, "m4a"))
+    assertEquals("صوت", Core.modeLabel(4, false, "m4a"))
+  }
 }

@@ -31,12 +31,13 @@ class Item(val id: String, val url: String, val mode: Int, val playlist: Boolean
   var time = System.currentTimeMillis()
   var size = ""
   var speed = ""
+  var sub = ""
   fun json() = JSONObject().put("id", id).put("url", url).put("mode", mode).put("pl", playlist).put("title", title)
-    .put("state", state).put("uris", JSONArray(uris)).put("error", error).put("time", time)
+    .put("state", state).put("uris", JSONArray(uris)).put("error", error).put("time", time).put("sub", sub)
   companion object {
     fun from(j: JSONObject): Item {
       val i = Item(j.getString("id"), j.getString("url"), j.getInt("mode"), j.optBoolean("pl"))
-      i.title = j.optString("title"); i.state = j.optString("state"); i.error = j.optString("error"); i.time = j.optLong("time")
+      i.title = j.optString("title"); i.state = j.optString("state"); i.error = j.optString("error"); i.time = j.optLong("time"); i.sub = j.optString("sub")
       val a = j.optJSONArray("uris"); if (a != null) for (k in 0 until a.length()) i.uris.add(a.getString(k))
       return i
     }
@@ -53,6 +54,35 @@ object Core {
     if (sz != null) it.size = sz.groupValues[1].replace(" ", "")
     val sp = Regex("at\\s+([0-9.]+\\s*[KMGT]?i?B/s)").find(line)
     if (sp != null) it.speed = sp.groupValues[1].replace(" ", "")
+  }
+
+  /** Reads "Downloading item 3 of 12" from a playlist progress line, as "3/12". */
+  fun itemCounter(line: String?): String? = line?.let { Regex("Downloading item (\\d+) of (\\d+)").find(it)?.let { m -> m.groupValues[1] + "/" + m.groupValues[2] } }
+
+  /** Builds a Netscape cookies file body from a Cookie header ("a=b; c=d"). Empty when there is nothing usable. */
+  fun cookieText(host: String, header: String): String {
+    if (host.isBlank() || header.isBlank()) return ""
+    val sb = StringBuilder("# Netscape HTTP Cookie File\n")
+    header.split(";").forEach { part ->
+      val kv = part.trim()
+      val i = kv.indexOf('=')
+      if (i > 0) {
+        val name = kv.substring(0, i).trim()
+        val value = kv.substring(i + 1).trim()
+        if (name.isNotEmpty()) sb.append(host).append("\tTRUE\t/\tFALSE\t0\t").append(name).append('\t').append(value).append('\n')
+      }
+    }
+    return if (sb.lines().size > 2) sb.toString() else ""
+  }
+
+  /** Writes the in-app browser cookies for this url to a file the engine can read. Null when there are none. */
+  private fun cookiesFor(c: Context, url: String): File? {
+    return try {
+      val host = java.net.URI(url.trim()).host ?: return null
+      val header = android.webkit.CookieManager.getInstance().getCookie(url) ?: return null
+      val text = cookieText(host, header)
+      if (text.isEmpty()) null else File(c.cacheDir, "cookies.txt").apply { writeText(text) }
+    } catch (_: Throwable) { null }
   }
 
   /** True when the wifi-only setting is on and the current network is mobile data (not wifi/ethernet/unmetered). */
@@ -162,7 +192,11 @@ object Core {
     } catch (_: Throwable) {}
     try {
       val a = JSONArray(prefs(c).getString("items", "[]"))
-      for (k in 0 until a.length()) { val it = Item.from(a.getJSONObject(k)); if (it.state == "queued" || it.state == "running") { it.state = "failed"; it.error = "التطبيق اتقفل قبل ما التحميل يخلص" }; items.add(it) }
+      for (k in 0 until a.length()) {
+        val it = Item.from(a.getJSONObject(k))
+        if (it.state == "queued" || it.state == "running") { it.state = "paused"; it.error = "" }
+        items.add(it)
+      }
     } catch (_: Throwable) {}
     val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CH, "التحميلات", NotificationManager.IMPORTANCE_LOW))
@@ -170,7 +204,7 @@ object Core {
   }
 
   @Synchronized fun save() {
-    val a = JSONArray(); items.filter { it.state != "queued" && it.state != "running" }.takeLast(300).forEach { a.put(it.json()) }
+    val a = JSONArray(); items.takeLast(300).forEach { a.put(it.json()) }
     prefs(app).edit().putString("items", a.toString()).apply()
   }
 
@@ -180,6 +214,7 @@ object Core {
         YoutubeDL.getInstance().init(app)
         hasFfmpeg = engineInstalled(app)
         ready = true; engineStatus = "المحرك جاهز"; changed()
+        if (prefs(app).getBoolean("autoresume", true) && pausedItems().isNotEmpty()) main.post { resumeAll(app) }
         val last = prefs(app).getLong("upd", 0)
         if (System.currentTimeMillis() - last > 24L * 3600 * 1000) {
           try {
@@ -255,6 +290,38 @@ object Core {
     } catch (_: Throwable) { 0L }
   }
 
+  fun pausedItems() = synchronized(this) { items.filter { it.state == "paused" } }
+
+  /** Continues every paused download from where it stopped (same temp folder, --continue). */
+  fun resumeAll(c: Context): Int {
+    load(c)
+    val p = pausedItems()
+    if (p.isEmpty()) return 0
+    val ctx = c.applicationContext
+    synchronized(this) { p.forEach { it -> it.state = "queued"; it.error = ""; pool.execute { run(it) } } }
+    val i = Intent(ctx, DlService::class.java)
+    if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+    changed()
+    return p.size
+  }
+
+  /** Stops everything that is running but keeps it in the list so it can be continued later. */
+  fun pauseAll() {
+    val act = synchronized(this) { items.filter { it.state == "queued" || it.state == "running" } }
+    act.forEach { it ->
+      try { YoutubeDL.getInstance().destroyProcessById(it.id) } catch (_: Throwable) {}
+      it.state = "paused"
+    }
+    save(); changed()
+  }
+
+  /** Removes finished, failed and canceled rows from the list (files on the phone are untouched). */
+  fun clearFinished() {
+    val gone = synchronized(this) { items.filter { it.state == "done" || it.state == "failed" || it.state == "canceled" } }
+    synchronized(this) { items.removeAll(gone) }
+    save(); changed()
+  }
+
   /** Queues every failed or canceled download again. Returns how many were re-queued. */
   fun retryAll(c: Context): Int {
     val bad = synchronized(this) { items.filter { it.state == "failed" || it.state == "canceled" } }
@@ -267,12 +334,19 @@ object Core {
     return n
   }
 
-  fun summary(): Pair<String, Int> {
+  fun summary(): Triple<String, Int, String> {
     val act = synchronized(this) { items.filter { it.state == "queued" || it.state == "running" } }
-    if (act.isEmpty()) return Pair("", -1)
+    if (act.isEmpty()) return Triple("", -1, "")
     val r = act.firstOrNull { it.state == "running" }
     val t = if (r != null) r.title.take(40) else "في الانتظار"
-    return Pair("${act.size} تحميل: $t", if (r != null) r.progress.toInt() else 0)
+    val parts = ArrayList<String>()
+    if (r != null) {
+      parts.add(r.progress.toInt().toString() + "%")
+      if (r.speed.isNotEmpty()) parts.add(r.speed)
+      if (r.eta > 0) parts.add("متبقي " + r.eta + "ث")
+      if (r.sub.isNotEmpty()) parts.add(r.sub)
+    }
+    return Triple("${act.size} تحميل: $t", if (r != null) r.progress.toInt() else 0, parts.joinToString(" • "))
   }
 
   private fun run(it: Item) {
@@ -318,11 +392,18 @@ object Core {
       val req = YoutubeDLRequest(target)
       req.addOption("-o", dir.absolutePath + (if (it.playlist) "/%(playlist_index)s - %(title).70s.%(ext)s" else "/%(title).80s.%(ext)s"))
       req.addOption(if (it.playlist) "--yes-playlist" else "--no-playlist")
-      req.addOption("--windows-filenames"); req.addOption("--retries", "5"); req.addOption("--socket-timeout", "30")
+      if (it.playlist) { val lim = prefs(app).getInt("plimit", 0); if (lim > 0) req.addOption("--playlist-items", "1-" + lim) }
+      req.addOption("--windows-filenames"); req.addOption("--retries", "10"); req.addOption("--fragment-retries", "10"); req.addOption("--socket-timeout", "30")
       req.addOption("--concurrent-fragments", "4")
+      req.addOption("--continue")
+      if (prefs(app).getBoolean("usecookies", true)) { val cf = cookiesFor(app, target); if (cf != null) req.addOption("--cookies", cf.absolutePath) }
+      if (hasFfmpeg && prefs(app).getBoolean("subs", false)) {
+        req.addOption("--write-subs"); req.addOption("--sub-langs", "ar.*,en.*"); req.addOption("--embed-subs")
+      }
+      val afmt = prefs(app).getString("afmt", "mp3") ?: "mp3"
       if (hasFfmpeg) {
         when (it.mode) {
-          4 -> { req.addOption("-x"); req.addOption("--audio-format", "mp3"); req.addOption("-f", "bestaudio/best") }
+          4 -> { req.addOption("-x"); req.addOption("--audio-format", afmt); req.addOption("-f", "bestaudio/best") }
           1 -> { req.addOption("-f", "bv*[height<=1080]+ba/b[height<=1080]/b"); req.addOption("--merge-output-format", "mp4") }
           2 -> { req.addOption("-f", "bv*[height<=720]+ba/b[height<=720]/b"); req.addOption("--merge-output-format", "mp4") }
           3 -> { req.addOption("-f", "bv*[height<=480]+ba/b[height<=480]/b"); req.addOption("--merge-output-format", "mp4") }
@@ -340,6 +421,7 @@ object Core {
       YoutubeDL.getInstance().execute(req, it.id) { p, eta, line ->
         it.progress = if (p < 0) 0f else p; it.eta = eta
         parseProgressLine(line, it)
+        itemCounter(line)?.let { v -> it.sub = v }
         val now = System.currentTimeMillis()
         if (now - lastNotify > 700) { lastNotify = now; changed() }
       }
@@ -449,11 +531,11 @@ object Core {
   private fun isAudio(n: String) = setOf("mp3", "m4a", "opus", "ogg", "wav", "aac").contains(n.substringAfterLast('.').lowercase())
   private fun mime(n: String) = when (n.substringAfterLast('.').lowercase()) { "jpg", "jpeg" -> "image/jpeg"; "png" -> "image/png"; "webp" -> "image/webp"; "mp3" -> "audio/mpeg"; "m4a" -> "audio/mp4"; "aac" -> "audio/aac"; "ogg", "opus" -> "audio/ogg"; "wav" -> "audio/wav"; "mp4" -> "video/mp4"; "webm" -> "video/webm"; "mkv" -> "video/x-matroska"; "mov" -> "video/quicktime"; "3gp" -> "video/3gpp"; else -> "video/mp4" }
 
-  private fun saveMedia(f: File): Uri? {
-    val audio = isAudio(f.name); val img = isImage(f.name)
+  private fun saveMedia(f: File, name: String = f.name): Uri? {
+    val audio = isAudio(name); val img = isImage(name)
     if (Build.VERSION.SDK_INT >= 29) {
       val v = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, f.name); put(MediaStore.MediaColumns.MIME_TYPE, mime(f.name))
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime(name))
         put(MediaStore.MediaColumns.RELATIVE_PATH, (if (audio) Environment.DIRECTORY_MUSIC else if (img) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_MOVIES) + "/matube")
       }
       val coll = if (audio) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI else if (img) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -462,7 +544,7 @@ object Core {
       return u
     } else {
       val d = File(Environment.getExternalStoragePublicDirectory(if (audio) Environment.DIRECTORY_MUSIC else if (img) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_MOVIES), "matube").apply { mkdirs() }
-      val t = File(d, f.name); f.copyTo(t, true)
+      val t = File(d, name); f.copyTo(t, true)
       MediaScannerConnection.scanFile(app, arrayOf(t.absolutePath), null, null)
       return Uri.fromFile(t)
     }
@@ -511,8 +593,8 @@ object Core {
   }
 
   /** Short label for the quality the download was asked for. */
-  fun modeLabel(mode: Int, full: Boolean): String = when (mode) {
-    4 -> if (full) "MP3" else "صوت"
+  fun modeLabel(mode: Int, full: Boolean, afmt: String = "mp3"): String = when (mode) {
+    4 -> if (full) afmt.uppercase() else "صوت"
     1 -> "1080"
     2 -> "720"
     3 -> "480"
@@ -555,6 +637,51 @@ object Core {
   }
 
   fun deleteMedia(c: Context, m: Media): Boolean = try { c.contentResolver.delete(m.uri, null, null) > 0 } catch (_: Throwable) { false }
+
+  /** The ffmpeg binary that comes with the engine package, or null when the full engine is not installed. */
+  fun ffmpegBin(c: Context): File? {
+    val base = File(c.noBackupFilesDir, "youtubedl-android/packages/ffmpeg")
+    val direct = File(base, "usr/bin/ffmpeg")
+    if (direct.exists()) return direct
+    return try {
+      base.walkTopDown().firstOrNull { it.isFile && it.name == "ffmpeg" }
+    } catch (_: Throwable) { null }
+  }
+
+  /** Pulls the sound out of a saved video into the music folder, without re-downloading anything. Returns the new file name, or an error message. */
+  fun convertToAudio(c: Context, m: Media, format: String, onStep: (String) -> Unit): String {
+    load(c)
+    val ff = ffmpegBin(c) ?: return "التحويل محتاج المحرك الكامل. ثبّت «matube engine 1» و«matube engine 2» وفعّلهم من الإعدادات الأول."
+    val ext = if (format == "m4a") "m4a" else "mp3"
+    val tmpIn = File(c.cacheDir, "conv-in")
+    val tmpOut = File(c.cacheDir, "conv-out." + ext)
+    try {
+      onStep("بقرا الملف...")
+      val opened = c.contentResolver.openInputStream(m.uri)
+      if (opened == null) return "مقدرتش أفتح الملف."
+      opened.use { i -> tmpIn.outputStream().use { o -> i.copyTo(o) } }
+      if (tmpIn.length() == 0L) return "الملف فاضي أو مش مقروء."
+      onStep("بحوّل الصوت (ممكن ياخد شوية)...")
+      tmpOut.delete()
+      val cmd = if (ext == "mp3")
+        arrayOf(ff.absolutePath, "-y", "-i", tmpIn.absolutePath, "-vn", "-acodec", "libmp3lame", "-q:a", "2", tmpOut.absolutePath)
+      else
+        arrayOf(ff.absolutePath, "-y", "-i", tmpIn.absolutePath, "-vn", "-c:a", "aac", "-b:a", "192k", tmpOut.absolutePath)
+      val p = ProcessBuilder(*cmd).redirectErrorStream(true).start()
+      val log = p.inputStream.bufferedReader().readText()
+      val code = p.waitFor()
+      if (code != 0 || !tmpOut.exists() || tmpOut.length() == 0L) return "فشل التحويل: " + log.takeLast(160).replace("\n", " ")
+      onStep("بحفظ الملف...")
+      val name = m.name.substringBeforeLast('.').take(70) + " (صوت)." + ext
+      val named = File(c.cacheDir, name)
+      tmpOut.copyTo(named, true)
+      val uri = saveMedia(named, name)
+      named.delete()
+      return if (uri == null) "مقدرتش أحفظ الملف في المعرض." else name
+    } catch (e: Throwable) {
+      return "فشل التحويل: " + (e.message ?: e.javaClass.simpleName)
+    } finally { tmpIn.delete(); tmpOut.delete() }
+  }
 
   private fun notifyDone(it: Item, ok: Boolean) {
     val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

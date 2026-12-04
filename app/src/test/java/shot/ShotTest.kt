@@ -23,6 +23,7 @@ class ShotTest {
       app.mahmoud.downloader.Core.items.add(mk("Some English Video Title - Official 4K", "done", 100f))
       app.mahmoud.downloader.Core.items.add(mk("Failed one", "failed", 0f))
       app.mahmoud.downloader.Core.items.add(mk("Queued thing", "queued", 0f))
+      app.mahmoud.downloader.Core.items.add(mk("Paused playlist part 4 of 12", "paused", 0f).apply { sub = "4/12" })
     }
     val a = Robolectric.buildActivity(Main::class.java).setup().get()
     val m = Main::class.java.getDeclaredMethod("show", Int::class.java); m.isAccessible = true
@@ -35,6 +36,36 @@ class ShotTest {
       v.draw(Canvas(bmp))
       File("/tmp/shots").mkdirs()
       File("/tmp/shots/$n.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+  }
+
+  @Test fun playerShot() {
+    val i = android.content.Intent(ApplicationProvider.getApplicationContext(), app.mahmoud.downloader.Player::class.java)
+      .putExtra("uri", "content://media/external/video/media/7").putExtra("title", "فيديو تجريبي لتجربة مشغل matube")
+    val p = Robolectric.buildActivity(app.mahmoud.downloader.Player::class.java, i).setup().get()
+    val v = p.window.decorView
+    v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY))
+    v.layout(0, 0, 1080, 2400)
+    val bmp = Bitmap.createBitmap(1080, 2400, Bitmap.Config.ARGB_8888)
+    v.draw(Canvas(bmp))
+    File("/tmp/shots").mkdirs()
+    File("/tmp/shots/player.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+  }
+
+  @Test fun sheetShot() {
+    val a = Robolectric.buildActivity(Main::class.java).setup().get()
+    val m = Main::class.java.getDeclaredMethod("sheet", String::class.java, String::class.java)
+    m.isAccessible = true
+    m.invoke(a, "https://www.youtube.com/watch?v=abc123", "فيديو تجريبي من يوتيوب لشاشة الجودة")
+    val d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+    if (d != null) {
+      val v = d.window!!.decorView
+      v.measure(View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.AT_MOST))
+      v.layout(0, 0, 900, v.measuredHeight)
+      val bmp = Bitmap.createBitmap(900, v.measuredHeight.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+      v.draw(Canvas(bmp))
+      File("/tmp/shots").mkdirs()
+      File("/tmp/shots/sheet.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
   }
 }

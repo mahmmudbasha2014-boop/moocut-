@@ -326,15 +326,48 @@ class Main : Activity() {
     else startActivity(Intent(this, Player::class.java).putExtra("uri", m.uri.toString()).putExtra("title", m.name))
   }
 
-  private fun mediaActions(m: Core.Media) {
-    val opts = arrayOf(if (m.kind == 2) "فتح" else "تشغيل", "مشاركة", "مسح من التليفون")
-    AlertDialog.Builder(this).setTitle(m.name.take(50)).setItems(opts) { _, i ->
-      when (i) {
-        0 -> openMedia(m)
-        1 -> try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(if (m.kind == 0) "video/*" else if (m.kind == 1) "audio/*" else "image/*").putExtra(Intent.EXTRA_STREAM, m.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "مشاركة")) } catch (_: Exception) {}
-        2 -> { if (Core.deleteMedia(this, m)) { thumbCache.remove(m.uri.toString()); renderFiles(); Toast.makeText(this, "اتمسح", Toast.LENGTH_SHORT).show() } else Toast.makeText(this, "مقدرتش أمسح الملف", Toast.LENGTH_SHORT).show() }
+  private fun shareMedia(m: Core.Media) {
+    try {
+      val t = if (m.kind == 0) "video/*" else if (m.kind == 1) "audio/*" else "image/*"
+      startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(t).putExtra(Intent.EXTRA_STREAM, m.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "مشاركة"))
+    } catch (_: Exception) { Toast.makeText(this, "مقدرتش أشارك الملف", Toast.LENGTH_SHORT).show() }
+  }
+
+  /** Turns a saved video into an audio file next to the original, fully offline. */
+  private fun convert(m: Core.Media, format: String) {
+    val dlg = ProgressDialog(this).apply { setMessage("بجهز التحويل..."); setCancelable(false); show() }
+    Thread {
+      val res = Core.convertToAudio(this, m, format) { step -> runOnUiThread { dlg.setMessage(step) } }
+      runOnUiThread {
+        dlg.dismiss()
+        renderFiles()
+        if (res.endsWith(".mp3") || res.endsWith(".m4a")) Toast.makeText(this, "تم: $res (اتحفظ في Music/matube)", Toast.LENGTH_LONG).show()
+        else Toast.makeText(this, res, Toast.LENGTH_LONG).show()
       }
+    }.start()
+  }
+
+  private fun convertItem(it: Item) {
+    if (it.uris.isEmpty()) return
+    AlertDialog.Builder(this).setTitle("استخراج الصوت من الفيديو").setItems(arrayOf("MP3", "M4A")) { _, i ->
+      convert(Core.Media(Uri.parse(it.uris[0]), it.title.take(60) + ".mp4", 0, 0), if (i == 0) "mp3" else "m4a")
     }.show()
+  }
+
+  private fun mediaActions(m: Core.Media) {
+    val labels = ArrayList<String>()
+    val runs = ArrayList<() -> Unit>()
+    labels.add(if (m.kind == 2) "فتح" else "تشغيل"); runs.add { openMedia(m) }
+    labels.add("مشاركة"); runs.add { shareMedia(m) }
+    if (m.kind == 0) {
+      labels.add("تحويل لصوت MP3"); runs.add { convert(m, "mp3") }
+      labels.add("تحويل لصوت M4A"); runs.add { convert(m, "m4a") }
+    }
+    labels.add("مسح من التليفون"); runs.add {
+      if (Core.deleteMedia(this, m)) { thumbCache.remove(m.uri.toString()); renderFiles(); Toast.makeText(this, "اتمسح", Toast.LENGTH_SHORT).show() }
+      else Toast.makeText(this, "مقدرتش أمسح الملف", Toast.LENGTH_SHORT).show()
+    }
+    AlertDialog.Builder(this).setTitle(m.name.take(50)).setItems(labels.toTypedArray()) { _, i -> runs[i]() }.show()
   }
 
   private fun buildSettings() {
@@ -374,6 +407,24 @@ class Main : Activity() {
     c5.addView(threadsTxt)
     c5.addView(pill("تغيير عدد التحميلات المتزامنة", R.drawable.ic_tune, false, 44) { pickThreads() }, LinearLayout.LayoutParams(-1, dp(44)))
     col.addView(c5, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+    val c6 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+    c6.addView(TextView(this).apply { text = "خيارات التحميل"; setTypeface(null, Typeface.BOLD); textSize = 15f })
+    fun switchRow(title: String, sub: String, key: String, def: Boolean) {
+      val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0) }
+      val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+      texts.addView(TextView(this).apply { text = title; textSize = 14f; setTypeface(null, Typeface.BOLD) })
+      texts.addView(TextView(this).apply { text = sub; textSize = 11f; setTextColor(Color.GRAY) })
+      row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+      row.addView(Switch(this).apply {
+        isChecked = Core.prefs(this@Main).getBoolean(key, def)
+        setOnCheckedChangeListener { _, on -> Core.prefs(this@Main).edit().putBoolean(key, on).apply() }
+      })
+      c6.addView(row)
+    }
+    switchRow("استكمال التحميل تلقائيًا", "لو التطبيق اتقفل والتحميل ناقص، يكمّل لوحده لما تفتحه", "autoresume", true)
+    switchRow("تسجيل الدخول من المتصفح", "بيساعد المواقع اللي بتطلب دخول (إنستجرام/فيسبوك). سجّل دخولك من المتصفح الداخلي الأول", "usecookies", true)
+    switchRow("تحميل الترجمة", "بينزّل ترجمة عربي/إنجليزي ويدمجها في الفيديو (بيحتاج المحرك الكامل)", "subs", false)
+    col.addView(c6, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
     col.addView(TextView(this).apply { text = "matube $ver • للاستخدام الشخصي فقط • الملفات بتتحفظ في المعرض (Movies/matube و Music/matube و Pictures/matube)"; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(16), 0, 0) })
     col.addView(TextView(this).apply { text = "المساحة الفاضلة على التليفون: " + Core.humanSize(Core.freeBytes()).ifEmpty { "غير معروفة" }; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(6), 0, 0) })
@@ -419,22 +470,51 @@ class Main : Activity() {
 
   // ---------- download sheet ----------
   private fun sheet(url: String, title: String) {
+    val p = Core.prefs(this)
+    val full = Core.engineInstalled(this)
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(8)); layoutDirection = View.LAYOUT_DIRECTION_RTL }
     col.addView(TextView(this).apply { text = title; maxLines = 2; setTypeface(null, Typeface.BOLD); textDirection = View.TEXT_DIRECTION_ANY_RTL })
-    val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL; setPadding(0, dp(8), 0, 0) }
-    val opts = if (Core.engineInstalled(this)) listOf("أفضل جودة", "1080", "720", "480", "صوت MP3") else listOf("أفضل جودة", "1080 (لو متاحة جاهزة)", "720", "480", "صوت فقط")
-    val saved = Core.prefs(this).getInt("mode", 0)
+
+    col.addView(TextView(this).apply { text = "الجودة"; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(10), 0, 0) })
+    val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
+    val opts = if (full) listOf("أفضل جودة", "1080", "720", "480", "صوت فقط") else listOf("أفضل جودة", "1080 (لو متاحة جاهزة)", "720", "480", "صوت فقط")
+    val saved = p.getInt("mode", 0)
     opts.forEachIndexed { i, s -> group.addView(RadioButton(this).apply { text = s; id = 100 + i; isChecked = (i == saved); buttonTintList = ColorStateList.valueOf(red) }) }
     col.addView(group)
-    val pl = CheckBox(this).apply { text = "قائمة تشغيل (حمّل كل اللي فيها)"; isChecked = Core.prefs(this@Main).getBoolean("pl", false); buttonTintList = ColorStateList.valueOf(red) }
+
+    col.addView(TextView(this).apply { text = "صيغة الصوت (لما تختار «صوت فقط»)"; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(8), 0, 0) })
+    val fmt = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+    val afmtSaved = p.getString("afmt", "mp3") ?: "mp3"
+    listOf("MP3" to "mp3", "M4A" to "m4a").forEachIndexed { i, pair ->
+      fmt.addView(RadioButton(this).apply { text = pair.first; id = 200 + i; isChecked = (pair.second == afmtSaved); buttonTintList = ColorStateList.valueOf(red) })
+    }
+    col.addView(fmt)
+
+    val pl = CheckBox(this).apply { text = "قائمة تشغيل أو قناة (حمّل اللي فيها)"; isChecked = p.getBoolean("pl", false); buttonTintList = ColorStateList.valueOf(red) }
     col.addView(pl)
-    val d = AlertDialog.Builder(this).setView(col).setPositiveButton("تحميل", null).setNegativeButton("إلغاء", null).create()
+    val lim = Spinner(this).apply {
+      adapter = ArrayAdapter(this@Main, android.R.layout.simple_spinner_dropdown_item, listOf("كل عناصر القائمة", "أول 5 عناصر", "أول 10 عناصر", "أول 20 عنصر"))
+      setSelection(when (p.getInt("plimit", 0)) { 5 -> 1; 10 -> 2; 20 -> 3; else -> 0 })
+      visibility = if (pl.isChecked) View.VISIBLE else View.GONE
+    }
+    pl.setOnCheckedChangeListener { _, on -> lim.visibility = if (on) View.VISIBLE else View.GONE }
+    col.addView(lim, LinearLayout.LayoutParams(-1, -2))
+
+    val subs = CheckBox(this).apply {
+      text = if (full) "تحميل الترجمة إن وجدت (عربي/إنجليزي)" else "تحميل الترجمة (بيحتاج المحرك الكامل)"
+      isChecked = p.getBoolean("subs", false); buttonTintList = ColorStateList.valueOf(red)
+    }
+    col.addView(subs)
+
+    val d = AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(col) }).setPositiveButton("تحميل", null).setNegativeButton("إلغاء", null).create()
     d.setOnShowListener {
       d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(red); d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Color.GRAY)
       d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
         if (Core.wifiOnlyBlocked(this)) { Toast.makeText(this, "وضع «واي فاي فقط» شغال وانت على بيانات الموبايل. افتح الواي فاي الأول أو طفّي الوضع من الإعدادات.", Toast.LENGTH_LONG).show(); return@setOnClickListener }
-        val mode = group.checkedRadioButtonId - 100
-        Core.prefs(this).edit().putInt("mode", mode).putBoolean("pl", pl.isChecked).apply()
+        val mode = (group.checkedRadioButtonId - 100).coerceIn(0, 4)
+        val af = if (fmt.checkedRadioButtonId == 201) "m4a" else "mp3"
+        val limV = when (lim.selectedItemPosition) { 1 -> 5; 2 -> 10; 3 -> 20; else -> 0 }
+        p.edit().putInt("mode", mode).putBoolean("pl", pl.isChecked).putString("afmt", af).putInt("plimit", limV).putBoolean("subs", subs.isChecked).apply()
         val skipped = Core.enqueue(this, listOf(url), mode, pl.isChecked)
         d.dismiss(); Toast.makeText(this, if (skipped > 0) "الرابط ده بيتحمل أصلًا دلوقتي" else "اتضاف للتحميل", Toast.LENGTH_SHORT).show(); show(2)
       }
@@ -519,10 +599,25 @@ class Main : Activity() {
     dlList.removeAllViews()
     val snap = synchronized(Core) { ArrayList(Core.items) }
     val bad = snap.count { it.state == "failed" || it.state == "canceled" }
-    if (bad > 0) dlList.addView(pill("إعادة كل اللي فشل ($bad)", R.drawable.ic_retry, true, 42) {
-      val n = Core.retryAll(this)
-      Toast.makeText(this, if (n > 0) "بجرب $n تحميل تاني" else "مفيش حاجة تتعاد", Toast.LENGTH_SHORT).show()
-    }, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(8) })
+    val pausedN = snap.count { it.state == "paused" }
+    val liveN = snap.count { it.state == "queued" || it.state == "running" }
+    val doneN = snap.count { it.state == "done" }
+    if (pausedN > 0 || liveN > 0 || bad > 0 || doneN > 0) {
+      data class Act(val label: String, val icon: Int, val filled: Boolean, val f: () -> Unit)
+      val acts = ArrayList<Act>()
+      if (pausedN > 0) acts.add(Act("استكمال ($pausedN)", R.drawable.ic_play, true) { Core.resumeAll(this) })
+      if (liveN > 0) acts.add(Act("إيقاف مؤقت", R.drawable.ic_cancel, false) { Core.pauseAll() })
+      if (bad > 0) acts.add(Act("إعادة الفاشل ($bad)", R.drawable.ic_retry, false) { Core.retryAll(this) })
+      if (doneN > 0) acts.add(Act("مسح المنتهية", R.drawable.ic_delete, false) { Core.clearFinished() })
+      val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+      acts.chunked(2).forEach { pair ->
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        pair.forEach { a -> r.addView(pill(a.label, a.icon, a.filled, 40, a.f), LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }) }
+        if (pair.size == 1) r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        wrap.addView(r)
+      }
+      dlList.addView(wrap, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+    }
     if (snap.isEmpty()) dlList.addView(TextView(this).apply { text = "مفيش تنزيلات لسه.\nافتح موقع أو الصق رابط وابدأ."; gravity = Gravity.CENTER; setPadding(dp(16), dp(60), dp(16), 0); setTextColor(Color.GRAY) })
     snap.take(100).forEach { dlList.addView(card(it), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }) }
   }
@@ -533,21 +628,28 @@ class Main : Activity() {
     val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = round(Color.WHITE, 14) }
     c.addView(TextView(this).apply { text = it.title; maxLines = 2; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#222222")) })
     val host = Core.hostOf(it.url)
+    val afmt = Core.prefs(this).getString("afmt", "mp3") ?: "mp3"
     c.addView(TextView(this).apply {
-      text = (if (host.isEmpty()) "" else host + " • ") + Core.modeLabel(it.mode, Core.engineInstalled(this@Main)) + (if (it.playlist) " • قائمة" else "")
+      text = (if (host.isEmpty()) "" else host + " • ") + Core.modeLabel(it.mode, Core.engineInstalled(this@Main), afmt) +
+        (if (it.playlist) " • قائمة" else "") + (if (it.sub.isNotEmpty()) " • " + it.sub else "")
       textSize = 11f; setTextColor(Color.GRAY); setPadding(0, dp(2), 0, 0)
     })
     fun row(vararg bs: View) = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; bs.forEach { b -> addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(8), dp(3), 0) }) } }
     when (it.state) {
       "queued" -> { c.addView(TextView(this).apply { text = "في الانتظار..."; setTextColor(Color.GRAY) }); c.addView(row(btn("إلغاء", false, R.drawable.ic_cancel) { Core.cancel(it) })) }
+      "paused" -> {
+        c.addView(TextView(this).apply { text = "متوقف — تقدر تكمّل من حيث وقف من غير ما ينزل من الأول."; setTextColor(dark); textSize = 12f })
+        c.addView(row(btn("استكمال", true, R.drawable.ic_play) { Core.resumeAll(this@Main) }, btn("حذف", false, R.drawable.ic_delete) { Core.delete(this@Main, it, false) }))
+      }
       "running" -> {
         c.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = it.progress.toInt(); progressTintList = ColorStateList.valueOf(red) }, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(8) })
-        c.addView(TextView(this).apply { text = "${it.progress.toInt()}%" + (if (it.size.isNotEmpty()) "  •  ${it.size}" else "") + (if (it.speed.isNotEmpty()) "  •  ${it.speed}" else "") + (if (it.eta > 0) "  •  متبقي ${it.eta} ث" else ""); setTextColor(red); textSize = 12f })
+        c.addView(TextView(this).apply { text = "${it.progress.toInt()}%" + (if (it.size.isNotEmpty()) "  •  ${it.size}" else "") + (if (it.speed.isNotEmpty()) "  •  ${it.speed}" else "") + (if (it.eta > 0) "  •  متبقي ${it.eta} ث" else "") + (if (it.sub.isNotEmpty()) "  •  ${it.sub}" else ""); setTextColor(red); textSize = 12f })
         c.addView(row(btn("إلغاء", false, R.drawable.ic_cancel) { Core.cancel(it) }))
       }
       "done" -> {
         c.addView(TextView(this).apply { text = "تم ✔  " + java.text.SimpleDateFormat("d/M HH:mm", java.util.Locale.US).format(it.time); setTextColor(Color.parseColor("#2E7D32")); textSize = 12f })
         c.addView(row(btn("تشغيل", true, R.drawable.ic_play) { play(it) }, btn("مشاركة", false, R.drawable.ic_share) { share(it) }, btn("حذف", false, R.drawable.ic_delete) { confirmDelete(it) }))
+        if (it.mode != 4 && it.uris.isNotEmpty()) c.addView(row(btn("استخراج الصوت", false, R.drawable.ic_bolt) { convertItem(it) }))
       }
       else -> {
         c.addView(TextView(this).apply { text = (if (it.state == "canceled") "اتلغى" else "فشل: " + it.error); setTextColor(dark); textSize = 12f })
