@@ -493,6 +493,7 @@ public class MainActivity extends Activity {
   }
   startExportNow();
  }
+ static String sizeText(long b){return b>=1048576?String.format(java.util.Locale.US,"%.1f MB",b/1048576.0):Math.max(1,b/1024)+" KB";}
  private void startExportNow(){
   TrimRange r=range();if(r==null||source==null)return;
   if(!cues.isEmpty()&&(r.startMs!=captionStart||r.endMs!=captionEnd)){status.setText("أوقات القص اتغيرت. ولّد الكابشن من جديد عشان التوقيت يفضل صحيح.");return;}
@@ -508,7 +509,7 @@ public class MainActivity extends Activity {
    int wanted=bitrates[Math.max(0,Math.min(3,qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition()))];
    if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).build()).build());}catch(Exception ignored){}}
    transformer=tb.addListener(new Transformer.Listener(){
-    @Override public void onCompleted(Composition c,ExportResult result){cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+").";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
+    @Override public void onCompleted(Composition c,ExportResult result){cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
     @Override public void onError(Composition c,ExportResult result,ExportException ex){cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText("التصدير فشل على الملف ده ("+ex.errorCode+"). جرّب MP4 أقصر أو بجودة أقل.");}
    }).build();
    exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);status.setText("جاري تجهيز الفيديو… سيب الشاشة مفتوحة لحد ما يخلص.");

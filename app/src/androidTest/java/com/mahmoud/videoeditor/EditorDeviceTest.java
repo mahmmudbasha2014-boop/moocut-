@@ -103,6 +103,8 @@ public class EditorDeviceTest {
    boolean ready=false;
    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    Assert.assertTrue("export did not finish",ready);
+   final String[] st={""};s.onActivity((MainActivity a)->{android.view.View sv=findText(a.getWindow().getDecorView(),"حجم الملف");st[0]=sv==null?"":((android.widget.TextView)sv).getText().toString();});
+   Assert.assertTrue("status must show the real file size: "+st[0],st[0].contains("مدة الملف الناتج")&&(st[0].contains(" MB")||st[0].contains(" KB")));
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
