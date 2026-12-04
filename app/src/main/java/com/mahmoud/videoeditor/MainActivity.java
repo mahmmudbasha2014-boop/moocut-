@@ -145,8 +145,8 @@ public class MainActivity extends Activity {
   LinearLayout hdr=new LinearLayout(this);hdr.setOrientation(LinearLayout.HORIZONTAL);hdr.setGravity(Gravity.CENTER_VERTICAL);hdr.setPadding(dp(16),dp(12),dp(16),dp(4));
   homeLogo=new ImageView(this);homeLogo.setImageResource(R.drawable.logo_home);homeLogo.setAdjustViewBounds(true);hdr.addView(homeLogo,new LinearLayout.LayoutParams(dp(40),dp(40)));
   LinearLayout ht=new LinearLayout(this);ht.setOrientation(LinearLayout.VERTICAL);ht.setPadding(dp(10),0,dp(10),0);
-  homeHead=text("moocut",20,Color.WHITE);homeHead.setTypeface(Typeface.DEFAULT_BOLD);ht.addView(homeHead);
-  homeSub=text("محرر فيديو عربي • "+arabicVersion(),11,0xff7C8CA0);homeSub.setGravity(Gravity.START);homeHead.setGravity(Gravity.START);ht.addView(homeSub);
+  homeHead=text("moocut",20,Color.WHITE);homeHead.setTypeface(Typeface.DEFAULT_BOLD);homeHead.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);ht.addView(homeHead,new LinearLayout.LayoutParams(-1,-2));
+  homeSub=text("محرر فيديو عربي • "+arabicVersion(),11,0xff7C8CA0);homeSub.setGravity(Gravity.START);homeHead.setGravity(Gravity.START);homeSub.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);ht.addView(homeSub,new LinearLayout.LayoutParams(-1,-2));
   hdr.addView(ht,new LinearLayout.LayoutParams(0,-2,1));homeScreen.addView(hdr,new LinearLayout.LayoutParams(-1,-2));
   FrameLayout paneHost=new FrameLayout(this);homeScreen.addView(paneHost,new LinearLayout.LayoutParams(-1,0,1));
   // --- tab 0: edit (new project, search, project grid)
