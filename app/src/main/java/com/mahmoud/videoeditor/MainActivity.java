@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
   LinearLayout toolCol=new LinearLayout(this);toolCol.setOrientation(LinearLayout.VERTICAL);toolCol.setPadding(dp(14),dp(8),dp(14),dp(8));toolPane.addView(toolCol);
   TextView toolHead=text("أدوات",15,0xffE2E8F0);toolHead.setTypeface(Typeface.DEFAULT_BOLD);toolHead.setPadding(dp(4),dp(6),dp(4),dp(2));toolCol.addView(toolHead);
   toolCol.addView(text("اختار أداة، بعدها الفيديو، وتفتح الأداة جاهزة.",11,0xff7C8CA0));
-  Object[][] quick={{"قص","قص وتقسيم وحذف جزء",0,0xff0EA5E9,0xff1E3A8A},{"كابشن","كابشن تلقائي بنمط",1,0xffEC4899,0xff7C3AED},{"فلتر","فلاتر ألوان",3,0xffF59E0B,0xff9A3412},{"ماسك","ماسك بحواف ناعمة",8,0xff22D3EE,0xffD946EF},{"سرعة","٠٫٥× لـ ٢×",5,0xff34D399,0xff065F46},{"صوت","موسيقى ومستوى الصوت",7,0xffA78BFA,0xff4C1D95}};
+  Object[][] quick={{"قص","قص وتقسيم وحذف جزء",0,0xff0EA5E9,0xff1E3A8A},{"كابشن","كابشن تلقائي بنمط",1,0xffEC4899,0xff7C3AED},{"فلتر","فلاتر ألوان",3,0xffF59E0B,0xff9A3412},{"ماسك","ماسك بحواف ناعمة",8,0xff22D3EE,0xffD946EF},{"سرعة","أبطأ أو أسرع",5,0xff34D399,0xff065F46},{"صوت","موسيقى ومستوى الصوت",7,0xffA78BFA,0xff4C1D95}};
   for(int i=0;i<quick.length;i+=2){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
    for(int k=0;k<2&&i+k<quick.length;k++){final Object[] q=quick[i+k];
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(tcw,-2);cp.setMargins(dp(6),dp(6),dp(6),dp(6));
@@ -189,7 +189,7 @@ public class MainActivity extends Activity {
   final View[] panesArr={editPane,tplPane,toolPane};
   final int[] tabKinds={ToolIcon.TRIM,ToolIcon.TEMPLATES,ToolIcon.FRAME};String[] tabNames={"تحرير","قوالب","أدوات"};
   homeTabs=new ToolIcon[3];
-  for(int n=0;n<3;n++){final int tn=n;ToolIcon t=new ToolIcon(this,tabKinds[n],tabNames[n],n);homeTabs[n]=t;t.setTag("home-tab-"+n);t.setOnClickListener(v->{for(int q=0;q<3;q++){panesArr[q].setVisibility(q==tn?View.VISIBLE:View.GONE);homeTabs[q].setSelected2(q==tn);}});tabBar.addView(t,new LinearLayout.LayoutParams(0,dp(62),1));}
+  for(int n=0;n<3;n++){final int tn=n;ToolIcon t=new ToolIcon(this,tabKinds[n],tabNames[n],n);homeTabs[n]=t;t.setTag("home-tab-"+n);t.setContentDescription("تبويب "+tabNames[n]);t.setOnClickListener(v->{for(int q=0;q<3;q++){panesArr[q].setVisibility(q==tn?View.VISIBLE:View.GONE);homeTabs[q].setSelected2(q==tn);}});tabBar.addView(t,new LinearLayout.LayoutParams(0,dp(62),1));}
   homeTabs[0].setSelected2(true);
   homeScreen.addView(tabBar,new LinearLayout.LayoutParams(-1,-2));
   editor=new LinearLayout(this);editor.setOrientation(LinearLayout.VERTICAL);editor.setTag("editor");editor.setVisibility(View.GONE);content.addView(editor,new FrameLayout.LayoutParams(-1,-1));

@@ -86,6 +86,12 @@ jobs:
             home.png
             ui_home.png
             ui_captions.png
+            ui_home_grid.png
+            ui_tab_templates.png
+            ui_tab_tools.png
+            ui_caption_cue.png
+            ui_panel_tick.png
+            ui_panel_closed.png
             ui_filters.png
             ui_text.png
             ui_mask.png
