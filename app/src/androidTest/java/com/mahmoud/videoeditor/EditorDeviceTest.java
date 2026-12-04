@@ -569,6 +569,34 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** Tool-card flow: arm a tool, deliver a picked video, the tool panel must open on its own. */
+ @Test public void toolCardFlowOpensPanelAfterPick() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.armTool(3);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   android.view.View[] f={null};
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"أبيض وأسود");});}
+   Assert.assertNotNull("filter panel did not open after picking a video",f[0]);
+   shot("ui_tool_flow.png");
+  }
+ }
+
+ /** Template flow: arm a template, deliver a picked video, the editor opens with the template applied. */
+ @Test public void templateCardFlowAppliesAfterPick() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.armTemplate(0);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   android.view.View[] f={null};
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"تصدير");});}
+   Assert.assertNotNull("editor did not open",f[0]);
+   Thread.sleep(2000);
+   shot("ui_template_flow.png");
+  }
+ }
+
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");

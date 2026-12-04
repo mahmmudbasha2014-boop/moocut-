@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
   homeLogo=new ImageView(this);homeLogo.setImageResource(R.drawable.logo_home);homeLogo.setAdjustViewBounds(true);hdr.addView(homeLogo,new LinearLayout.LayoutParams(dp(40),dp(40)));
   LinearLayout ht=new LinearLayout(this);ht.setOrientation(LinearLayout.VERTICAL);ht.setPadding(dp(10),0,dp(10),0);
   homeHead=text("moocut",20,Color.WHITE);homeHead.setTypeface(Typeface.DEFAULT_BOLD);ht.addView(homeHead);
-  homeSub=text("محرر فيديو عربي • "+arabicVersion(),11,0xff7C8CA0);ht.addView(homeSub);
+  homeSub=text("محرر فيديو عربي • "+arabicVersion(),11,0xff7C8CA0);homeSub.setGravity(Gravity.START);homeHead.setGravity(Gravity.START);ht.addView(homeSub);
   hdr.addView(ht,new LinearLayout.LayoutParams(0,-2,1));homeScreen.addView(hdr,new LinearLayout.LayoutParams(-1,-2));
   FrameLayout paneHost=new FrameLayout(this);homeScreen.addView(paneHost,new LinearLayout.LayoutParams(-1,0,1));
   // --- tab 0: edit (new project, search, project grid)
@@ -167,27 +167,28 @@ public class MainActivity extends Activity {
   TextView tplHead=text("قوالب جاهزة",15,0xffE2E8F0);tplHead.setTypeface(Typeface.DEFAULT_BOLD);tplHead.setPadding(dp(4),dp(6),dp(4),dp(2));tplCol.addView(tplHead);
   tplCol.addView(text("اختار قالب، بعدها الفيديو، والقالب يظبّط الفلتر ونمط الكابشن والأبعاد.",11,0xff7C8CA0));
   int[][] tplColors={{0xffEC4899,0xff7C3AED},{0xff0EA5E9,0xff1E3A8A},{0xffF59E0B,0xff9A3412},{0xffA16207,0xff451A03},{0xff94A3B8,0xff334155},{0xff22D3EE,0xffD946EF}};
+  int[] tplGlyphs={ToolIcon.SPEED,ToolIcon.FRAME,ToolIcon.TEXT,ToolIcon.FILTER,ToolIcon.MASK,ToolIcon.CAPTIONS};
   int tcw=(getResources().getDisplayMetrics().widthPixels-dp(14*2)-dp(6*4))/2;
   for(int i=0;i<TEMPLATES.length;i+=2){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
    for(int k=0;k<2&&i+k<TEMPLATES.length;k++){final int tn=i+k;
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(tcw,-2);cp.setMargins(dp(6),dp(6),dp(6),dp(6));
-    row.addView(quickCard((String)TEMPLATES[tn][0],"فلتر: "+FILTERS[(Integer)TEMPLATES[tn][1]][0],tplColors[tn%tplColors.length],tcw,"template-card",()->{pendingTemplate=tn;pendingPanel=-1;pickVideo();}),cp);}
+    row.addView(quickCard((String)TEMPLATES[tn][0],"فلتر: "+FILTERS[(Integer)TEMPLATES[tn][1]][0],tplColors[tn%tplColors.length],tcw,"template-card",tplGlyphs[tn%tplGlyphs.length],()->{armTemplate(tn);pickVideo();}),cp);}
    tplCol.addView(row);}
   // --- tab 2: quick-start tools
   ScrollView toolPane=new ScrollView(this);toolPane.setVisibility(View.GONE);paneHost.addView(toolPane,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout toolCol=new LinearLayout(this);toolCol.setOrientation(LinearLayout.VERTICAL);toolCol.setPadding(dp(14),dp(8),dp(14),dp(8));toolPane.addView(toolCol);
   TextView toolHead=text("أدوات",15,0xffE2E8F0);toolHead.setTypeface(Typeface.DEFAULT_BOLD);toolHead.setPadding(dp(4),dp(6),dp(4),dp(2));toolCol.addView(toolHead);
   toolCol.addView(text("اختار أداة، بعدها الفيديو، وتفتح الأداة جاهزة.",11,0xff7C8CA0));
-  Object[][] quick={{"قص","قص وتقسيم وحذف جزء",0,0xff0EA5E9,0xff1E3A8A},{"كابشن","كابشن تلقائي بنمط",1,0xffEC4899,0xff7C3AED},{"فلتر","فلاتر ألوان",3,0xffF59E0B,0xff9A3412},{"ماسك","ماسك بحواف ناعمة",8,0xff22D3EE,0xffD946EF},{"سرعة","أبطأ أو أسرع",5,0xff34D399,0xff065F46},{"صوت","موسيقى ومستوى الصوت",7,0xffA78BFA,0xff4C1D95}};
+  Object[][] quick={{"قص","قص وتقسيم وحذف جزء",0,0xff0EA5E9,0xff1E3A8A,ToolIcon.TRIM},{"كابشن","كابشن تلقائي بنمط",1,0xffEC4899,0xff7C3AED,ToolIcon.CAPTIONS},{"فلتر","فلاتر ألوان",3,0xffF59E0B,0xff9A3412,ToolIcon.FILTER},{"ماسك","ماسك بحواف ناعمة",8,0xff22D3EE,0xffD946EF,ToolIcon.MASK},{"سرعة","أبطأ أو أسرع",5,0xff34D399,0xff065F46,ToolIcon.SPEED},{"صوت","موسيقى ومستوى الصوت",7,0xffA78BFA,0xff4C1D95,ToolIcon.AUDIO}};
   for(int i=0;i<quick.length;i+=2){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
    for(int k=0;k<2&&i+k<quick.length;k++){final Object[] q=quick[i+k];
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(tcw,-2);cp.setMargins(dp(6),dp(6),dp(6),dp(6));
-    row.addView(quickCard((String)q[0],(String)q[1],new int[]{(Integer)q[3],(Integer)q[4]},tcw,"tool-card",()->{pendingPanel=(Integer)q[2];pendingTemplate=-1;pickVideo();}),cp);}
+    row.addView(quickCard((String)q[0],(String)q[1],new int[]{(Integer)q[3],(Integer)q[4]},tcw,"tool-card",(Integer)q[5],()->{armTool((Integer)q[2]);pickVideo();}),cp);}
    toolCol.addView(row);}
   // --- bottom tab bar
   LinearLayout tabBar=new LinearLayout(this);tabBar.setOrientation(LinearLayout.HORIZONTAL);tabBar.setBackgroundColor(0xff12151B);
   final View[] panesArr={editPane,tplPane,toolPane};
-  final int[] tabKinds={ToolIcon.TRIM,ToolIcon.TEMPLATES,ToolIcon.FRAME};String[] tabNames={"تحرير","قوالب","أدوات"};
+  final int[] tabKinds={ToolIcon.TRIM,ToolIcon.TEMPLATES,ToolIcon.SLIDERS};String[] tabNames={"تحرير","قوالب","أدوات"};
   homeTabs=new ToolIcon[3];
   for(int n=0;n<3;n++){final int tn=n;ToolIcon t=new ToolIcon(this,tabKinds[n],tabNames[n],n);homeTabs[n]=t;t.setTag("home-tab-"+n);t.setContentDescription("تبويب "+tabNames[n]);t.setOnClickListener(v->{for(int q=0;q<3;q++){panesArr[q].setVisibility(q==tn?View.VISIBLE:View.GONE);homeTabs[q].setSelected2(q==tn);}});tabBar.addView(t,new LinearLayout.LayoutParams(0,dp(62),1));}
   homeTabs[0].setSelected2(true);
@@ -414,7 +415,7 @@ public class MainActivity extends Activity {
   ProjectStore.Project p=new ProjectStore.Project();
   if(projectId==null)projectId=java.util.UUID.randomUUID().toString().substring(0,8);
   p.id=projectId;
-  p.name=projectName==null||projectName.isEmpty()?("مشروع "+new java.text.SimpleDateFormat("d/M HH:mm",java.util.Locale.US).format(new java.util.Date())):projectName;
+  if(projectName==null||projectName.isEmpty())projectName=nextProjectName();p.name=projectName;
   p.uri=source.toString();
   p.musicUri=music==null?"":music.toString();
   p.durationMs=duration;p.startMs=bar.startMs();p.endMs=bar.endMs();
@@ -449,10 +450,13 @@ public class MainActivity extends Activity {
    projectList.addView(row,new LinearLayout.LayoutParams(-1,-2));
   }
  }
- private View quickCard(String title,String sub,int[] cols,int cw,String tag,Runnable go){
+ private String nextProjectName(){int mx=0;for(ProjectStore.Project q:ProjectStore.list(this)){String nm=q.name==null?"":q.name;if(nm.startsWith("مشروع ")){String d=nm.substring(6).trim();StringBuilder sb=new StringBuilder();for(char ch:d.toCharArray()){if(ch>='٠'&&ch<='٩')sb.append((char)('0'+(ch-'٠')));else if(ch>='0'&&ch<='9')sb.append(ch);else{sb.setLength(0);break;}}if(sb.length()>0&&sb.length()<6)mx=Math.max(mx,Integer.parseInt(sb.toString()));}}StringBuilder out=new StringBuilder();for(char ch:String.valueOf(mx+1).toCharArray())out.append((char)('٠'+(ch-'0')));return "مشروع "+out;}
+ void armTemplate(int n){pendingTemplate=n;pendingPanel=-1;}
+ void armTool(int panel){pendingPanel=panel;pendingTemplate=-1;}
+ private View quickCard(String title,String sub,int[] cols,int cw,String tag,int glyph,Runnable go){
   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setTag(tag);
   android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(12));g.setColor(0xff171A21);card.setBackground(g);card.setClipToOutline(true);
-  View sw=new View(this);android.graphics.drawable.GradientDrawable sg=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,cols);sw.setBackground(sg);card.addView(sw,new LinearLayout.LayoutParams(-1,(int)(cw*0.6f)));
+  FrameLayout sw=new FrameLayout(this);android.graphics.drawable.GradientDrawable sg=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,cols);sw.setBackground(sg);ToolIcon gi=new ToolIcon(this,glyph,"",0);gi.setBare(true);gi.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);sw.addView(gi,new FrameLayout.LayoutParams(dp(62),dp(40),Gravity.CENTER));card.addView(sw,new LinearLayout.LayoutParams(-1,(int)(cw*0.6f)));
   LinearLayout t=new LinearLayout(this);t.setOrientation(LinearLayout.VERTICAL);t.setPadding(dp(10),dp(6),dp(10),dp(8));
   TextView n=text(title,14,Color.WHITE);n.setTypeface(Typeface.DEFAULT_BOLD);t.addView(n);t.addView(text(sub,10,0xff8B95A5));card.addView(t);
   card.setOnClickListener(v->go.run());return card;
@@ -467,8 +471,8 @@ public class MainActivity extends Activity {
   android.graphics.Bitmap cached=thumbCache.get(p.id);
   if(cached!=null)img.setImageBitmap(cached);else thumbExec.execute(()->{try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,Uri.parse(p.uri));android.graphics.Bitmap bm=mr.getFrameAtTime(Math.max(0,p.startMs)*1000L,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);mr.release();if(bm!=null){final android.graphics.Bitmap sm=android.graphics.Bitmap.createScaledBitmap(bm,Math.max(2,cw/2),Math.max(2,(int)(cw*0.475f)),true);thumbCache.put(p.id,sm);runOnUiThread(()->img.setImageBitmap(sm));}}catch(Exception ignored){}});
   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(6),dp(2),0);
-  TextView name=text(p.name,14,Color.WHITE);name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setTypeface(Typeface.DEFAULT_BOLD);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
-  final TextView more=text("⋮",18,0xffB6C0CE);more.setGravity(Gravity.CENTER);more.setContentDescription("خيارات المشروع");more.setTag("project-more");
+  TextView name=text(p.name,14,Color.WHITE);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setTextSize(12);name.setTypeface(Typeface.DEFAULT_BOLD);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+  final View more=new View(this){final android.graphics.Paint pt=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas c){pt.setColor(0xffB6C0CE);float cx=getWidth()/2f,cy=getHeight()/2f,r=dp(1.6f);for(int k=-1;k<=1;k++)c.drawCircle(cx,cy+k*dp(5),r,pt);}};more.setContentDescription("خيارات المشروع");more.setTag("project-more");
   more.setOnClickListener(v->{android.widget.PopupMenu pm=new android.widget.PopupMenu(this,more);pm.getMenu().add("حذف المشروع");pm.setOnMenuItemClickListener(it->{ProjectStore.delete(this,p.id);thumbCache.remove(p.id);renderProjects();return true;});pm.show();});
   row.addView(more,new LinearLayout.LayoutParams(dp(30),dp(30)));card.addView(row);
   String when=new java.text.SimpleDateFormat("d/M HH:mm",java.util.Locale.US).format(new java.util.Date(p.updatedAt));

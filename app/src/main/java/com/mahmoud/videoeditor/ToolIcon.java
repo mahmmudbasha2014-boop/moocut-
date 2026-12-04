@@ -6,19 +6,20 @@ import android.view.View;
 
 /** Bottom tool bar item: a drawn icon with an Arabic label. Unavailable tools are dimmed and marked soon. */
 public class ToolIcon extends View {
- public static final int TRIM=0,CAPTIONS=1,TEXT=2,FILTER=3,MASK=4,BG=5,SPEED=6,AUDIO=7,EXPORT=8,FRAME=9,ALPHA=10,TEMPLATES=11;
+ public static final int TRIM=0,CAPTIONS=1,TEXT=2,FILTER=3,MASK=4,BG=5,SPEED=6,AUDIO=7,EXPORT=8,FRAME=9,ALPHA=10,TEMPLATES=11,SLIDERS=12;
  public final int kind,panel; public final String label;
- private boolean selected;
+ private boolean selected; private boolean bare; public void setBare(boolean b){bare=b;requestLayout();invalidate();}
  private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
  private final float d=getResources().getDisplayMetrics().density;
  public ToolIcon(Context c,int kind,String label,int panel){super(c);this.kind=kind;this.label=label;this.panel=panel;setContentDescription(available()?label:label+" قريبًا");}
  public boolean available(){return panel>=0;}
  public void setSelected2(boolean s){selected=s;invalidate();}
- @Override protected void onMeasure(int w,int h){setMeasuredDimension((int)(62*d),(int)(66*d));}
+ @Override protected void onMeasure(int w,int h){setMeasuredDimension((int)(62*d),(int)((bare?40:66)*d));}
  @Override protected void onDraw(Canvas c){
   int accent=0xff00D8F0;
-  int color=!available()?0xff5C6B7C:selected?accent:0xffC2D0E0;
-  if(selected){
+  if(bare)c.save();if(bare)c.scale(1.9f,1.9f,getWidth()/2f,20*d);
+  int color=bare?0xffFFFFFF:!available()?0xff5C6B7C:selected?accent:0xffC2D0E0;
+  if(selected&&!bare){
    p.setStyle(Paint.Style.FILL);
    p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),0x3300D8F0,0x33B000E0,Shader.TileMode.CLAMP));
    c.drawRoundRect(4*d,3*d,getWidth()-4*d,getHeight()-3*d,12*d,12*d,p);
@@ -37,11 +38,13 @@ public class ToolIcon extends View {
    case BG:c.drawCircle(cx,cy-4*d,4.5f*d,p);c.drawArc(new RectF(cx-9*d,cy+2*d,cx+9*d,cy+20*d),200,140,false,p);c.drawLine(cx-10*d,cy-10*d,cx+10*d,cy+10*d,p);break;
    case SPEED:c.drawArc(new RectF(cx-r,cy-r+3*d,cx+r,cy+r+3*d),180,180,false,p);c.drawLine(cx,cy+3*d,cx+6*d,cy-5*d,p);c.drawLine(cx-r,cy+3*d,cx+r,cy+3*d,p);break;
    case AUDIO:{Path q=new Path();q.moveTo(cx-9*d,cy-3*d);q.lineTo(cx-4*d,cy-3*d);q.lineTo(cx+1*d,cy-8*d);q.lineTo(cx+1*d,cy+8*d);q.lineTo(cx-4*d,cy+3*d);q.lineTo(cx-9*d,cy+3*d);q.close();c.drawPath(q,p);c.drawArc(new RectF(cx+1*d,cy-6*d,cx+11*d,cy+6*d),-50,100,false,p);break;}
+   case SLIDERS:{for(int q=0;q<3;q++){float yy=cy-7*d+q*7*d;c.drawLine(cx-10*d,yy,cx+10*d,yy,p);float kx=cx+(q==1?-4:q==0?4:1)*d*1.5f;p.setStyle(Paint.Style.FILL);c.drawCircle(kx,yy,2.6f*d,p);p.setStyle(Paint.Style.STROKE);}break;}
    case FRAME:{c.drawRoundRect(new RectF(cx-6*d,cy-r,cx+6*d,cy+r),2*d,2*d,p);c.drawLine(cx-r,cy-4*d,cx-r,cy+4*d,p);c.drawLine(cx+r,cy-4*d,cx+r,cy+4*d,p);break;}
    case TEMPLATES:{float q=7*d;c.drawRoundRect(new RectF(cx-q-2*d,cy-q-2*d,cx-1*d,cy-1*d),2*d,2*d,p);c.drawRoundRect(new RectF(cx+1*d,cy-q-2*d,cx+q+2*d,cy-1*d),2*d,2*d,p);c.drawRoundRect(new RectF(cx-q-2*d,cy+1*d,cx-1*d,cy+q+2*d),2*d,2*d,p);c.drawRoundRect(new RectF(cx+1*d,cy+1*d,cx+q+2*d,cy+q+2*d),2*d,2*d,p);break;}
    case ALPHA:{RectF a=new RectF(cx-r,cy-r,cx+r,cy+r);p.setColor(color);p.setStyle(Paint.Style.STROKE);c.drawRoundRect(a,3*d,3*d,p);p.setStyle(Paint.Style.FILL);p.setAlpha(110);c.drawCircle(cx,cy+2*d,6*d,p);p.setAlpha(255);break;}
    case EXPORT:c.drawLine(cx-r,cy+2*d,cx-r,cy+r,p);c.drawLine(cx-r,cy+r,cx+r,cy+r,p);c.drawLine(cx+r,cy+r,cx+r,cy+2*d,p);c.drawLine(cx,cy+4*d,cx,cy-r,p);c.drawLine(cx,cy-r,cx-5*d,cy-r+5*d,p);c.drawLine(cx,cy-r,cx+5*d,cy-r+5*d,p);break;
   }
+  if(bare){c.restore();return;}
   p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTypeface(selected?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(11*d);
   c.drawText(label,cx,44*d,p);
   if(!available()){p.setTypeface(Typeface.DEFAULT);p.setTextSize(9*d);c.drawText("قريبًا",cx,56*d,p);}
