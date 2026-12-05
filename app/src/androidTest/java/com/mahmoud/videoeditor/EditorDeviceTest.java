@@ -645,7 +645,9 @@ public class EditorDeviceTest {
    android.view.View[] f={null};
    s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"لسه مفيش مشاريع");});
    shot("ui_home_empty.png");
-   Assert.assertNotNull("empty-state hint not visible",f[0]);
+   final String[] dbg={""};
+   s.onActivity((MainActivity a)->{try{java.lang.reflect.Field pf=MainActivity.class.getDeclaredField("projectList");pf.setAccessible(true);android.widget.LinearLayout pl=(android.widget.LinearLayout)pf.get(a);dbg[0]="children="+pl.getChildCount()+" size="+pl.getWidth()+"x"+pl.getHeight()+" shown="+pl.isShown();if(pl.getChildCount()>0){android.view.View c=pl.getChildAt(0);dbg[0]+=" c0="+c.getClass().getSimpleName()+" "+c.getWidth()+"x"+c.getHeight()+" vis="+c.getVisibility()+" txt="+(c instanceof android.widget.TextView?((android.widget.TextView)c).getText():"");}}catch(Exception e){dbg[0]="refl "+e;}});
+   Assert.assertNotNull("empty-state hint not visible: "+dbg[0],f[0]);
   }
  }
 
