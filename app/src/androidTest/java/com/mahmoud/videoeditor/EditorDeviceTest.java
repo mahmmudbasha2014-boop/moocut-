@@ -635,6 +635,20 @@ public class EditorDeviceTest {
   } finally {MainActivity.swallowPick=false;}
  }
 
+
+ /** A fresh install has no projects: the home must say so instead of showing a blank area. */
+ @Test public void emptyHomeShowsHint() throws Exception {
+  android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  for(ProjectStore.Project q:ProjectStore.list(ctx))ProjectStore.delete(ctx,q.id);
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(2000);
+   android.view.View[] f={null};
+   s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"لسه مفيش مشاريع");});
+   shot("ui_home_empty.png");
+   Assert.assertNotNull("empty-state hint not visible",f[0]);
+  }
+ }
+
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
