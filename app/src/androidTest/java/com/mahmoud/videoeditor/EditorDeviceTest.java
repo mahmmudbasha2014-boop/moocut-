@@ -651,6 +651,24 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** Cold start with a saved project: the grid must already show it, without opening and closing the editor. */
+ @Test public void coldStartShowsSavedProjects() throws Exception {
+  final File in=stage("red_blue.mp4");
+  android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  for(ProjectStore.Project q:ProjectStore.list(ctx))ProjectStore.delete(ctx,q.id);
+  ProjectStore.Project p=new ProjectStore.Project();p.id="cold1";p.name="مشروع ٧";p.uri=Uri.fromFile(in).toString();p.musicUri="";p.durationMs=4000;p.startMs=0;p.endMs=4000;
+  ProjectStore.save(ctx,p);
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(2500);
+   android.view.View[] f={null};
+   s.onActivity((MainActivity a)->{f[0]=findTag(a.getWindow().getDecorView(),"project-card");});
+   shot("ui_home_cold_start.png");
+   Assert.assertNotNull("saved project not shown on cold start",f[0]);
+  }
+  ProjectStore.delete(ctx,"cold1");
+ }
+
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");

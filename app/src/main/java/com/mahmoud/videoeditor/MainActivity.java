@@ -129,6 +129,7 @@ public class MainActivity extends Activity {
  private void enterEditor(){homeScreen.setVisibility(View.GONE);editor.setVisibility(View.VISIBLE);toolBarWrap.setVisibility(View.VISIBLE);videoFrame.setVisibility(View.VISIBLE);topExport.setVisibility(View.VISIBLE);}
  /** Height of the bottom sheet that holds the open tool's controls, kept small on short screens. */
  private int panelHeight(){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(104),Math.min(dp(210),(int)(h*0.26f)));}
+ @Override protected void onResume(){super.onResume();if(homeScreen!=null&&homeScreen.getVisibility()==View.VISIBLE)renderProjects();}
  @Override public void onCreate(Bundle state){cleanOldCopies();
   super.onCreate(state);
   final int BG=0xff0A0E14,SURFACE=0xff141B24;
