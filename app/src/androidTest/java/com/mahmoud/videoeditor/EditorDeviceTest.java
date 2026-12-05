@@ -682,7 +682,7 @@ public class EditorDeviceTest {
   Uri mu=ctx.getContentResolver().insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,cv);
   Assert.assertNotNull("could not insert test video into MediaStore",mu);
   try(java.io.OutputStream o=ctx.getContentResolver().openOutputStream(mu);java.io.InputStream is=new java.io.FileInputStream(in)){byte[] buf=new byte[65536];int n;while((n=is.read(buf))>0)o.write(buf,0,n);}
-  try(ActivityScenario<GalleryActivity> s=ActivityScenario.launch(GalleryActivity.class)){
+  try(ActivityScenario<GalleryActivity> s=ActivityScenario.launchActivityForResult(GalleryActivity.class)){
    android.view.View[] f={null};
    for(int i=0;i<30&&f[0]==null;i++){Thread.sleep(500);s.onActivity((GalleryActivity a)->{f[0]=findTag(a.getWindow().getDecorView(),"gallery-item");});}
    Assert.assertNotNull("gallery shows no video cell",f[0]);
