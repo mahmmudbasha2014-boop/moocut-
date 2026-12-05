@@ -610,7 +610,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"tool-card");Assert.assertNotNull(c);c.performClick();});
    Thread.sleep(500);
    Assert.assertNotNull("tool card tap did not request a video",MainActivity.lastPickIntent);
-   Assert.assertEquals("video/*",MainActivity.lastPickIntent.getType());
+   Assert.assertEquals("tap opens the in-app gallery",GalleryActivity.class.getName(),MainActivity.lastPickIntent.getComponent().getClassName());
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] f={null};
    for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"البداية بالثواني");});}
@@ -667,6 +667,34 @@ public class EditorDeviceTest {
    Assert.assertNotNull("saved project not shown on cold start",f[0]);
   }
   ProjectStore.delete(ctx,"cold1");
+ }
+
+
+ /** In-app gallery: a video in MediaStore shows as a thumbnail cell, and tapping it returns that video's uri. */
+ @Test public void galleryShowsVideoAndReturnsIt() throws Exception {
+  final File in=stage("red_blue.mp4");
+  android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(ctx.getPackageName(),android.os.Build.VERSION.SDK_INT>=33?"android.permission.READ_MEDIA_VIDEO":"android.permission.READ_EXTERNAL_STORAGE");
+  android.content.ContentValues cv=new android.content.ContentValues();
+  cv.put(android.provider.MediaStore.Video.Media.DISPLAY_NAME,"gallery_test_"+System.currentTimeMillis()+".mp4");
+  cv.put(android.provider.MediaStore.Video.Media.MIME_TYPE,"video/mp4");
+  cv.put(android.provider.MediaStore.Video.Media.RELATIVE_PATH,"Movies/moocut-test");
+  Uri mu=ctx.getContentResolver().insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,cv);
+  Assert.assertNotNull("could not insert test video into MediaStore",mu);
+  try(java.io.OutputStream o=ctx.getContentResolver().openOutputStream(mu);java.io.InputStream is=new java.io.FileInputStream(in)){byte[] buf=new byte[65536];int n;while((n=is.read(buf))>0)o.write(buf,0,n);}
+  try(ActivityScenario<GalleryActivity> s=ActivityScenario.launch(GalleryActivity.class)){
+   android.view.View[] f={null};
+   for(int i=0;i<30&&f[0]==null;i++){Thread.sleep(500);s.onActivity((GalleryActivity a)->{f[0]=findTag(a.getWindow().getDecorView(),"gallery-item");});}
+   Assert.assertNotNull("gallery shows no video cell",f[0]);
+   Thread.sleep(2500);
+   shot("ui_gallery.png");
+   s.onActivity((GalleryActivity a)->{findTag(a.getWindow().getDecorView(),"gallery-item").performClick();});
+   Thread.sleep(800);
+   android.app.Instrumentation.ActivityResult r=s.getResult();
+   Assert.assertEquals(Activity.RESULT_OK,r.getResultCode());
+   Assert.assertNotNull("gallery returned no uri",r.getResultData().getData());
+   Assert.assertTrue("returned uri is a MediaStore video",r.getResultData().getData().toString().contains("/media/"));
+  } finally {ctx.getContentResolver().delete(mu,null,null);}
  }
 
  /** A dark fade at the start must make the first exported frame darker than the middle. */
