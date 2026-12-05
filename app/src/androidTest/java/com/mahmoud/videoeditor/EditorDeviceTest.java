@@ -697,6 +697,49 @@ public class EditorDeviceTest {
   } finally {ctx.getContentResolver().delete(mu,null,null);}
  }
 
+
+ private static void collectTagged(android.view.View v,String tag,java.util.ArrayList<android.view.View> out){
+  if(tag.equals(v.getTag()))out.add(v);
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)collectTagged(g.getChildAt(i),tag,out);}
+ }
+
+ /** Large library: 300 videos in the media library must list and get thumbnails within a few seconds. */
+ @Test public void galleryHandles300VideosFast() throws Exception {
+  final File in=stage("red_blue.mp4");
+  android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(ctx.getPackageName(),android.os.Build.VERSION.SDK_INT>=33?"android.permission.READ_MEDIA_VIDEO":"android.permission.READ_EXTERNAL_STORAGE");
+  java.util.ArrayList<Uri> made=new java.util.ArrayList<>();
+  byte[] data=java.nio.file.Files.readAllBytes(in.toPath());
+  try{
+   for(int i=0;i<300;i++){
+    android.content.ContentValues cv=new android.content.ContentValues();
+    cv.put(android.provider.MediaStore.Video.Media.DISPLAY_NAME,"perf_"+System.currentTimeMillis()+"_"+i+".mp4");
+    cv.put(android.provider.MediaStore.Video.Media.MIME_TYPE,"video/mp4");
+    cv.put(android.provider.MediaStore.Video.Media.RELATIVE_PATH,"Movies/moocut-perf");
+    Uri mu=ctx.getContentResolver().insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,cv);
+    Assert.assertNotNull(mu);made.add(mu);
+    try(java.io.OutputStream o=ctx.getContentResolver().openOutputStream(mu)){o.write(data);}
+   }
+   long t0=System.currentTimeMillis();
+   try(ActivityScenario<GalleryActivity> s=ActivityScenario.launch(GalleryActivity.class)){
+    long firstCells=-1,allThumbs=-1;int[] cnt={0,0};
+    for(int i=0;i<120&&allThumbs<0;i++){
+     Thread.sleep(250);
+     s.onActivity((GalleryActivity a)->{java.util.ArrayList<android.view.View> cells=new java.util.ArrayList<>();collectTagged(a.getWindow().getDecorView(),"gallery-item",cells);cnt[0]=cells.size();int th=0;for(android.view.View c:cells){android.view.ViewGroup g=(android.view.ViewGroup)c;android.widget.ImageView iv=(android.widget.ImageView)g.getChildAt(0);if(iv.getDrawable()!=null)th++;}cnt[1]=th;});
+     if(firstCells<0&&cnt[0]>0)firstCells=System.currentTimeMillis()-t0;
+     if(cnt[0]>=300&&cnt[1]>=300)allThumbs=System.currentTimeMillis()-t0;
+    }
+    shot("ui_gallery_300.png");
+    Assert.assertEquals("cells listed",300,cnt[0]);
+    android.util.Log.i("moocut-perf","cells at "+firstCells+" ms, all thumbs at "+allThumbs+" ms, thumbs now "+cnt[1]);
+    Assert.assertTrue("grid shows quickly: "+firstCells+" ms",firstCells>=0&&firstCells<4000);
+    Assert.assertTrue("all 300 thumbnails within 30 s, got "+cnt[1]+" after "+allThumbs,allThumbs>=0);
+    java.nio.file.Files.write(new File(ctx.getCacheDir(),"perf.txt").toPath(),("cells_ms="+firstCells+" thumbs_ms="+allThumbs).getBytes());
+    InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("sh -c 'echo cells_ms="+firstCells+" thumbs_ms="+allThumbs+" > /sdcard/Download/gallery_perf.txt'").close();
+   }
+  } finally {for(Uri u:made)try{ctx.getContentResolver().delete(u,null,null);}catch(Exception ignored){}}
+ }
+
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
