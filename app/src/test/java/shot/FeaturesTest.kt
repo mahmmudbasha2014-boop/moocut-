@@ -110,4 +110,22 @@ class FeaturesTest {
     assertEquals("M4A", Core.modeLabel(4, true, "m4a"))
     assertEquals("صوت", Core.modeLabel(4, false, "m4a"))
   }
+
+  @Test fun youtubeGateMessage() {
+    val gate = Core.explain("ERROR: [youtube] sV2ppGdJX4Q: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication.")
+    assertTrue(gate.contains("كوكيز يوتيوب"))
+    assertTrue(gate.contains("مقيدة بالسن"))
+    // a generic site that asks for a login still gets the general message
+    val generic = Core.explain("ERROR: [instagram] login required")
+    assertFalse(generic.contains("كوكيز يوتيوب"))
+    assertTrue(generic.contains("تسجيل دخول"))
+    // age gate wording YouTube also uses
+    assertTrue(Core.explain("This video is age-restricted").contains("كوكيز يوتيوب"))
+  }
+
+  @Test fun cookieInfoWithoutFile() {
+    val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    Core.clearCookies(c)
+    assertTrue(Core.cookieInfo(c).contains("مفيش كوكيز"))
+  }
 }

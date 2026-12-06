@@ -180,6 +180,41 @@ object Core {
     } catch (e: Throwable) { return "فشل: " + (e.message ?: e.javaClass.simpleName) }
   }
 
+  /** Where an imported cookies.txt lives. */
+  private fun cookiePath(c: Context) = File(c.filesDir, "cookies.txt")
+
+  /** Copies a picked cookies.txt into the app and points the engine at it. Returns null on success. */
+  fun saveCookies(c: Context, uri: Uri): String? = try {
+    val f = cookiePath(c)
+    c.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+    val text = f.readText()
+    if (!text.contains("\t")) { f.delete(); "الملف ده مش ملف كوكيز. لازم يكون ملف cookies.txt (صيغة Netscape) مش صفحة ويب." }
+    else { prefs(c).edit().putString("cookiefile", f.absolutePath).apply(); null }
+  } catch (e: Throwable) { "فشل استيراد الملف: " + (e.message ?: e.javaClass.simpleName) }
+
+  fun clearCookies(c: Context) { cookiePath(c).delete(); prefs(c).edit().remove("cookiefile").apply() }
+
+  /** The imported cookies file, when the user gave one. */
+  fun importedCookies(c: Context): File? {
+    val p = prefs(c).getString("cookiefile", null) ?: return null
+    val f = File(p)
+    return if (f.exists() && f.length() > 0) f else null
+  }
+
+  /** One line for the settings screen describing the imported cookies. */
+  fun cookieInfo(c: Context): String {
+    val f = cookiePath(c)
+    if (!f.exists() || f.length() == 0L) return "مفيش كوكيز مستوردة. فيديوهات يوتيوب المقيدة بالسن مش بتتحمل من غير حساب، وبتحتاج ملف cookies.txt من متصفح مسجل فيه."
+    val lines = try { f.readLines() } catch (_: Throwable) { emptyList<String>() }
+    val n = lines.count { it.contains("\t") && !it.startsWith("#") }
+    val yt = lines.count { it.contains("youtube.com") }
+    return "الكوكيز المستوردة شغالة: $n كوكي" + (if (yt > 0) "، منها $yt ليوتيوب" else " (مفيش كوكيز يوتيوب في الملف ده)")
+  }
+
+  @Volatile var engineVersion = ""
+
+  private fun refreshVersion() { try { engineVersion = YoutubeDL.getInstance().version(app) ?: "" } catch (_: Throwable) {} }
+
   fun prefs(c: Context) = c.getSharedPreferences("matube", Context.MODE_PRIVATE)
 
   @Synchronized fun load(c: Context) {
@@ -213,7 +248,8 @@ object Core {
       try {
         YoutubeDL.getInstance().init(app)
         hasFfmpeg = engineInstalled(app)
-        ready = true; engineStatus = "المحرك جاهز"; changed()
+        refreshVersion()
+        ready = true; engineStatus = "المحرك جاهز" + (if (engineVersion.isNotBlank()) " • yt-dlp " + engineVersion else ""); changed()
         if (prefs(app).getBoolean("autoresume", true) && pausedItems().isNotEmpty()) main.post { resumeAll(app) }
         val last = prefs(app).getLong("upd", 0)
         if (System.currentTimeMillis() - last > 24L * 3600 * 1000) {
@@ -229,13 +265,22 @@ object Core {
   }
 
   fun updateNow() {
-    engineStatus = "بحدّث المحرك..."; changed()
+    val before = engineVersion
+    engineStatus = "بحدّث المحرك..." + (if (before.isNotBlank()) " (الحالي: $before)" else ""); changed()
     initPool.execute {
       try {
         val r = YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
         prefs(app).edit().putLong("upd", System.currentTimeMillis()).apply()
-        engineStatus = "تم التحديث: $r"
-      } catch (e: Throwable) { engineStatus = "فشل التحديث: " + (e.message ?: e.javaClass.simpleName) }
+        refreshVersion()
+        engineStatus = when {
+          r == YoutubeDL.UpdateStatus.DONE && engineVersion.isNotBlank() -> "اتحدّث فعلاً: " + (if (before.isNotBlank()) before + " ← " else "") + engineVersion
+          r == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "آخر نسخة بالفعل" + (if (engineVersion.isNotBlank()) ": $engineVersion" else "")
+          engineVersion.isNotBlank() -> "نتيجة التحديث: $r • النسخة: $engineVersion"
+          else -> "نتيجة التحديث: $r"
+        }
+      } catch (e: Throwable) {
+        engineStatus = "فشل التحديث: " + (e.message ?: e.javaClass.simpleName) + " • النسخة الحالية: " + engineVersion.ifBlank { "غير معروفة" }
+      }
       changed()
     }
   }
@@ -399,7 +444,9 @@ object Core {
       req.addOption("--windows-filenames"); req.addOption("--retries", "10"); req.addOption("--fragment-retries", "10"); req.addOption("--socket-timeout", "30")
       req.addOption("--concurrent-fragments", "4")
       req.addOption("--continue")
-      if (prefs(app).getBoolean("usecookies", true)) { val cf = cookiesFor(app, target); if (cf != null) req.addOption("--cookies", cf.absolutePath) }
+      val imported = importedCookies(app)
+      if (imported != null) req.addOption("--cookies", imported.absolutePath)
+      else if (prefs(app).getBoolean("usecookies", true)) { val cf = cookiesFor(app, target); if (cf != null) req.addOption("--cookies", cf.absolutePath) }
       if (hasFfmpeg && prefs(app).getBoolean("subs", false)) {
         req.addOption("--write-subs"); req.addOption("--sub-langs", "ar.*,en.*"); req.addOption("--embed-subs")
       }
@@ -619,6 +666,8 @@ object Core {
   fun explain(raw: String): String {
     val m = raw.lowercase()
     return when {
+      m.contains("sign in to confirm") || m.contains("login_required") || m.contains("confirm your age") || m.contains("age-restricted") || m.contains("age restricted") ->
+        "يوتيوب رفض الفيديو من غير تسجيل دخول. ده بيحصل مع الفيديوهات المقيدة بالسن أو اللي يوتيوب بيرفع عليها تحقق، ومش عيب في التطبيق. الحل: الإعدادات ← «كوكيز يوتيوب» ← استيراد ملف cookies.txt من متصفح مسجل فيه. باقي فيديوهات يوتيوب بتتحمل عادي."
       m.contains("sign in") || m.contains("log in") || m.contains("login") || m.contains("cookies") || m.contains("confirm you") -> "الموقع ده طالب تسجيل دخول أو بيشك إنه روبوت. الفيديوهات الخاصة أو المقيدة بالسن مش هتتحمل. جرب فيديو عام، أو اضغط «تحديث المحرك» وجرب تاني."
       m.contains("private") -> "الفيديو خاص ومينفعش يتحمل."
       m.contains("tiktok_fail") -> "تيك توك مردّش بالفيديو. اتأكد إن الفيديو عام (مش خاص) وإن الرابط مفتوح، وجرب تاني بعد شوية. لو بيفضل يفشل، افتح الفيديو من أيقونة TikTok جوه التطبيق وسجّل دخول مرة واحدة وبعدين حمّله."

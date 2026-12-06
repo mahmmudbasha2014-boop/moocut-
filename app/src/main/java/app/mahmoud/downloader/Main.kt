@@ -65,6 +65,7 @@ class Main : Activity() {
   private var filesSort = Core.SORT_NEW
   private var filesLimit = 60
   private lateinit var threadsTxt: TextView
+  private lateinit var cookieTxt: TextView
 
   private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
   private val redHi = Color.parseColor("#FF5252")
@@ -376,8 +377,15 @@ class Main : Activity() {
     c1.addView(TextView(this).apply { text = "محرك التحميل"; setTypeface(null, Typeface.BOLD); textSize = 15f })
     engState = TextView(this).apply { setPadding(0, dp(4), 0, dp(4)); setTextColor(Color.DKGRAY) }
     c1.addView(engState)
-    c1.addView(pill("تحديث المحرك (لو موقع وقف يحمّل)", R.drawable.ic_refresh) { Core.updateNow() }, LinearLayout.LayoutParams(-1, dp(46)))
+    c1.addView(pill("تحديث المحرك (بيجيب آخر نسخة)", R.drawable.ic_refresh) { Core.updateNow() }, LinearLayout.LayoutParams(-1, dp(46)))
     col.addView(c1)
+    val ck = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+    ck.addView(TextView(this).apply { text = "كوكيز يوتيوب"; setTypeface(null, Typeface.BOLD); textSize = 15f })
+    cookieTxt = TextView(this).apply { setPadding(0, dp(4), 0, dp(6)); textSize = 12f; setTextColor(Color.DKGRAY) }
+    ck.addView(cookieTxt)
+    ck.addView(pill("استيراد ملف cookies.txt", R.drawable.ic_tune) { pickCookies() }, LinearLayout.LayoutParams(-1, dp(44)))
+    ck.addView(pill("مسح الكوكيز المستوردة", R.drawable.ic_delete, false, 44) { Core.clearCookies(this@Main); refresh() }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+    col.addView(ck, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     val c2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
     c2.addView(TextView(this).apply { text = "MP3 وجودة 1080"; setTypeface(null, Typeface.BOLD); textSize = 15f })
     engCard = TextView(this).apply { setPadding(0, dp(4), 0, dp(6)); textSize = 13f; setTextColor(Color.DKGRAY) }
@@ -565,8 +573,20 @@ class Main : Activity() {
     startActivityForResult(i, 77)
   }
 
+  private fun pickCookies() {
+    val i = Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+    startActivityForResult(i, 78)
+  }
+
   override fun onActivityResult(req: Int, res: Int, data: Intent?) {
     super.onActivityResult(req, res, data)
+    if (req == 78) {
+      if (res != RESULT_OK || data?.data == null) return
+      val err = Core.saveCookies(this, data.data!!)
+      AlertDialog.Builder(this).setMessage(err ?: ("تم استيراد الكوكيز ✔ " + Core.cookieInfo(this))).setPositiveButton("تمام", null).show()
+      refresh()
+      return
+    }
     if (req != 77 || res != RESULT_OK || data == null) return
     val uris = ArrayList<Uri>()
     data.clipData?.let { cd -> for (k in 0 until cd.itemCount) uris.add(cd.getItemAt(k).uri) }
@@ -584,6 +604,7 @@ class Main : Activity() {
   private fun refresh() {
     val full = Core.engineInstalled(this)
     engState.text = Core.engineStatus
+    if (this::cookieTxt.isInitialized) cookieTxt.text = Core.cookieInfo(this)
     if (this::threadsTxt.isInitialized) threadsTxt.text = "بيحمّل ${Core.threads} في نفس الوقت" + (if (Core.threads == 1) " • أهدى للنت" else if (Core.threads >= 3) " • أسرع بس بياخد نت أكتر" else " • متوازن")
     engCard.text = if (full) "المحرك الكامل مفعّل ✔ (MP3 وجودة 1080/720 بالدمج)" else "النسخة الأساسية شغالة. لتفعيل MP3 وجودة 1080 ثبّت التطبيقين «matube engine 1» و«matube engine 2» من درايف، وبعدين اضغط الزر."
     engBtn.visibility = if (full) View.GONE else View.VISIBLE
