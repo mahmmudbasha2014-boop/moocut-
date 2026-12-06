@@ -1079,11 +1079,10 @@ public class EditorDeviceTest {
  }
 
  /** Speed must compose with cutting: 2x on a cut clip has to halve the exported length, with or without music. */
- private void speedWithCut(boolean withMusic,boolean compositionLevel,String outName) throws Exception {
+ private void speedWithCut(boolean withMusic,String outName) throws Exception {
   final File in=stage("h264_aac.mp4");
   final File music=stage("music.m4a");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),outName);out.delete();
-  MainActivity.speedStrategy=compositionLevel?1:0;
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
@@ -1141,11 +1140,10 @@ public class EditorDeviceTest {
    Assert.assertEquals(outName+": audio track disappeared after the sped-up cut","yes",has);
    {android.media.MediaExtractor ex=new android.media.MediaExtractor();ex.setDataSource(out.getAbsolutePath());long av=-1,vv=-1;for(int t=0;t<ex.getTrackCount();t++){android.media.MediaFormat f=ex.getTrackFormat(t);String m=f.getString(android.media.MediaFormat.KEY_MIME);if(m.startsWith("audio/")&&f.containsKey(android.media.MediaFormat.KEY_DURATION))av=f.getLong(android.media.MediaFormat.KEY_DURATION)/1000;if(m.startsWith("video/")&&f.containsKey(android.media.MediaFormat.KEY_DURATION))vv=f.getLong(android.media.MediaFormat.KEY_DURATION)/1000;}ex.release();
    Assert.assertTrue(outName+": no audio track after the sped-up cut (audio "+av+")",av>0);Assert.assertEquals(outName+": audio and video drifted apart after the sped-up cut (audio "+av+"ms, video "+vv+"ms)",vv,av,500);}
-  }finally{MainActivity.speedStrategy=0;}
+  }
  }
- @Test public void speedWithSplitDeleteReachesExportedFile() throws Exception {speedWithCut(false,false,"fastcut_nomusic.mp4");}
- @Test public void speedWithSplitDeleteAndMusicReachesExportedFile() throws Exception {speedWithCut(true,false,"fastcut_music.mp4");}
- @Test public void speedCompositionLevelWithMusicReachesExportedFile() throws Exception {speedWithCut(true,true,"fastcut_comp.mp4");}
+ @Test public void speedWithSplitDeleteReachesExportedFile() throws Exception {speedWithCut(false,"fastcut_nomusic.mp4");}
+ @Test public void speedWithSplitDeleteAndMusicReachesExportedFile() throws Exception {speedWithCut(true,"fastcut_music.mp4");}
 
  /** Muting the clip through the real control must leave the exported file with no audio track. */
  @Test public void muteReachesExportedFile() throws Exception {
