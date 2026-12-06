@@ -825,6 +825,49 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** Real-world join: a landscape clip with sound plus a portrait clip without sound become one project. */
+ @Test public void joinsDifferentSizesAndAudio() throws Exception {
+  final File a=stage("h264_aac.mp4"),b=stage("portrait_noaudio.mp4");
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"joined_mixed.mp4");out.delete();
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity x)->{android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});
+   final long[] total={0};final String[] st={""};final boolean[] joining={false};
+   long deadline0=System.currentTimeMillis()+150000;
+   while(System.currentTimeMillis()<deadline0&&total[0]<=0){
+    Thread.sleep(700);
+    s.onActivity((MainActivity x)->{total[0]=x.totalDurationMs();st[0]=x.statusText();joining[0]=x.isCombining();});
+    if(!joining[0]&&total[0]<=0&&st[0].contains("ماكملش"))break;
+   }
+   Assert.assertTrue("mixed join did not open; status: "+st[0],total[0]>0);
+   Assert.assertEquals("4 s + 3 s",7000,total[0],900);
+   shot("ui_joined_mixed.png");
+   s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(bt);bt.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(bt);bt.performClick();});
+   boolean ready=false;
+   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=bt!=null&&bt.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export of the mixed project did not finish",ready);
+   s.onActivity((MainActivity x)->{x.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved mixed file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   Assert.assertEquals("exported mixed length",7000,d,900);
+   android.media.MediaExtractor ex=new android.media.MediaExtractor();ex.setDataSource(out.getAbsolutePath());
+   boolean hasAudio=false,hasVideo=false;
+   for(int t=0;t<ex.getTrackCount();t++){String m=ex.getTrackFormat(t).getString(android.media.MediaFormat.KEY_MIME);if(m.startsWith("audio/"))hasAudio=true;if(m.startsWith("video/"))hasVideo=true;}
+   ex.release();
+   Assert.assertTrue("exported file has no video",hasVideo);
+   Assert.assertTrue("exported file lost the audio of the first clip",hasAudio);
+  }
+ }
+
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
