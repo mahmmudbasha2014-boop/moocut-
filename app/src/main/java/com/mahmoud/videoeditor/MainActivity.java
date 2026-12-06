@@ -369,6 +369,7 @@ public class MainActivity extends Activity {
  private SeekBar featherBar; private TextView featherLabel; private int featherPct=30;
  private android.widget.Switch bgSwitch; private Spinner bgColorSpin; private SeekBar bgTolBar; private TextView bgTolLabel,bgInfo;
  private android.widget.Switch bgPerson; private CutoutOverlay cutout;
+ String lastExportError="";
  private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
  void bgInfo(){if(bgInfo==null)return;if(bgPerson!=null&&bgPerson.isChecked()){bgInfo.setText("بيحدد الشخص في الفيديو ويسيب الباقي أسود. بيشتغل على الموبايل من غير إنترنت ومن غير رفع. بيظهر في الملف المُصدَّر، ومش شغال مع تقسيم أو ترتيب أو تغيير سرعة لسه.");return;}boolean on=bgSwitch!=null&&bgSwitch.isChecked();bgInfo.setText(on?"الخلفية اللي بنفس اللون هتتحول لأسود في الملف المُصدَّر. لو اللون مش موحّد، زوّد «قوة الإزالة» شوية أو غيّر لون الخلفية. مش بيتشاف في المعاينة.":"فعّل الخلفية لو عايز تشيل لون واحد منها وتخلي مكانه أسود. بيشتغل على الخلفية الموحّدة زي شاشة خضراء أو حيطة بلون واحد. تحديد الشخص بالذكاء الاصطناعي لسه مش موجود.");}
  private Spinner setting(LinearLayout box,String label,String[] values){final boolean inl=inlineSettings;if(!inl)box.addView(text(label,14,0xffcbd5e1));final TextView[] chips=new TextView[values.length];
@@ -575,9 +576,9 @@ public class MainActivity extends Activity {
    if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).build()).build());}catch(Exception ignored){}}
    transformer=tb.addListener(new Transformer.Listener(){
     @Override public void onCompleted(Composition c,ExportResult result){cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
-    @Override public void onError(Composition c,ExportResult result,ExportException ex){cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText("التصدير فشل على الملف ده ("+ex.errorCode+"). جرّب MP4 أقصر أو بجودة أقل.");}
+    @Override public void onError(Composition c,ExportResult result,ExportException ex){lastExportError="onError "+ex.errorCode+" "+ex.getMessage();cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText("التصدير فشل على الملف ده ("+ex.errorCode+"). جرّب MP4 أقصر أو بجودة أقل.");}
    }).build();
-   exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);status.setText("جاري تجهيز الفيديو… سيب الشاشة مفتوحة لحد ما يخلص.");
+   lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);status.setText("جاري تجهيز الفيديو… سيب الشاشة مفتوحة لحد ما يخلص.");
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
    int rot=rotSpin.getSelectedItemPosition();if(rot>0)effects.add(new androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees(rot*90f).build());
    float[] ratios={0,9f/16f,1f,16f/9f};int ri=ratioSpin.getSelectedItemPosition();if(ri>0)effects.add(androidx.media3.effect.Presentation.createForAspectRatio(ratios[ri],androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
@@ -647,7 +648,7 @@ public class MainActivity extends Activity {
      transformer.start(new Composition.Builder(seqs).setEffects(new Effects(new java.util.ArrayList<>(),withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
     transformer.start(new EditedMediaItem.Builder(item).setRemoveAudio(volSpin.getSelectedItemPosition()==0).setEffects(new Effects(audio,withFrameDrop(effects))).build(),output.getAbsolutePath());handler.post(progressTick);}
-  }catch(Exception e){cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
+  }catch(Exception e){lastExportError="start "+e;cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
  private void discardOutput(){save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}

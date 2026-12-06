@@ -1123,9 +1123,9 @@ public class EditorDeviceTest {
    Thread.sleep(600);
    final String[] said={""};
    s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull("export button: "+said[0],b);b.performClick();});
-   boolean ready=false;
-   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish (app said: "+said[0]+")",ready);
+   boolean ready=false;final String[] why={"", ""};
+   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;why[0]=a.status.getText().toString();why[1]=a.lastExportError;});ready=v[0];}
+   Assert.assertTrue("export did not finish (status: "+why[0]+" | error: "+why[1]+" | before: "+said[0]+")",ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
