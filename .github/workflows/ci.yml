@@ -145,6 +145,9 @@ jobs:
             ui_title.png
             ui_editor.png
             ui_after_export.png
+            ui_speed_with_cut.png
+            ui_export_done_fastcut_nomusic.png
+            ui_export_done_fastcut_music.png
             screen_end.png
       - name: Fail if emulator tests failed
         run: test ! -f /tmp/inst_failed
