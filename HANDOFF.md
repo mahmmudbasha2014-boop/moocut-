@@ -100,3 +100,28 @@ Clips: split cuts the clip list (clipList = range minus holes, cut at splits, or
 
 ## 0.11.0 (30 Nov)
 FadeOverlay dip-to-black (fadeSpin in filters panel). Drive id 1a-xjpYxWrBWUGbG23uTHeE2rhDgWqj38, vc25. Not a true crossfade. Computer-verified only.
+
+## Rebuilding after a wiped sandbox (learned 6 Dec 2026)
+The platform can wipe /tmp entirely (project, toolchain, keystore). Nothing in /tmp is durable.
+
+Toolchain rebuild (about 5 min, network needed):
+```
+mkdir -p /tmp/android-tooling && cd /tmp/android-tooling
+curl -sL -o jdk17.tar.gz "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse" && tar xzf jdk17.tar.gz
+curl -sL -o cmdline.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+unzip -q cmdline.zip -d tmpcmd && mkdir -p sdk/cmdline-tools && mv tmpcmd/cmdline-tools sdk/cmdline-tools/latest
+curl -sL -o gradle.zip "https://services.gradle.org/distributions/gradle-8.13-bin.zip" && unzip -q gradle.zip
+export JAVA_HOME=/tmp/android-tooling/jdk-17.0.21.1+2 PATH=$JAVA_HOME/bin:$PATH
+yes | sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/tmp/android-tooling/sdk --licenses
+sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/tmp/android-tooling/sdk "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+git clone https://github.com/mahmmudbasha2014-boop/moocut-.git /tmp/proj
+```
+Gradle builds must run in the foreground with `timeout 110` and be re-run until BUILD SUCCESSFUL (detached jobs are killed when the bash call returns).
+
+Signing key recovery (the key itself is never in the repo):
+1. Download the encrypted backup: Drive file `moocut-signing.enc` (id 1XvmEM10zN-9jUYJ8xWMX4GzSOMkDNiZH).
+2. Get the passphrase into the sandbox: `tools vault write-file --name "moocut: كلمة سر مفتاح توقيع التطبيق (Drive moocut-signing.enc)" --key password --return-channel whatsapp`. This needs the user's approval once; pass the returned approval_url to main verbatim.
+3. Decrypt: blob = b'MCS1' + salt[16] + nonce[12] + AESGCM(PBKDF2-SHA256(pass, salt, 600000), nonce, ct, aad=b'moocut-signing-v1').
+4. `keytool -list` must show SHA-256 38:9A:ED:D4:68:B6:AC:1F:CE:E4:BF:0E:51:BF:C8:D7:FC:4A:77:C3:B0:06:4B:90:E4:A0:1B:66:47:77:25:E1.
+
+Install-and-launch check of a signed APK: create a DRAFT GitHub release, upload the apk as an asset, then dispatch `.github/workflows/verify-apk.yml` with release_id, asset_id and sha256. Pull the `installed-apk-result` artifact (install.txt, pkg.txt, launch.txt, pid.txt, crash.txt, installed_home.png). Delete the draft release and tag afterwards so no APK stays in the repo.
