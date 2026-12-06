@@ -703,9 +703,7 @@ public class MainActivity extends Activity {
    java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
    for(Uri u:uris){
     MediaItem mi=new MediaItem.Builder().setUri(u).build();
-    java.util.List<androidx.media3.common.Effect> eff=new java.util.ArrayList<>();
-    eff.add(androidx.media3.effect.Presentation.createForHeight(720));
-    items.add(new EditedMediaItem.Builder(mi).setEffects(new Effects(new java.util.ArrayList<>(),eff)).build());
+    items.add(new EditedMediaItem.Builder(mi).build());
    }
    androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
    java.util.List<androidx.media3.transformer.EditedMediaItemSequence> seqs=new java.util.ArrayList<>();seqs.add(seq);
@@ -714,7 +712,9 @@ public class MainActivity extends Activity {
     @Override public void onCompleted(Composition c,ExportResult r){combining=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);if(isDestroyed()||id!=loadId){out.delete();return;}workCopy=out;load(Uri.fromFile(out),null,null);}
     @Override public void onError(Composition c,ExportResult r,ExportException ex){combining=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);out.delete();setReady(false);status.setText("جمع الفيديوهات ماكملش ("+ex.errorCode+"). جرّب فيديوهات أقل، أو اختار فيديو واحد.");}
    }).build();
-   transformer.start(new Composition.Builder(seqs).build(),out.getAbsolutePath());
+   java.util.List<androidx.media3.common.Effect> joinEffects=new java.util.ArrayList<>();
+   joinEffects.add(androidx.media3.effect.Presentation.createForHeight(720));
+   transformer.start(new Composition.Builder(seqs).setEffects(new Effects(new java.util.ArrayList<>(),joinEffects)).build(),out.getAbsolutePath());
   }catch(Exception e){combining=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);out.delete();setReady(false);status.setText("تعذر بدء جمع الفيديوهات. جرّب فيديو واحد.");}
  }
  @Override protected void onPause(){super.onPause();saveProject();}
