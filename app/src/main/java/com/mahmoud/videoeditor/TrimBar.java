@@ -33,6 +33,8 @@ public class TrimBar extends View {
  /** Name and length of the music file, drawn as its own lane under the video lane. */
  public void setAudio(String name,long ms){audioName=name==null?"":name;audioMs=ms;invalidate();}
  public long startMs(){return startMs;}public long endMs(){return endMs;}
+ /** Text in the bubble above the playhead: mm:ss of the current position. */
+ String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;return (ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60);}
  // Zoomed all the way out: the whole clip fits the width, like a normal editor timeline. Never wider than 36 px per second.
  private float ppm(){float fit=(getWidth()-24*d)/Math.max(1f,duration);return Math.max(0.004f*d,Math.min(36*d/1000f,fit));}
  private float left(){return (getWidth()-duration*ppm())/2f;}
@@ -71,6 +73,22 @@ public class TrimBar extends View {
   if(titleA>=0&&titleB>titleA){float tx0=x(Math.max(0,titleA)),tx1=x(Math.min(duration,titleB));RectF tr=new RectF(tx0,tTop+2*d,Math.max(tx1,tx0+22*d),tBot-2*d);p.setColor(0xff7c3aed);c.drawRoundRect(tr,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);c.drawText("نص",tx0+6*d,tBot-8*d,p);}
   p.setColor(0xffffffff);float px=playMs>=0?x(Math.min(playMs,duration)):getWidth()/2f;c.drawRect(px-d,rulerTop,px+d,getHeight()-2*d,p);
   p.setColor(0xff22d3ee);RectF ph=new RectF(px-6*d,rulerTop,px+6*d,rulerTop+7*d);c.drawRoundRect(ph,2*d,2*d,p);
+  // playhead time bubble, like the editor timelines people are used to
+  String tt=bubbleText();
+  p.setTextSize(10*d);p.setTypeface(Typeface.DEFAULT_BOLD);
+  float tw2=p.measureText(tt);
+  float bx=px-tw2/2-4*d;bx=Math.max(2*d,Math.min(getWidth()-tw2-8*d,bx));
+  RectF bubble=new RectF(bx,rulerTop-1*d,bx+tw2+8*d,rulerTop+11*d);
+  p.setColor(0xff22d3ee);c.drawRoundRect(bubble,3*d,3*d,p);
+  p.setColor(0xff0f172a);c.drawText(tt,bx+4*d,rulerTop+8*d,p);
+  p.setTypeface(Typeface.DEFAULT);
+  // how much is selected, so the trim reads at a glance
+  String sel="المختار "+String.format(java.util.Locale.US,"%.1f",(endMs-startMs)/1000.0)+" ث";
+  p.setTextSize(10*d);float sw2=p.measureText(sel);
+  float sx2=getWidth()-sw2-8*d;if(sx2<x0)sx2=x0+4*d;
+  RectF selBox=new RectF(sx2-4*d,top+2*d,sx2+sw2+2*d,top+14*d);
+  p.setColor(0xcc0f172a);c.drawRoundRect(selBox,3*d,3*d,p);
+  p.setColor(0xffe2e8f0);c.drawText(sel,sx2,top+11*d,p);
  }
  @Override public boolean onTouchEvent(MotionEvent e){
   if(duration<=0||!isEnabled())return false;

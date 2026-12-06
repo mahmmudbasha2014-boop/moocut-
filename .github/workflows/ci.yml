@@ -55,6 +55,7 @@ jobs:
             adb pull /sdcard/Download/ui_gallery_multi.png ui_gallery_multi.png || true
             adb pull /sdcard/Download/ui_joined_project.png ui_joined_project.png || true
             adb pull /sdcard/Download/ui_joined_mixed.png ui_joined_mixed.png || true
+            adb pull /sdcard/Download/ui_timeline_bubble.png ui_timeline_bubble.png || true
             adb pull /sdcard/Download/gallery_perf.txt gallery_perf.txt || true
             adb pull /sdcard/Download/ui_home_cold_start.png ui_home_cold_start.png || true
             adb pull /sdcard/Download/ui_card_tap_tool.png ui_card_tap_tool.png || true
@@ -108,6 +109,7 @@ jobs:
             ui_gallery_multi.png
             ui_joined_project.png
             ui_joined_mixed.png
+            ui_timeline_bubble.png
             gallery_perf.txt
             ui_home_cold_start.png
             ui_card_tap_tool.png

@@ -868,6 +868,28 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** The timeline shows the playhead time in a bubble and the selected length as text. */
+ @Test public void timelineShowsPlayheadTimeAndSelection() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   final String[] b={""};
+   s.onActivity((MainActivity a)->{b[0]=a.bar.bubbleText();});
+   Assert.assertEquals("playhead bubble at the start","0:00",b[0]);
+   s.onActivity((MainActivity a)->{a.bar.setPlayhead(2500);});
+   Thread.sleep(400);
+   s.onActivity((MainActivity a)->{b[0]=a.bar.bubbleText();});
+   Assert.assertEquals("playhead bubble after moving","0:02",b[0]);
+   shot("ui_timeline_bubble.png");
+  }
+ }
+
  /** A dark fade at the start must make the first exported frame darker than the middle. */
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
