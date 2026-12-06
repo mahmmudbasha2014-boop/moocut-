@@ -1078,11 +1078,12 @@ public class EditorDeviceTest {
   }
  }
 
- /** Speed must compose with cutting and music: 2x on a cut clip has to halve the exported length and keep the mixed audio. */
- @Test public void speedWithSplitDeleteAndMusicReachesExportedFile() throws Exception {
+ /** Speed must compose with cutting: 2x on a cut clip has to halve the exported length, with or without music. */
+ private void speedWithCut(boolean withMusic,boolean compositionLevel,String outName) throws Exception {
   final File in=stage("h264_aac.mp4");
   final File music=stage("music.m4a");
-  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"fastcut.mp4");out.delete();
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),outName);out.delete();
+  MainActivity.speedStrategy=compositionLevel?1:0;
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
@@ -1090,12 +1091,12 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   // add music first: the speed control used to refuse to export at all once music was there
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
-   Thread.sleep(600);
-   s.onActivity((MainActivity a)->{a.onActivityResult(13,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(music)));});
-   Thread.sleep(1200);
-   // split at the playhead and delete one part
+   if(withMusic){
+    s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
+    Thread.sleep(600);
+    s.onActivity((MainActivity a)->{a.onActivityResult(13,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(music)));});
+    Thread.sleep(1200);
+   }
    final int[] geo=new int[4];
    s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -1113,7 +1114,6 @@ public class EditorDeviceTest {
    Thread.sleep(700);
    final long[] removed={-1};
    s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];});
-   // now set 2x through the real control
    s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"سرعة");Assert.assertNotNull("speed tool",t);t.performClick();});
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
@@ -1121,28 +1121,30 @@ public class EditorDeviceTest {
    shot("ui_speed_with_cut.png");
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   final String[] said={""};
-   s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull("export button: "+said[0],b);b.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull("export button",b);b.performClick();});
    boolean ready=false;final String[] why={"", ""};
    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;why[0]=a.status.getText().toString();why[1]=a.lastExportError;});ready=v[0];}
-   Assert.assertTrue("export did not finish (status: "+why[0]+" | error: "+why[1]+" | before: "+said[0]+")",ready);
+   Assert.assertTrue(outName+": export did not finish (status: "+why[0]+" | error: "+why[1]+")",ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
-   Assert.assertTrue("saved file is empty",out.length()>2000);
+   Assert.assertTrue(outName+": saved file is empty",out.length()>2000);
    final long[] rng={0};
    s.onActivity((MainActivity a)->{rng[0]=a.bar.endMs()-a.bar.startMs();});
    long expected=(rng[0]-removed[0])/2;
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long d2=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
    String has=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO);r.release();
-   Assert.assertEquals("2x on a cut clip: trim "+rng[0]+"ms minus deleted "+removed[0]+"ms, halved",expected,d2,900);
-   Assert.assertEquals("music disappeared from the sped-up export","yes",has);
+   Assert.assertEquals(outName+": 2x on a cut clip: trim "+rng[0]+"ms minus deleted "+removed[0]+"ms, halved",expected,d2,900);
+   Assert.assertEquals(outName+": audio track disappeared after the sped-up cut","yes",has);
    {android.media.MediaExtractor ex=new android.media.MediaExtractor();ex.setDataSource(out.getAbsolutePath());long av=-1,vv=-1;for(int t=0;t<ex.getTrackCount();t++){android.media.MediaFormat f=ex.getTrackFormat(t);String m=f.getString(android.media.MediaFormat.KEY_MIME);if(m.startsWith("audio/")&&f.containsKey(android.media.MediaFormat.KEY_DURATION))av=f.getLong(android.media.MediaFormat.KEY_DURATION)/1000;if(m.startsWith("video/")&&f.containsKey(android.media.MediaFormat.KEY_DURATION))vv=f.getLong(android.media.MediaFormat.KEY_DURATION)/1000;}ex.release();
-   Assert.assertTrue("no audio track after the sped-up cut (audio "+av+")",av>0);Assert.assertEquals("audio and video drifted apart after the sped-up cut (audio "+av+"ms, video "+vv+"ms)",vv,av,500);}
-  }
+   Assert.assertTrue(outName+": no audio track after the sped-up cut (audio "+av+")",av>0);Assert.assertEquals(outName+": audio and video drifted apart after the sped-up cut (audio "+av+"ms, video "+vv+"ms)",vv,av,500);}
+  }finally{MainActivity.speedStrategy=0;}
  }
+ @Test public void speedWithSplitDeleteReachesExportedFile() throws Exception {speedWithCut(false,false,"fastcut_nomusic.mp4");}
+ @Test public void speedWithSplitDeleteAndMusicReachesExportedFile() throws Exception {speedWithCut(true,false,"fastcut_music.mp4");}
+ @Test public void speedCompositionLevelWithMusicReachesExportedFile() throws Exception {speedWithCut(true,true,"fastcut_comp.mp4");}
 
  /** Muting the clip through the real control must leave the exported file with no audio track. */
  @Test public void muteReachesExportedFile() throws Exception {
