@@ -689,6 +689,8 @@ public class EditorDeviceTest {
    Thread.sleep(2500);
    shot("ui_gallery.png");
    s.onActivity((GalleryActivity a)->{findTag(a.getWindow().getDecorView(),"gallery-item").performClick();});
+   Thread.sleep(400);
+   s.onActivity((GalleryActivity a)->{android.view.View n=findTag(a.getWindow().getDecorView(),"gallery-next");Assert.assertNotNull("confirm button",n);n.performClick();});
    Thread.sleep(800);
    android.app.Instrumentation.ActivityResult r=s.getResult();
    Assert.assertEquals(Activity.RESULT_OK,r.getResultCode());
@@ -738,6 +740,86 @@ public class EditorDeviceTest {
     InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("sh -c 'echo cells_ms="+firstCells+" thumbs_ms="+allThumbs+" > /sdcard/Download/gallery_perf.txt'").close();
    }
   } finally {for(Uri u:made)try{ctx.getContentResolver().delete(u,null,null);}catch(Exception ignored){}}
+ }
+
+
+ private static long durOf(android.content.Context ctx,Uri u){
+  try{MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(ctx,u);long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();return d;}catch(Exception e){return -1;}
+ }
+
+ /** Multi-select: two videos picked in a given order come back in that same order. */
+ @Test public void galleryMultiSelectReturnsInOrder() throws Exception {
+  final File a=stage("red_blue.mp4"),b=stage("green_bg.mp4");
+  android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(ctx.getPackageName(),android.os.Build.VERSION.SDK_INT>=33?"android.permission.READ_MEDIA_VIDEO":"android.permission.READ_EXTERNAL_STORAGE");
+  java.util.ArrayList<Uri> made=new java.util.ArrayList<>();
+  for(File f:new File[]{a,b}){
+   android.content.ContentValues cv=new android.content.ContentValues();
+   cv.put(android.provider.MediaStore.Video.Media.DISPLAY_NAME,"multi_"+System.currentTimeMillis()+"_"+f.getName());
+   cv.put(android.provider.MediaStore.Video.Media.MIME_TYPE,"video/mp4");
+   cv.put(android.provider.MediaStore.Video.Media.RELATIVE_PATH,"Movies/moocut-test");
+   Uri mu=ctx.getContentResolver().insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,cv);
+   Assert.assertNotNull(mu);made.add(mu);
+   try(java.io.OutputStream o=ctx.getContentResolver().openOutputStream(mu);java.io.InputStream is=new java.io.FileInputStream(f)){byte[] buf=new byte[65536];int n;while((n=is.read(buf))>0)o.write(buf,0,n);}
+  }
+  try(ActivityScenario<GalleryActivity> s=ActivityScenario.launchActivityForResult(GalleryActivity.class)){
+   final java.util.ArrayList<android.view.View> cells=new java.util.ArrayList<>();
+   for(int i=0;i<30&&cells.size()<2;i++){Thread.sleep(500);cells.clear();s.onActivity((GalleryActivity x)->collectTagged(x.getWindow().getDecorView(),"gallery-item",cells));}
+   Assert.assertTrue("need two cells, got "+cells.size(),cells.size()>=2);
+   Thread.sleep(2500);
+   s.onActivity((GalleryActivity x)->{cells.get(1).performClick();});
+   Thread.sleep(300);
+   s.onActivity((GalleryActivity x)->{cells.get(0).performClick();});
+   Thread.sleep(500);
+   final String[] label={""};
+   s.onActivity((GalleryActivity x)->{android.widget.TextView n=(android.widget.TextView)findTag(x.getWindow().getDecorView(),"gallery-next");label[0]=n.getText().toString();});
+   shot("ui_gallery_multi.png");
+   Assert.assertTrue("confirm button should say two were picked, said "+label[0],label[0].contains("٢"));
+   s.onActivity((GalleryActivity x)->{findTag(x.getWindow().getDecorView(),"gallery-next").performClick();});
+   Thread.sleep(800);
+   android.app.Instrumentation.ActivityResult r=s.getResult();
+   Assert.assertEquals(Activity.RESULT_OK,r.getResultCode());
+   java.util.ArrayList<Uri> back=r.getResultData().getParcelableArrayListExtra(GalleryActivity.EXTRA_URIS);
+   Assert.assertNotNull("no list came back",back);
+   Assert.assertEquals("two videos should come back",2,back.size());
+   long d0=durOf(ctx,back.get(0)),d1=durOf(ctx,back.get(1));
+   Assert.assertEquals("first returned is the second tapped (4 s clip)",4000,d0,500);
+   Assert.assertEquals("second returned is the first tapped (3 s clip)",3000,d1,500);
+  } finally {for(Uri u:made)try{ctx.getContentResolver().delete(u,null,null);}catch(Exception ignored){}}
+ }
+
+ /** Two picked videos are joined into one project whose exported file is as long as both together. */
+ @Test public void twoVideosJoinIntoOneProject() throws Exception {
+  final File a=stage("red_blue.mp4"),b=stage("green_bg.mp4");
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"joined.mp4");out.delete();
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity x)->{android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});
+   final android.view.View[] exp={null};
+   for(int i=0;i<80&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity x)->{exp[0]=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open on the joined project",exp[0]);
+   Thread.sleep(2500);
+   final long[] total={0};
+   s.onActivity((MainActivity x)->{total[0]=x.totalDurationMs();});
+   Assert.assertEquals("joined duration should be 4 s + 3 s",7000,total[0],900);
+   shot("ui_joined_project.png");
+   s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(bt);bt.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(bt);bt.performClick();});
+   boolean ready=false;
+   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=bt!=null&&bt.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   Assert.assertTrue("export of the joined project did not finish",ready);
+   s.onActivity((MainActivity x)->{x.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved joined file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   Assert.assertEquals("exported joined file length",7000,d,900);
+  }
  }
 
  /** A dark fade at the start must make the first exported frame darker than the middle. */
