@@ -34,7 +34,7 @@ jobs:
       - name: Emulator tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 33
           arch: x86_64
           target: google_apis
           disable-animations: true
@@ -76,6 +76,7 @@ jobs:
             adb pull /sdcard/Download/ui_mask_feather.png ui_mask_feather.png || true
             adb pull /sdcard/Download/ui_split_delete.png ui_split_delete.png || true
             adb pull /sdcard/Download/ui_speed.png ui_speed.png || true
+            adb pull /sdcard/Download/ui_speed_with_cut.png ui_speed_with_cut.png || true
             adb pull /sdcard/Download/ui_mute.png ui_mute.png || true
             adb pull /sdcard/Download/ui_bg_removal.png ui_bg_removal.png || true
             adb pull /sdcard/Download/ui_cutout.png ui_cutout.png || true

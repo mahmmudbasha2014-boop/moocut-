@@ -586,9 +586,10 @@ public class MainActivity extends Activity {
    int[] heights={480,720,1080};effects.add(androidx.media3.effect.Presentation.createForHeight(heights[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
    java.util.List<androidx.media3.common.audio.AudioProcessor> audio=new java.util.ArrayList<>();
    float[] speeds={0.5f,1f,1.5f,2f};final float sp=speeds[speedSpin.getSelectedItemPosition()];
-   if(sp!=1f&&(music!=null||!holes.isEmpty()||!splits.isEmpty()||!order.isEmpty())){cancelExport();status.setText("السرعة مش شغالة مع تقسيم الفيديو أو الموسيقى لسه. رجّع السرعة ١× أو شيل التقسيم/الصوت.");return;}
-   if(sp!=1f){if(!cues.isEmpty()||titleRange!=null){cancelExport();status.setText("الكابشن والعنوان مش مدعومين مع تغيير السرعة لسه. رجّع السرعة ١× أو شيلهم.");return;}
-    androidx.media3.common.audio.SpeedProvider prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
+   if(sp!=1f&&(!cues.isEmpty()||titleRange!=null)){cancelExport();status.setText("الكابشن والعنوان مش مدعومين مع تغيير السرعة لسه. رجّع السرعة ١× أو شيلهم.");return;}
+   androidx.media3.common.audio.SpeedProvider prov=null;
+   if(sp!=1f){
+    prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
     android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> pr=Effects.createExperimentalSpeedChangingEffect(prov);audio.add(pr.first);effects.add(pr.second);}
    int vi=volSpin.getSelectedItemPosition();float[] vols={0f,0.5f,1f,1.5f};
    if(vi!=0&&vi!=2){androidx.media3.common.audio.ChannelMixingAudioProcessor mix=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mix.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(vols[vi]));audio.add(mix);}
@@ -606,7 +607,7 @@ public class MainActivity extends Activity {
    android.graphics.Typeface face=android.graphics.Typeface.DEFAULT;int f=fontPicker.getSelectedItemPosition();if(f>0)face=android.graphics.Typeface.createFromAsset(getAssets(),"fonts/"+fontFiles[f-1]);CaptionStyles.Preset capStyle=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];android.graphics.Typeface capFace=f>0?face:faceFor(capStyle.font);
    java.util.List<androidx.media3.effect.TextureOverlay> overlays=new java.util.ArrayList<>();
    if(cutout!=null)overlays.add(cutout);
-   {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<long[]> sgs=clipList();for(int q=0;q<sgs.size();q++){cum+=(sgs.get(q)[1]-sgs.get(q)[0])*1000L;if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
+   {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<long[]> sgs=clipList();for(int q=0;q<sgs.size();q++){cum+=(long)((sgs.get(q)[1]-sgs.get(q)[0])*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
    if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
    if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(cues,capFace,capStyle));
@@ -618,9 +619,9 @@ public class MainActivity extends Activity {
    java.util.List<long[]> segs=clipList();boolean reord=reordered();
     if(!holes.isEmpty()){
      if(segs.isEmpty()){cancelExport();status.setText("الحذف شال الفيديو كله. رجّع بعض الحذف.");return;}
-     if(sp!=1f||!cues.isEmpty()){cancelExport();status.setText("الحذف من الوسط مش شغال مع الكابشن أو تغيير السرعة لسه. شيلهم أو رجّع الحذف.");return;}
+     if(!cues.isEmpty()){cancelExport();status.setText("الحذف من الوسط مش شغال مع الكابشن لسه. شيل الكابشن أو رجّع الحذف.");return;}
     }
-    if(reord&&(sp!=1f||!cues.isEmpty())){cancelExport();status.setText("تغيير ترتيب الأجزاء مش شغال مع الكابشن أو تغيير السرعة لسه.");return;}
+    if(reord&&!cues.isEmpty()){cancelExport();status.setText("تغيير ترتيب الأجزاء مش شغال مع الكابشن لسه.");return;}
     if(segs.size()>1||(!holes.isEmpty())||reord||music!=null){
      java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
      java.util.List<androidx.media3.effect.TextureOverlay> compOverlays=new java.util.ArrayList<>();
@@ -630,6 +631,7 @@ public class MainActivity extends Activity {
      for(long[] sg:segs){
       java.util.List<androidx.media3.common.audio.AudioProcessor> au=new java.util.ArrayList<>();
       if(vi!=0&&vi!=2){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(vols[vi]));au.add(mx);}
+      if(prov!=null)au.add(Effects.createExperimentalSpeedChangingEffect(prov).first);
       MediaItem mi=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg[0]).setEndPositionMs(sg[1]).build()).build();
       items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(volSpin.getSelectedItemPosition()==0).setEffects(new Effects(au,itemEffects)).build());
      }
@@ -638,7 +640,7 @@ public class MainActivity extends Activity {
      if(!compOverlays.isEmpty())compEffects.add(new androidx.media3.effect.OverlayEffect(compOverlays));
      java.util.List<androidx.media3.transformer.EditedMediaItemSequence> seqs=new java.util.ArrayList<>();seqs.add(seq);
      if(music!=null){long totalMs=Segments.total(segs);long md=totalMs;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
-      long endMs=Math.max(200,Math.min(totalMs,md));float[] mv={0.25f,0.5f,1f};java.util.List<androidx.media3.common.audio.AudioProcessor> mau=new java.util.ArrayList<>();
+      long outMs=Math.max(200,(long)(totalMs/sp));long endMs=Math.max(200,Math.min(outMs,md));float[] mv={0.25f,0.5f,1f};java.util.List<androidx.media3.common.audio.AudioProcessor> mau=new java.util.ArrayList<>();
       if(mv[musicVol.getSelectedItemPosition()]!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mm=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mm.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(mv[musicVol.getSelectedItemPosition()]));mau.add(mm);}
       MediaItem mi2=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(endMs).build()).build();
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(new EditedMediaItem.Builder(mi2).setRemoveVideo(true).setEffects(new Effects(mau,new java.util.ArrayList<>())).build()).build());}
