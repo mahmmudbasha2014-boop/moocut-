@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
  private volatile boolean transcribing=false;
  private Thread asrThread;
  private String[] fontFiles,fontLabels;
- private boolean combining; private Uri source; private long duration; long totalDurationMs(){return duration;} private Transformer transformer; private File output;
+ private boolean combining; private Uri source; private long duration; long totalDurationMs(){return duration;} String statusText(){return status.getText().toString();} boolean isCombining(){return combining;} private Transformer transformer; private File output;
  private boolean exporting=false,previewing=false,saving=false; private TrimRange playingRange;
  ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode;
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}

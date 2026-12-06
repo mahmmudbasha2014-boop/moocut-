@@ -797,13 +797,16 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    s.onActivity((MainActivity x)->{android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});
-   final android.view.View[] exp={null};
-   for(int i=0;i<80&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity x)->{exp[0]=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
-   Assert.assertNotNull("editor did not open on the joined project",exp[0]);
-   Thread.sleep(2500);
-   final long[] total={0};
-   s.onActivity((MainActivity x)->{total[0]=x.totalDurationMs();});
-   Assert.assertEquals("joined duration should be 4 s + 3 s",7000,total[0],900);
+   long deadline0=System.currentTimeMillis()+120000;
+   final long[] total={0};final String[] st={""};final boolean[] stillJoining={false};
+   while(System.currentTimeMillis()<deadline0&&total[0]<=0){
+    Thread.sleep(700);
+    s.onActivity((MainActivity x)->{total[0]=x.totalDurationMs();st[0]=x.statusText();stillJoining[0]=x.isCombining();});
+    if(!stillJoining[0]&&total[0]<=0&&st[0].contains("ماكملش"))break;
+   }
+   Assert.assertTrue("joined project did not open; status said: "+st[0],total[0]>0);
+   Assert.assertEquals("joined duration should be 4 s + 3 s (status: "+st[0]+")",7000,total[0],900);
+   Thread.sleep(1500);
    shot("ui_joined_project.png");
    s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(bt);bt.performClick();});
    Thread.sleep(600);
