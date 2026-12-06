@@ -77,6 +77,9 @@ jobs:
             adb pull /sdcard/Download/ui_split_delete.png ui_split_delete.png || true
             adb pull /sdcard/Download/ui_speed.png ui_speed.png || true
             adb pull /sdcard/Download/ui_speed_with_cut.png ui_speed_with_cut.png || true
+            adb pull /sdcard/Download/ui_export_done_fastcut_nomusic.png ui_export_done_fastcut_nomusic.png || true
+            adb pull /sdcard/Download/ui_export_done_fastcut_music.png ui_export_done_fastcut_music.png || true
+            adb pull /sdcard/Download/ui_export_done_fastcut_comp.png ui_export_done_fastcut_comp.png || true
             adb pull /sdcard/Download/ui_mute.png ui_mute.png || true
             adb pull /sdcard/Download/ui_bg_removal.png ui_bg_removal.png || true
             adb pull /sdcard/Download/ui_cutout.png ui_cutout.png || true
