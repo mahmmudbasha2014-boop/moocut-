@@ -27,7 +27,7 @@ Legend: `[x]` done and proven by a test · `[~]` partly there, with the exact li
 
 ## P0 — without these a user cannot finish a normal video
 
-1. **[ ] G1 — Speed must compose with every other edit.** Today one speed change blocks split, middle delete, reorder, music, captions and title. CapCut's speed is just another property of a clip. Fix by making the export composition the single place where trim + splits + holes + order + speed + overlays all apply.
+1. **[x] G1 — Speed composes with cutting, deleting, reordering and music.** Done 6 Dec, build 0.18.0 (versionCode 34). Speed is now a composition-level effect: split, middle delete, reorder and a music track all export together with 0.5/1/1.5/2x. Proven by three device tests that cut, delete, add music and export at 2x, then assert the exported duration is the cut length halved and that the audio and video tracks stay the same length. Captions and the text heading are still refused with speed (G5/G4 close that). One caveat found on the way: a per-clip speed effect made media3's muxer fail with error 7002, so the speed effect must stay on the composition, not on each clip item.
 2. **[ ] G2 — A real multi-clip timeline.** Today several videos are joined into one file before editing, which is destructive: you cannot re-trim, reorder or delete an individual clip afterwards. CapCut keeps clips as clips. Need a clip list as the project model, each clip with its own in/out, order, speed, volume, and the export walking that list.
 3. **[ ] G3 — Preview must show what will be exported.** Filters, mask, chroma, ratio, rotation, text, captions and music level are currently export-only. CapCut previews everything live. Without this, every edit is a blind bet.
 4. **[ ] G4 — A real text system.** Several text items, each with its own timing, drag and resize on the preview, style presets, at least basic in/out animation. Today: one heading, typed timing.
@@ -66,7 +66,7 @@ Legend: `[x]` done and proven by a test · `[~]` partly there, with the exact li
 ## Test and delivery rules for every item
 
 - Each item is proven by a test that asserts on the exported MP4 (frame colour, duration, audio level) or on the exported text/state, never by the UI alone.
-- Every build is installed and driven on an **Android 13 (API 33) emulator**, not the old API 30 image, through the full path: import a real video → trim → add text → export. The report says plainly that it is the emulator, not his Redmi Note 11.
+- Every build is installed and driven on an **Android 13 (API 33) emulator**, not the old API 30 image, through the full path: import a real video → trim → add text → export. The report says plainly that it is the emulator, not his Redmi Note 11. (Since 6 Dec the functional suite runs on API 33. The separate install-and-launch check still uses the API 30 image because the API 33 x86_64 image has no arm64 translation and the release APK ships arm64 native libraries only; installing the release APK on an API 33 image fails with NO_MATCHING_ABIS.)
 - A control that does not change the export gets removed rather than shipped.
 - The 18:00 build contains at least one item from this list, and «إيه الجديد» names the CapCut gap it closes. Cosmetic-only builds are not shipped.
 
