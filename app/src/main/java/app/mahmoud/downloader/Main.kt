@@ -380,7 +380,7 @@ class Main : Activity() {
     c1.addView(pill("تحديث المحرك (بيجيب آخر نسخة)", R.drawable.ic_refresh) { Core.updateNow() }, LinearLayout.LayoutParams(-1, dp(46)))
     col.addView(c1)
     val ck = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    ck.addView(TextView(this).apply { text = "كوكيز يوتيوب"; setTypeface(null, Typeface.BOLD); textSize = 15f })
+    ck.addView(TextView(this).apply { text = "كوكيز المواقع (يوتيوب، فيسبوك)"; setTypeface(null, Typeface.BOLD); textSize = 15f })
     cookieTxt = TextView(this).apply { setPadding(0, dp(4), 0, dp(6)); textSize = 12f; setTextColor(Color.DKGRAY) }
     ck.addView(cookieTxt)
     ck.addView(pill("استيراد ملف cookies.txt", R.drawable.ic_tune) { pickCookies() }, LinearLayout.LayoutParams(-1, dp(44)))
@@ -674,6 +674,7 @@ class Main : Activity() {
       }
       else -> {
         c.addView(TextView(this).apply { text = (if (it.state == "canceled") "اتلغى" else "فشل: " + it.error); setTextColor(dark); textSize = 12f })
+        if (it.state != "canceled" && Core.needsCookies(it.error)) c.addView(row(btn("فتح إعدادات الكوكيز", true, R.drawable.ic_tune) { show(3) }))
         c.addView(row(btn("إعادة", true, R.drawable.ic_retry) { Core.delete(this@Main, it, false); Core.enqueue(this@Main, listOf(it.url), it.mode, it.playlist) }, btn("حذف", false, R.drawable.ic_delete) { Core.delete(this@Main, it, false) }))
       }
     }

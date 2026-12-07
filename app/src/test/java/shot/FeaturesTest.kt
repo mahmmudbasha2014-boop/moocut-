@@ -1,6 +1,7 @@
 package shot
 import app.mahmoud.downloader.Core
 import app.mahmoud.downloader.Item
+import android.net.Uri
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,19 +114,34 @@ class FeaturesTest {
 
   @Test fun youtubeGateMessage() {
     val gate = Core.explain("ERROR: [youtube] sV2ppGdJX4Q: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication.")
-    assertTrue(gate.contains("كوكيز يوتيوب"))
+    assertTrue(gate.contains("كوكيز المواقع"))
     assertTrue(gate.contains("مقيدة بالسن"))
     // a generic site that asks for a login still gets the general message
     val generic = Core.explain("ERROR: [instagram] login required")
-    assertFalse(generic.contains("كوكيز يوتيوب"))
+    assertTrue(Core.needsCookies(generic))
     assertTrue(generic.contains("تسجيل دخول"))
     // age gate wording YouTube also uses
-    assertTrue(Core.explain("This video is age-restricted").contains("كوكيز يوتيوب"))
+    assertTrue(Core.explain("This video is age-restricted").contains("كوكيز المواقع"))
   }
 
   @Test fun cookieInfoWithoutFile() {
     val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
     Core.clearCookies(c)
     assertTrue(Core.cookieInfo(c).contains("مفيش كوكيز"))
+  }
+
+  @Test fun cookieMergeKeepsBothSites() {
+    val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    Core.clearCookies(c)
+    fun put(name: String, body: String): Uri { val f = java.io.File(c.cacheDir, name); f.writeText(body); return Uri.fromFile(f) }
+    assertNull(Core.saveCookies(c, put("yt.txt", "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\n")))
+    assertNull(Core.saveCookies(c, put("fb.txt", "# Netscape HTTP Cookie File\n.facebook.com\tTRUE\t/\tTRUE\t0\tc_user\t1\n.facebook.com\tTRUE\t/\tTRUE\t0\txs\t2\n")))
+    val info = Core.cookieInfo(c)
+    assertTrue(info, info.contains("3 كوكي") && info.contains("يوتيوب: 1") && info.contains("فيسبوك: 2"))
+    // importing a newer youtube file replaces the same cookie, not duplicates it
+    assertNull(Core.saveCookies(c, put("yt2.txt", ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tnew\n")))
+    assertTrue(Core.cookieInfo(c).contains("3 كوكي"))
+    assertNotNull(Core.saveCookies(c, put("bad.txt", "<html>login</html>")))
+    Core.clearCookies(c)
   }
 }
