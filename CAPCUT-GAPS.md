@@ -28,7 +28,7 @@ Legend: `[x]` done and proven by a test · `[~]` partly there, with the exact li
 ## P0 — without these a user cannot finish a normal video
 
 1. **[x] G1 — Speed composes with cutting, deleting, reordering and music.** Done 6 Dec, build 0.18.0 (versionCode 34). Speed is now a composition-level effect: split, middle delete, reorder and a music track all export together with 0.5/1/1.5/2x. Proven by three device tests that cut, delete, add music and export at 2x, then assert the exported duration is the cut length halved and that the audio and video tracks stay the same length. Captions and the text heading are still refused with speed (G5/G4 close that). One caveat found on the way: a per-clip speed effect made media3's muxer fail with error 7002, so the speed effect must stay on the composition, not on each clip item.
-2. **[ ] G2 — A real multi-clip timeline.** Today several videos are joined into one file before editing, which is destructive: you cannot re-trim, reorder or delete an individual clip afterwards. CapCut keeps clips as clips. Need a clip list as the project model, each clip with its own in/out, order, speed, volume, and the export walking that list.
+2. **[~] G2 — A real multi-clip timeline.** Part 1 done 7 Dec, build 0.19.0 (versionCode 35). Several picked videos are no longer joined into one file: each one is copied as it is and kept as its own clip, with its own in/out, its own splits and its own deleted parts. A new «مقاطع» panel lists the clips in export order with move up / move down and delete, and tapping a clip opens it for cutting. The export walks the clip list, one item per clip read from its own file; the preview plays the clips in order (it may blink at a cut, the exported file has no gap); a project with several clips saves its clip list and reopens with it. Proven by four device tests: three picked videos open as three clips (project 11 s, editor opens on the 4 s first clip, nothing joined), deleting the middle 3 s clip exports 8 s instead of 11 s, moving the green clip to the front makes the exported file start green at 1 s, and a landscape clip plus a portrait clip export as 7 s with the audio kept. Still to do (part 2): per-clip speed and volume, and transitions between clips (G8). Captions are refused on a project with more than one clip until G5.
 3. **[ ] G3 — Preview must show what will be exported.** Filters, mask, chroma, ratio, rotation, text, captions and music level are currently export-only. CapCut previews everything live. Without this, every edit is a blind bet.
 4. **[ ] G4 — A real text system.** Several text items, each with its own timing, drag and resize on the preview, style presets, at least basic in/out animation. Today: one heading, typed timing.
 5. **[ ] G5 — Captions over the whole project with real word timings.** No 60 s ceiling, not tied to one trimmed segment, survives delete/reorder/speed, editable per line and per word, karaoke highlight from actual timings rather than an even split.
@@ -74,8 +74,8 @@ Legend: `[x]` done and proven by a test · `[~]` partly there, with the exact li
 
 | Date | Item | What the user sees |
 |---|---|---|
-| 7 Dec | G1 + API 33 test rig | Speed now works together with cutting, deleting and music |
-| 8 Dec | G2 (part 1) | Clips stay clips: reorder and delete individual clips |
+| 7 Dec | G1 + API 33 test rig (shipped 6 Dec) → G2 part 1 | Clips stay clips: reorder and delete an individual clip |
+| 8 Dec | G2 part 2 + G8 | Per-clip speed and volume, transitions between clips |
 | 9 Dec | G2 (part 2) + G8 | Transitions between clips, not just fade to black |
 | 10 Dec | G3 | Preview shows filters, mask, aspect and text before export |
 | 11 Dec | G4 | Several text items, dragged into place on the preview |
