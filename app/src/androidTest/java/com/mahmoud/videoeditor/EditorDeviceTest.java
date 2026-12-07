@@ -788,77 +788,78 @@ public class EditorDeviceTest {
   } finally {for(Uri u:made)try{ctx.getContentResolver().delete(u,null,null);}catch(Exception ignored){}}
  }
 
- /** Two picked videos are joined into one project whose exported file is as long as both together. */
- @Test public void twoVideosJoinIntoOneProject() throws Exception {
-  final File a=stage("red_blue.mp4"),b=stage("green_bg.mp4");
-  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  final File out=new File(app.getCacheDir(),"joined.mp4");out.delete();
-  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
+ /** Several picked videos open as separate clips; nothing is joined into one file first. */
+ @Test public void pickedVideosStaySeparateClips() throws Exception {
+  final File a=stage("h264_aac.mp4"),b=stage("green_bg.mp4"),c=stage("red_blue.mp4");
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));uris.add(Uri.fromFile(c));
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
-   Thread.sleep(1500);
-   s.onActivity((MainActivity x)->{android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});
-   long deadline0=System.currentTimeMillis()+120000;
-   final long[] total={0};final String[] st={""};final boolean[] stillJoining={false};
-   while(System.currentTimeMillis()<deadline0&&total[0]<=0){
-    Thread.sleep(700);
-    s.onActivity((MainActivity x)->{total[0]=x.totalDurationMs();st[0]=x.statusText();stillJoining[0]=x.isCombining();});
-    if(!stillJoining[0]&&total[0]<=0&&st[0].contains("ماكملش"))break;
-   }
-   Assert.assertTrue("joined project did not open; status said: "+st[0],total[0]>0);
-   Assert.assertEquals("joined duration should be 4 s + 3 s (status: "+st[0]+")",7000,total[0],900);
-   Thread.sleep(1500);
-   shot("ui_joined_project.png");
-   s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(bt);bt.performClick();});
-   Thread.sleep(600);
-   s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(bt);bt.performClick();});
-   boolean ready=false;
-   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=bt!=null&&bt.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export of the joined project did not finish",ready);
-   s.onActivity((MainActivity x)->{x.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
-   long deadline=System.currentTimeMillis()+25000;
-   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
-   Thread.sleep(1200);
-   Assert.assertTrue("saved joined file is empty",out.length()>2000);
-   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
-   long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
-   Assert.assertEquals("exported joined file length",7000,d,900);
+   pickClips(s,uris);
+   final long[] total={0};final long[] first={0};
+   s.onActivity((MainActivity x)->{total[0]=x.projectMs();first[0]=x.totalDurationMs();});
+   Assert.assertEquals("project length = 4 s + 3 s + 4 s",11000,total[0],1500);
+   Assert.assertEquals("the editor opens on the first clip, not on a joined file",4000,first[0],700);
+   openClipsTool(s);
+   s.onActivity((MainActivity x)->{Assert.assertNotNull("clips panel summary",findShownText(x.getWindow().getDecorView(),"مدة المشروع"));});
+   shot("ui_clips_panel.png");
   }
  }
 
-
- /** Real-world join: a landscape clip with sound plus a portrait clip without sound become one project. */
- @Test public void joinsDifferentSizesAndAudio() throws Exception {
-  final File a=stage("h264_aac.mp4"),b=stage("portrait_noaudio.mp4");
+ /** Deleting one clip removes exactly that clip from the exported file. */
+ @Test public void deletingAClipShortensTheExportedFile() throws Exception {
+  final File a=stage("h264_aac.mp4"),b=stage("green_bg.mp4"),c=stage("red_blue.mp4");
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  final File out=new File(app.getCacheDir(),"joined_mixed.mp4");out.delete();
+  final File out=new File(app.getCacheDir(),"clips_deleted.mp4");out.delete();
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));uris.add(Uri.fromFile(c));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   openClipsTool(s);
+   s.onActivity((MainActivity x)->{android.view.View d=findDesc(x.getWindow().getDecorView(),"حذف المقطع 2");Assert.assertNotNull("delete button for clip 2",d);d.performClick();});
+   Thread.sleep(2000);
+   final int[] n={0};final long[] total={0};
+   s.onActivity((MainActivity x)->{n[0]=x.clipCount();total[0]=x.projectMs();});
+   Assert.assertEquals("one clip should be gone",2,n[0]);
+   Assert.assertEquals("remaining length = 4 s + 4 s",8000,total[0],1200);
+   shot("ui_clips_deleted.png");
+   saveExport(s,out);
+   Assert.assertEquals("exported file must lose the deleted clip: 11 s - 3 s",8000,durationOf(out),900);
+  }
+ }
+
+ /** Reordering clips changes the order inside the exported file. */
+ @Test public void reorderingClipsChangesTheExportedOrder() throws Exception {
+  final File a=stage("red_blue.mp4"),b=stage("green_bg.mp4");
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"clips_reordered.mp4");out.delete();
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   openClipsTool(s);
+   s.onActivity((MainActivity x)->{android.view.View u=findDesc(x.getWindow().getDecorView(),"تقديم المقطع 2");Assert.assertNotNull("move clip 2 up",u);u.performClick();});
    Thread.sleep(1500);
-   s.onActivity((MainActivity x)->{android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});
-   final long[] total={0};final String[] st={""};final boolean[] joining={false};
-   long deadline0=System.currentTimeMillis()+150000;
-   while(System.currentTimeMillis()<deadline0&&total[0]<=0){
-    Thread.sleep(700);
-    s.onActivity((MainActivity x)->{total[0]=x.totalDurationMs();st[0]=x.statusText();joining[0]=x.isCombining();});
-    if(!joining[0]&&total[0]<=0&&st[0].contains("ماكملش"))break;
-   }
-   Assert.assertTrue("mixed join did not open; status: "+st[0],total[0]>0);
-   Assert.assertEquals("4 s + 3 s",7000,total[0],900);
-   shot("ui_joined_mixed.png");
-   s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(bt);bt.performClick();});
-   Thread.sleep(600);
-   s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(bt);bt.performClick();});
-   boolean ready=false;
-   for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity x)->{android.view.View bt=findText(x.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=bt!=null&&bt.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export of the mixed project did not finish",ready);
-   s.onActivity((MainActivity x)->{x.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
-   long deadline=System.currentTimeMillis()+25000;
-   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
-   Thread.sleep(1200);
-   Assert.assertTrue("saved mixed file is empty",out.length()>2000);
+   shot("ui_clips_reordered.png");
+   saveExport(s,out);
+   Assert.assertEquals("reordering must not change the length",7000,durationOf(out),900);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
-   long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
-   Assert.assertEquals("exported mixed length",7000,d,900);
+   Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
+   Assert.assertNotNull("no frame at 1 s in the reordered export",f);
+   double red=0,green=0;int n=0;
+   for(int x=f.getWidth()/10;x<f.getWidth();x+=Math.max(1,f.getWidth()/10))for(int y=f.getHeight()/10;y<f.getHeight();y+=Math.max(1,f.getHeight()/10)){int px=f.getPixel(x,y);red+=(px>>16)&255;green+=(px>>8)&255;n++;}
+   red/=Math.max(1,n);green/=Math.max(1,n);
+   Assert.assertTrue("the exported file must start with the green clip after the move (mean red "+red+", mean green "+green+")",green>red+40);
+  }
+ }
+
+ /** Clips of different sizes and audio open as clips and export together in order. */
+ @Test public void clipsWithDifferentSizesExport() throws Exception {
+  final File a=stage("h264_aac.mp4"),b=stage("portrait_noaudio.mp4");
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"clips_mixed.mp4");out.delete();
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   shot("ui_clips_mixed.png");
+   saveExport(s,out);
+   Assert.assertEquals("4 s + 3 s in two clips of different sizes",7000,durationOf(out),900);
    android.media.MediaExtractor ex=new android.media.MediaExtractor();ex.setDataSource(out.getAbsolutePath());
    boolean hasAudio=false,hasVideo=false;
    for(int t=0;t<ex.getTrackCount();t++){String m=ex.getTrackFormat(t).getString(android.media.MediaFormat.KEY_MIME);if(m.startsWith("audio/"))hasAudio=true;if(m.startsWith("video/"))hasVideo=true;}
@@ -868,6 +869,42 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Picks a list of videos through the real pick result and waits for the clips to open. */
+ private void pickClips(ActivityScenario<MainActivity> s,final java.util.ArrayList<Uri> uris) throws Exception {
+  Thread.sleep(1500);
+  s.onActivity((MainActivity x)->{android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});
+  long deadline=System.currentTimeMillis()+180000;
+  final int[] n={0};final String[] st={""};
+  while(System.currentTimeMillis()<deadline&&n[0]<uris.size()){
+   Thread.sleep(700);
+   s.onActivity((MainActivity x)->{n[0]=x.clipCount();st[0]=x.statusText();});
+   if(st[0].contains("فشل")||st[0].contains("مش مقروء"))break;
+  }
+  Assert.assertEquals("picked videos should open as separate clips (status: "+st[0]+")",uris.size(),n[0]);
+  Thread.sleep(1500);
+ }
+ private void openClipsTool(ActivityScenario<MainActivity> s) throws Exception {
+  s.onActivity((MainActivity x)->{android.view.View b=findDesc(x.getWindow().getDecorView(),"مقاطع");Assert.assertNotNull("clips tool in the bottom bar",b);b.performClick();});
+  Thread.sleep(1200);
+ }
+ /** Exports through the real buttons and saves the result to a file this test can inspect. */
+ private void saveExport(ActivityScenario<MainActivity> s,File out) throws Exception {
+  s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull("export button",b);b.performClick();});
+  Thread.sleep(800);
+  s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull("export confirm button",b);b.performClick();});
+  boolean ready=false;final String[] why={"",""};
+  for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;why[0]=x.statusText();why[1]=x.lastExportError;});ready=v[0];}
+  Assert.assertTrue("export did not finish (status: "+why[0]+" | error: "+why[1]+")",ready);
+  s.onActivity((MainActivity x)->{x.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+  long deadline=System.currentTimeMillis()+30000;
+  while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+  Thread.sleep(1200);
+  Assert.assertTrue("saved file is empty",out.length()>2000);
+ }
+ private static long durationOf(File f) throws Exception {
+  MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
+  long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();return d;
+ }
 
  /** The timeline shows the playhead time in a bubble and the selected length as text. */
  @Test public void timelineShowsPlayheadTimeAndSelection() throws Exception {

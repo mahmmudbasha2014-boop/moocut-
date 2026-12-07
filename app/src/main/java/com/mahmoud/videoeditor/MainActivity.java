@@ -78,6 +78,9 @@ public class MainActivity extends Activity {
  private android.graphics.drawable.Drawable roundBg(int color){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setColor(color);g.setCornerRadius(dp(10));return g;}
  Spinner fadeSpin; Uri music; String musicName=""; Spinner musicVol; TextView musicInfo;
  final java.util.ArrayList<Long> order=new java.util.ArrayList<>(); int curClip=-1; TextView clipInfo;
+ // ---- the project is a list of clips; each clip is a range of its own file ----
+ final java.util.ArrayList<Clips.Clip> clips=new java.util.ArrayList<>(); int clipSel=0;
+ LinearLayout clipsBox; TextView clipsTotal; int playClipIdx=-1;
  /** Clips in play order: range minus holes, cut at splits, then moved per the user's order list. */
  java.util.List<long[]> clipList(){TrimRange r;try{r=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);}catch(Exception e){return new java.util.ArrayList<>();}
   java.util.List<long[]> base=new java.util.ArrayList<>();for(long[] sg:Segments.keep(r.startMs,r.endMs,holes)){long a=sg[0];for(long sp:splits)if(sp>a+99&&sp<sg[1]-99){base.add(new long[]{a,sp});a=sp;}base.add(new long[]{a,sg[1]});}
@@ -85,7 +88,71 @@ public class MainActivity extends Activity {
  boolean reordered(){java.util.List<long[]> l=clipList();for(int i=1;i<l.size();i++)if(l.get(i)[0]<l.get(i-1)[0])return true;return false;}
  int clipIndexAt(java.util.List<long[]> l,long pos){for(int i=0;i<l.size();i++)if(pos>=l.get(i)[0]&&pos<l.get(i)[1])return i;return -1;}
  void moveClip(int dir){java.util.List<long[]> l=clipList();int i=clipIndexAt(l,lastHeadMs);if(i<0){status.setText("حرّك المؤشر على الجزء اللي عايز تنقله.");return;}int j=i+dir;if(j<0||j>=l.size()){status.setText(dir<0?"الجزء ده أول جزء بالفعل.":"الجزء ده آخر جزء بالفعل.");return;}java.util.Collections.swap(l,i,j);order.clear();for(long[] c:l)order.add(c[0]);discardOutput();updateClipInfo();status.setText("اتنقل الجزء لمكان "+(j+1)+" من "+l.size()+". المعاينة والتصدير بالترتيب الجديد.");}
- void updateClipInfo(){if(clipInfo==null)return;java.util.List<long[]> l=clipList();if(l.size()<2){clipInfo.setText("");return;}StringBuilder b=new StringBuilder("ترتيب الأجزاء: ");for(int i=0;i<l.size();i++){if(i>0)b.append("  ←  ");b.append(clock(l.get(i)[0]));}clipInfo.setText(b.toString());}
+ void updateClipInfo(){if(clipInfo==null)return;java.util.List<long[]> l=clipList();String pre=clips.size()>1?("المقطع "+(clipSel+1)+" من "+clips.size()+" • "):"";if(l.size()<2){clipInfo.setText(pre);return;}StringBuilder b=new StringBuilder(pre+"ترتيب الأجزاء: ");for(int i=0;i<l.size();i++){if(i>0)b.append("  ←  ");b.append(clock(l.get(i)[0]));}clipInfo.setText(b.toString());}
+ // ================= clips: a project is a list of clips, not one joined file =================
+ Clips.Clip selClip(){return clipSel>=0&&clipSel<clips.size()?clips.get(clipSel):null;}
+ /** Writes the edits of the clip that is open back into the clip list. */
+ void saveSelClip(){Clips.Clip c=selClip();if(c==null||duration<=0)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),c.sourceDurationMs);c.inMs=r.startMs;c.outMs=r.endMs;}catch(Exception ignored){}c.splits.clear();c.splits.addAll(splits);c.holes.clear();for(long[] h:holes)c.holes.add(new long[]{h[0],h[1]});c.order.clear();c.order.addAll(order);}
+ /** Every piece of the finished video, in order, each with its own file. */
+ java.util.List<Clips.Seg> projectSegs(){saveSelClip();java.util.ArrayList<Clips.Seg> out=new java.util.ArrayList<>();for(Clips.Clip c:clips)for(long[] s:c.segments())out.add(new Clips.Seg(c.uri,s[0],s[1]));return out;}
+ long projectMs(){saveSelClip();return Clips.total(clips);}
+ int clipCount(){return clips.size();}
+ /** Opens one clip in the editor: its own file, its own trim range, its own cuts. */
+ void openClip(int i){
+  if(i<0||i>=clips.size())return;
+  if(clipSel!=i&&clipSel>=0&&clipSel<clips.size()&&source!=null&&source.equals(clips.get(clipSel).uri))saveSelClip();
+  clipSel=i;Clips.Clip c=clips.get(i);
+  video.pause();previewing=false;playClipIdx=-1;
+  splits.clear();splits.addAll(c.splits);holes.clear();for(long[] h:c.holes)holes.add(new long[]{h[0],h[1]});order.clear();order.addAll(c.order);holeStart=-1;
+  source=c.uri;duration=c.sourceDurationMs;
+  enterEditor();
+  bar.setDuration(duration);bar.setRange(c.inMs,c.outMs);bar.setPlayhead(c.inMs);lastHeadMs=c.inMs;
+  start.setText(seconds(c.inMs));end.setText(seconds(c.outMs));
+  video.setOnErrorListener((mp,w,x)->{previewing=false;thumb.setVisibility(View.VISIBLE);status.setText("المعاينة المباشرة مش شغالة على الفيديو ده، لكن الإطار ظاهر ممكن تقص بيه. لو التصدير فشل جرّب فيديو MP4 تاني.");return true;});
+  video.setOnPreparedListener(p->{p.setVolume(1,1);});
+  video.setVideoURI(c.uri);
+  thumb.setVisibility(View.VISIBLE);thumb.setImageDrawable(null);showFrame(c.inMs);loadStrip(c.uri,duration);
+  timecode.setText(clock(0)+" / "+clock(duration));
+  refreshSegment();updateTrimInfo();updateTitleSpan();resetHistory();discardOutput();setReady(true);
+  updateClipInfo();renderClipsPanel();
+ }
+ void deleteProjectClip(int i){
+  saveSelClip();
+  if(clips.size()<=1){status.setText("لازم يفضل مقطع واحد على الأقل. عايز تبدأ من جديد؟ اضغط «تغيير» واختار فيديوهات تانية.");return;}
+  if(i<0||i>=clips.size())return;
+  Clips.Clip gone=clips.remove(i);
+  if(gone.uri.getPath()!=null)new File(gone.uri.getPath()).delete();
+  if(clipSel>=clips.size())clipSel=clips.size()-1;
+  discardOutput();
+  openClip(clipSel);
+  status.setText("اتشال المقطع. فاضل "+clips.size()+" مقاطع، ومدة المشروع بقت "+clock((int)projectMs())+".");
+ }
+ void moveProjectClip(int i,int dir){
+  if(i<0||i>=clips.size())return;
+  saveSelClip();int j=i+dir;
+  if(j<0||j>=clips.size()){status.setText(dir<0?"ده أول مقطع بالفعل.":"ده آخر مقطع بالفعل.");return;}
+  java.util.Collections.swap(clips,i,j);
+  if(clipSel==i)clipSel=j;else if(clipSel==j)clipSel=i;
+  discardOutput();renderClipsPanel();updateClipInfo();
+  status.setText("اتنقل المقطع لمكان "+(j+1)+" من "+clips.size()+". التصدير بيمشي بالترتيب ده من فوق لتحت.");
+ }
+ void renderClipsPanel(){
+  if(clipsBox==null)return;
+  clipsBox.removeAllViews();
+  if(clipsTotal!=null)clipsTotal.setText(clips.size()<2?"مقطع واحد. الملف المُصدَّر بنفس ترتيب المقاطع من فوق لتحت.":("مدة المشروع "+clock((int)projectMs())+" • "+clips.size()+" مقاطع بالترتيب من فوق لتحت."));
+  for(int i=0;i<clips.size();i++){
+   final int ci=i;Clips.Clip c=clips.get(i);
+   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+   android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(10));g.setColor(i==clipSel?0xff12313A:0xff1B2531);row.setBackground(g);
+   TextView num=text(String.valueOf(i+1),15,i==clipSel?0xff00D8F0:0xffcbd5e1);num.setPadding(dp(10),0,dp(4),0);row.addView(num);
+   TextView info=text(seconds(c.lengthMs())+" ث",12,0xff94a3b8);row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+   Button up=flatBtn("▲",13,"تقديم المقطع "+(i+1));up.setOnClickListener(v->moveProjectClip(ci,-1));row.addView(up,new LinearLayout.LayoutParams(dp(36),dp(44)));
+   Button dn=flatBtn("▼",13,"تأخير المقطع "+(i+1));dn.setOnClickListener(v->moveProjectClip(ci,1));row.addView(dn,new LinearLayout.LayoutParams(dp(36),dp(44)));
+   Button del=flatBtn("✕",14,"حذف المقطع "+(i+1));del.setTextColor(0xffff8a80);del.setOnClickListener(v->deleteProjectClip(ci));row.addView(del,new LinearLayout.LayoutParams(dp(36),dp(44)));
+   row.setOnClickListener(v->openClip(ci));
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(46));rp.setMargins(0,dp(3),0,dp(3));clipsBox.addView(row,rp);
+  }
+ }
  void updateMusicInfo(){if(musicInfo!=null)musicInfo.setText(music==null?"مفيش ملف صوت مضاف.":"ملف الصوت: "+musicName);
   if(bar!=null){if(music==null)bar.setAudio("",0);else{long md=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}bar.setAudio(musicName,md);}}}
  TextView trimInfo,splitUndo; final java.util.ArrayList<Long> splits=new java.util.ArrayList<>();
@@ -108,8 +175,37 @@ public class MainActivity extends Activity {
  private void updateTitleSpan(){if(bar==null||titleText==null)return;try{if(holes.isEmpty()&&titleText.getText().toString().trim().length()>0&&duration>0){TrimRange t=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(bar.endMs()-bar.startMs()):titleEnd.getText().toString(),Math.max(1,bar.endMs()-bar.startMs()));bar.setTitleSpan(bar.startMs()+t.startMs,bar.startMs()+t.endMs);}else bar.setTitleSpan(-1,-1);}catch(Exception e){bar.setTitleSpan(-1,-1);}}
  private int previewHeight(float frac){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(340),(int)(h*frac)));}
  private void showPanel(int i){if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
- private void togglePlay(){if(source==null)return;if(video.isPlaying()){video.pause();previewing=false;return;}TrimRange r=range();if(r==null)return;int p=video.getCurrentPosition();if(p<r.startMs||p>=r.endMs-100)video.seekTo((int)r.startMs);playingRange=r;previewing=true;video.start();handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);handler.removeCallbacks(playTick);handler.post(playTick);}
- private final Runnable playTick=new Runnable(){public void run(){if(source==null)return;int p=video.getCurrentPosition();if(video.isPlaying()&&!order.isEmpty()&&reordered()){java.util.List<long[]> cl=clipList();if(curClip<0||curClip>=cl.size()||p<cl.get(curClip)[0]-300||p>cl.get(curClip)[1]+300)curClip=clipIndexAt(cl,p);if(curClip>=0&&p>=cl.get(curClip)[1]-60){if(curClip+1<cl.size()){curClip++;video.seekTo((int)cl.get(curClip)[0]);p=(int)cl.get(curClip)[0];}else{video.pause();previewing=false;}}}else if(video.isPlaying()&&!holes.isEmpty()){int q=(int)Segments.skip(p,holes);if(q!=p){video.seekTo(q);p=q;}}if(video.isPlaying()){lastHeadMs=p;refreshSegment();refreshCaptionPreview();}timecode.setText(clock(p)+" / "+clock(duration));if(video.isPlaying()){waits=0;thumb.setVisibility(View.GONE);bar.setPlayhead(p);play.setText("⏸");handler.postDelayed(this,100);}else if(previewing&&++waits<30){handler.postDelayed(this,100);}else{waits=0;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(p);}}};
+ private void togglePlay(){if(source==null)return;if(video.isPlaying()){video.pause();previewing=false;return;}if(clips.size()>1){startProjectPlayback();return;}TrimRange r=range();if(r==null)return;int p=video.getCurrentPosition();if(p<r.startMs||p>=r.endMs-100)video.seekTo((int)r.startMs);playingRange=r;previewing=true;video.start();handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);handler.removeCallbacks(playTick);handler.post(playTick);}
+ private final Runnable playTick=new Runnable(){public void run(){if(clips.size()>1&&previewing){projectTick();return;}if(source==null)return;int p=video.getCurrentPosition();if(video.isPlaying()&&!order.isEmpty()&&reordered()){java.util.List<long[]> cl=clipList();if(curClip<0||curClip>=cl.size()||p<cl.get(curClip)[0]-300||p>cl.get(curClip)[1]+300)curClip=clipIndexAt(cl,p);if(curClip>=0&&p>=cl.get(curClip)[1]-60){if(curClip+1<cl.size()){curClip++;video.seekTo((int)cl.get(curClip)[0]);p=(int)cl.get(curClip)[0];}else{video.pause();previewing=false;}}}else if(video.isPlaying()&&!holes.isEmpty()){int q=(int)Segments.skip(p,holes);if(q!=p){video.seekTo(q);p=q;}}if(video.isPlaying()){lastHeadMs=p;refreshSegment();refreshCaptionPreview();}timecode.setText(clock(p)+" / "+clock(duration));if(video.isPlaying()){waits=0;thumb.setVisibility(View.GONE);bar.setPlayhead(p);play.setText("⏸");handler.postDelayed(this,100);}else if(previewing&&++waits<30){handler.postDelayed(this,100);}else{waits=0;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(p);}}};
+ /** Plays the whole project in clip order. The preview jumps between files, so there may be a short gap at a cut; the exported file has no gap. */
+ private void startProjectPlayback(){
+  saveSelClip();
+  playClipIdx=(clipSel>=0&&clipSel<clips.size())?clipSel:0;
+  if(playClipIdx>=clips.size())return;
+  Clips.Clip c=clips.get(playClipIdx);
+  source=c.uri;duration=c.sourceDurationMs;
+  video.setVideoURI(c.uri);video.seekTo((int)c.inMs);video.start();
+  previewing=true;play.setText("⏸");thumb.setVisibility(View.GONE);
+  handler.removeCallbacks(playTick);handler.post(playTick);
+  status.setText("معاينة المشروع من المقطع "+(playClipIdx+1)+" من "+clips.size()+". المعاينة بتقطع لحظة بين المقاطع، والملف المُصدَّر مالوش قطع.");
+ }
+ private void projectTick(){
+  if(playClipIdx<0||playClipIdx>=clips.size()){previewing=false;play.setText("▶");return;}
+  Clips.Clip c=clips.get(playClipIdx);
+  int p=video.getCurrentPosition();
+  long before=0;for(int i=0;i<playClipIdx;i++)before+=clips.get(i).lengthMs();
+  long pos=before+Math.max(0,Math.min(c.lengthMs(),p-c.inMs));
+  timecode.setText(clock((int)pos)+" / "+clock((int)projectMs()));
+  if(video.isPlaying()&&p>=c.outMs-70){
+   if(playClipIdx+1<clips.size()){
+    playClipIdx++;Clips.Clip n=clips.get(playClipIdx);
+    source=n.uri;duration=n.sourceDurationMs;
+    video.setVideoURI(n.uri);video.seekTo((int)n.inMs);video.start();
+   }else{video.pause();previewing=false;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(video.getCurrentPosition());return;}
+  }
+  if(previewing)handler.postDelayed(this.playTick,100);
+  else{play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(video.getCurrentPosition());}
+ }
  private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  private TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(0,dp(6),0,dp(6));return t;}
  private Button button(String s,LinearLayout box){Button b=new Button(this);b.setText(s);b.setAllCaps(false);styleBtn(b,false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(50));lp.setMargins(0,dp(4),0,dp(4));box.addView(b,lp);return b;}
@@ -228,14 +324,14 @@ public class MainActivity extends Activity {
    panelOk=new TextView(this);panelOk.setText("\u2713");panelOk.setTextColor(0xff00D8F0);panelOk.setTextSize(22);panelOk.setGravity(Gravity.CENTER);panelOk.setContentDescription("تأكيد");panelOk.setOnClickListener(v->showPanel(-1));hr.addView(panelOk,new LinearLayout.LayoutParams(dp(44),dp(36)));
    panelSheet.addView(hr,new LinearLayout.LayoutParams(-1,dp(36)));}
   ScrollView ps=new ScrollView(this);panelSheet.addView(ps,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(16));ps.addView(host);panels=new LinearLayout[12];for(int n=0;n<12;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
+  LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(16));ps.addView(host);panels=new LinearLayout[13];for(int n=0;n<13;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
   // ===== bottom tool bar, pinned to the screen bottom =====
   toolBarWrap=new LinearLayout(this);toolBarWrap.setOrientation(LinearLayout.VERTICAL);toolBarWrap.setBackgroundColor(SURFACE);toolBarWrap.setVisibility(View.GONE);outer.addView(toolBarWrap,new LinearLayout.LayoutParams(-1,dp(70)));
   {View hair=new View(this);hair.setBackgroundColor(0xff1E2733);toolBarWrap.addView(hair,new LinearLayout.LayoutParams(-1,dp(1)));}
   HorizontalScrollView toolScroll=new HorizontalScrollView(this);toolScroll.setHorizontalScrollBarEnabled(false);toolBarWrap.addView(toolScroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout tools=new LinearLayout(this);tools.setOrientation(LinearLayout.HORIZONTAL);tools.setGravity(Gravity.CENTER_VERTICAL);toolScroll.addView(tools);
-  int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.TEMPLATES,11},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8},{ToolIcon.ALPHA,9},{ToolIcon.BG,10},{ToolIcon.SPEED,5},{ToolIcon.AUDIO,7},{ToolIcon.FRAME,6},{ToolIcon.EXPORT,4}};
-  String[] names={"قص","قوالب","كابشن","نص","فلتر","ماسك","شفافية","إزالة خلفية","سرعة","صوت","أبعاد","تصدير"};
+  int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.CLIPS,12},{ToolIcon.TEMPLATES,11},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8},{ToolIcon.ALPHA,9},{ToolIcon.BG,10},{ToolIcon.SPEED,5},{ToolIcon.AUDIO,7},{ToolIcon.FRAME,6},{ToolIcon.EXPORT,4}};
+  String[] names={"قص","مقاطع","قوالب","كابشن","نص","فلتر","ماسك","شفافية","إزالة خلفية","سرعة","صوت","أبعاد","تصدير"};
   toolBtns=new ToolIcon[specs.length];for(int n=0;n<specs.length;n++){final ToolIcon t=new ToolIcon(this,specs[n][0],names[n],specs[n][1]);toolBtns[n]=t;t.setOnClickListener(v->{if(t.available()){if(t.kind==ToolIcon.TRIM&&panels[0].getVisibility()==View.VISIBLE&&source!=null&&duration>0)splitHere();else showPanel(t.panel);}else status.setText(t.label+": لسه مش شغالة في moocut. هتتضاف بعدين، ومش هتظهر كأنها شغالة قبل كده.");});tools.addView(t);}
  speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"٠٫٥×","١×","١٫٥×","٢×"});speedSpin.setSelection(1);panels[5].addView(text("مع السرعة مش بنقدر نضيف كابشن أو عنوان لسه. الصوت بيتغير مع السرعة. لازم تجربة على موبايلك.",13,0xff94a3b8));
  volSpin=setting(panels[7],"مستوى الصوت",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});volSpin.setSelection(2);panels[7].addView(text("بيتطبّق على الملف المُصدَّر. مفيش معاينة للصوت المعدّل.",13,0xff94a3b8));
@@ -288,6 +384,11 @@ public class MainActivity extends Activity {
    View.OnClickListener apply=v->applyTemplate(tn);card.setOnClickListener(apply);nm.setOnClickListener(apply);go.setOnClickListener(apply);for(int ci=0;ci<tt.getChildCount();ci++)tt.getChildAt(ci).setOnClickListener(apply);
    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,dp(4),0,dp(4));box.addView(card,cp);
   }
+ box=panels[12];
+  box.addView(text("المقاطع بالترتيب اللي هيتصدّر بيه، من فوق لتحت. كل مقطع ملف لوحده، ليه قصّه الخاص، ومفيش دمج بيحصل في الأول.",12,0xff94a3b8));
+  clipsTotal=text("",13,0xff67e8f9);box.addView(clipsTotal);
+  clipsBox=new LinearLayout(this);clipsBox.setOrientation(LinearLayout.VERTICAL);box.addView(clipsBox);
+  box.addView(text("اضغط على المقطع عشان تفتحه وتقصّه. ▲ و▼ بيرتّبوا، ✕ بيشيل المقطع خالص.",12,0xff94a3b8));
  box=panels[0];
   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);box.addView(row);
   LinearLayout splitRow=new LinearLayout(this);splitRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(splitRow);Button splitBtn=new Button(this);splitBtn.setAllCaps(false);styleBtn(splitBtn,true);splitBtn.setText("✂  قسّم هنا");splitBtn.setOnClickListener(v->splitHere());Button delSeg=new Button(this);delSeg.setAllCaps(false);styleBtn(delSeg,false);delSeg.setText("احذف الجزء ده");delSeg.setOnClickListener(v->deleteSegment());{LinearLayout.LayoutParams sp1=new LinearLayout.LayoutParams(0,dp(48),1);sp1.setMargins(dp(4),0,dp(4),dp(4));splitRow.addView(splitBtn,sp1);splitRow.addView(delSeg,new LinearLayout.LayoutParams(sp1));}splitUndo=text("",14,0xff67e8f9);splitUndo.setOnClickListener(v->{if(!splits.isEmpty()){splits.remove(splits.size()-1);refreshSegment();status.setText("اتشال آخر قسم.");}});box.addView(splitUndo);
@@ -400,8 +501,14 @@ public class MainActivity extends Activity {
     if(source!=null){video.pause();previewing=false;}
     final long duration0=fd;final String vw0=fw,vh0=fh;duration=duration0;
     try{
-   splits.clear();order.clear();refreshSegment();cues.clear();captionReview.setText("");captionStart=-1;captionEnd=-1;source=uri;enterEditor();bar.setDuration(duration);timecode.setText(clock(0)+" / "+clock(duration));updateTrimInfo();video.setVideoURI(uri);video.setOnErrorListener((mp,w,x)->{previewing=false;thumb.setVisibility(View.VISIBLE);status.setText("المعاينة المباشرة مش شغالة على الفيديو ده، لكن الإطار ظاهر ممكن تقص بيه. لو التصدير فشل جرّب فيديو MP4 تاني.");return true;});thumb.setVisibility(View.VISIBLE);thumb.setImageDrawable(null);showFrame(0);loadStrip(uri,duration);video.setOnPreparedListener(p->{p.setVolume(1,1);video.seekTo(1);});
-   start.setText(oldStart==null?"0":oldStart);end.setText(oldEnd==null?seconds(duration):oldEnd);metadata.setText("مدة الفيديو: "+seconds(duration)+" ثانية • "+"\u2066"+(vw0==null?"?":vw0)+"×"+(vh0==null?"?":vh0)+"\u2069");status.setText("اسحب المقبضين على الشريط لتحديد الجزء، وبعدها اضغط معاينة.");discardOutput();setReady(true);resetHistory();holes.clear();holeStart=-1;updateHoleUi();try{TrimRange r0=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);bar.setRange(r0.startMs,r0.endMs);}catch(Exception ignored){}
+   clips.clear();clips.add(new Clips.Clip(uri,duration0,""));clipSel=0;
+   splits.clear();order.clear();holes.clear();holeStart=-1;cues.clear();captionReview.setText("");captionStart=-1;captionEnd=-1;
+   openClip(0);
+   start.setText(oldStart==null?"0":oldStart);end.setText(oldEnd==null?seconds(duration):oldEnd);
+   try{TrimRange r0=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);bar.setRange(r0.startMs,r0.endMs);bar.setPlayhead(r0.startMs);lastHeadMs=r0.startMs;}catch(Exception ignored){}
+   metadata.setText("مدة الفيديو: "+seconds(duration)+" ثانية • "+"\u2066"+(vw0==null?"?":vw0)+"×"+(vh0==null?"?":vh0)+"\u2069");
+   status.setText("اسحب المقبضين على الشريط لتحديد الجزء، وبعدها اضغط معاينة.");
+   updateTrimInfo();discardOutput();setReady(true);resetHistory();updateHoleUi();
    if(pendingRestore!=null){ProjectStore.Project pr=pendingRestore;pendingRestore=null;applyRestore(pr);}
    if(pendingTemplate>=0){int pt=pendingTemplate;pendingTemplate=-1;applyTemplate(pt);}
    if(pendingPanel>=0){int pp=pendingPanel;pendingPanel=-1;showPanel(pp);}
@@ -415,6 +522,7 @@ public class MainActivity extends Activity {
  /** Current edit state as a project, or null when there is nothing worth saving yet. */
  private ProjectStore.Project snap(){
   if(source==null||duration<=0||pendingRestore!=null)return null;
+  saveSelClip();
   ProjectStore.Project p=new ProjectStore.Project();
   if(projectId==null)projectId=java.util.UUID.randomUUID().toString().substring(0,8);
   p.id=projectId;
@@ -422,6 +530,7 @@ public class MainActivity extends Activity {
   p.uri=source.toString();
   p.musicUri=music==null?"":music.toString();
   p.durationMs=duration;p.startMs=bar.startMs();p.endMs=bar.endMs();
+  if(clips.size()>1)p.clipsJson=clipsJson();
   p.splits.addAll(splits);p.holes.addAll(holes);p.order.addAll(order);
   for(CaptionOverlay.Cue c:cues){p.cues.add(new long[]{c.startMs,c.endMs});p.cueText.add(c.text);}
   p.opacityPct=opacityPct;p.featherPct=featherPct;p.filterPos=filter.getSelectedItemPosition();p.maskPos=maskSpin.getSelectedItemPosition();
@@ -486,8 +595,52 @@ public class MainActivity extends Activity {
  /** Reopens a saved project: the video loads first, then its edits are put back. */
  void openProject(ProjectStore.Project p){
   if(exporting||saving||transcribing){status.setText("استنى لحد ما العملية الحالية تخلص.");return;}
-  projectId=p.id;projectName=p.name;pendingRestore=p;
+  projectId=p.id;projectName=p.name;
+  if(p.clipsJson!=null&&!p.clipsJson.isEmpty()&&openProjectClips(p))return;
+  pendingRestore=p;
   load(Uri.parse(p.uri),seconds(p.startMs),seconds(p.endMs));
+ }
+ /** A saved project with more than one clip: put the clip list back, then the rest of the edits. */
+ private boolean openProjectClips(ProjectStore.Project p){
+  java.util.ArrayList<Clips.Clip> built=new java.util.ArrayList<>();
+  try{
+   org.json.JSONArray arr=new org.json.JSONArray(p.clipsJson);
+   for(int i=0;i<arr.length();i++){
+    org.json.JSONObject o=arr.getJSONObject(i);
+    Uri u=Uri.parse(o.getString("u"));long d=o.getLong("dur");
+    if(u.getPath()==null||!new File(u.getPath()).exists())return false;
+    Clips.Clip c=new Clips.Clip(u,d,"مقطع "+(i+1));
+    c.inMs=o.optLong("in",0);c.outMs=o.optLong("out",d);
+    org.json.JSONArray sp=o.optJSONArray("splits");if(sp!=null)for(int k=0;k<sp.length();k++)c.splits.add(sp.getLong(k));
+    org.json.JSONArray ho=o.optJSONArray("holes");if(ho!=null)for(int k=0;k<ho.length();k++)c.holes.add(new long[]{ho.getJSONArray(k).getLong(0),ho.getJSONArray(k).getLong(1)});
+    org.json.JSONArray or=o.optJSONArray("order");if(or!=null)for(int k=0;k<or.length();k++)c.order.add(or.getLong(k));
+    built.add(c);
+   }
+  }catch(Exception e){return false;}
+  if(built.size()<2)return false;
+  clips.clear();clips.addAll(built);clipSel=0;
+  pendingRestore=null;
+  openClip(0);
+  applyRestore(p);
+  renderClipsPanel();
+  status.setText("فتحت المشروع: "+p.name+" • "+clips.size()+" مقاطع. التعديلات رجعت زي ما سيبتها.");
+  return true;
+ }
+ /** The clip list as JSON, so a project with several clips reopens with its clips. */
+ String clipsJson(){
+  saveSelClip();
+  try{
+   org.json.JSONArray arr=new org.json.JSONArray();
+   for(Clips.Clip c:clips){
+    org.json.JSONObject o=new org.json.JSONObject();
+    o.put("u",c.uri.toString());o.put("dur",c.sourceDurationMs);o.put("in",c.inMs);o.put("out",c.outMs);
+    org.json.JSONArray sp=new org.json.JSONArray();for(Long v:c.splits)sp.put(v.longValue());o.put("splits",sp);
+    org.json.JSONArray ho=new org.json.JSONArray();for(long[] h:c.holes)ho.put(new org.json.JSONArray().put(h[0]).put(h[1]));o.put("holes",ho);
+    org.json.JSONArray or=new org.json.JSONArray();for(Long v:c.order)or.put(v.longValue());o.put("order",or);
+    arr.put(o);
+   }
+   return arr.toString();
+  }catch(Exception e){return "";}
  }
  /** Puts the saved edits back after the video is loaded. */
  private void applyRestore(ProjectStore.Project p){
@@ -608,7 +761,7 @@ public class MainActivity extends Activity {
    android.graphics.Typeface face=android.graphics.Typeface.DEFAULT;int f=fontPicker.getSelectedItemPosition();if(f>0)face=android.graphics.Typeface.createFromAsset(getAssets(),"fonts/"+fontFiles[f-1]);CaptionStyles.Preset capStyle=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];android.graphics.Typeface capFace=f>0?face:faceFor(capStyle.font);
    java.util.List<androidx.media3.effect.TextureOverlay> overlays=new java.util.ArrayList<>();
    if(cutout!=null)overlays.add(cutout);
-   {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<long[]> sgs=clipList();for(int q=0;q<sgs.size();q++){cum+=(long)((sgs.get(q)[1]-sgs.get(q)[0])*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
+   {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<Clips.Seg> sgs=projectSegs();for(int q=0;q<sgs.size();q++){cum+=(long)(sgs.get(q).lengthMs()*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
    if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
    if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(cues,capFace,capStyle));
@@ -617,22 +770,23 @@ public class MainActivity extends Activity {
     overlays.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(titleRange.startMs,titleRange.endMs,heading)),face,style));
    }
    if(!overlays.isEmpty())effects.add(new androidx.media3.effect.OverlayEffect(overlays));
-   java.util.List<long[]> segs=clipList();boolean reord=reordered();
-    if(!holes.isEmpty()){
-     if(segs.isEmpty()){cancelExport();status.setText("الحذف شال الفيديو كله. رجّع بعض الحذف.");return;}
-     if(!cues.isEmpty()){cancelExport();status.setText("الحذف من الوسط مش شغال مع الكابشن لسه. شيل الكابشن أو رجّع الحذف.");return;}
-    }
+   java.util.List<Clips.Seg> segs=projectSegs();
+    boolean anyHoles=false,reord=false;
+    for(Clips.Clip cc:clips){if(!cc.holes.isEmpty())anyHoles=true;if(cc.reordered())reord=true;}
+    if(segs.isEmpty()){cancelExport();status.setText("مفيش حاجة تتصدّر: المقاطع متشالة أو مقصوصة لصفر. رجّع مقطع أو وسّع القص.");return;}
+    if(anyHoles&&!cues.isEmpty()){cancelExport();status.setText("الحذف من الوسط مش شغال مع الكابشن لسه. شيل الكابشن أو رجّع الحذف.");return;}
+    if(clips.size()>1&&!cues.isEmpty()){cancelExport();status.setText("الكابشن مش شغال مع أكتر من مقطع لسه. سيبه على مقطع واحد أو شيل الكابشن.");return;}
     if(reord&&!cues.isEmpty()){cancelExport();status.setText("تغيير ترتيب الأجزاء مش شغال مع الكابشن لسه.");return;}
-    if(segs.size()>1||(!holes.isEmpty())||reord||music!=null||sp!=1f){
+    if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f){
      java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
      java.util.List<androidx.media3.effect.TextureOverlay> compOverlays=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.Effect> itemEffects=new java.util.ArrayList<>(effects);
      if(!overlays.isEmpty())itemEffects.remove(itemEffects.size()-1);
      compOverlays.addAll(overlays);
-     for(long[] sg:segs){
+     for(Clips.Seg sg:segs){
       java.util.List<androidx.media3.common.audio.AudioProcessor> au=new java.util.ArrayList<>();
       if(vi!=0&&vi!=2){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(vols[vi]));au.add(mx);}
-      MediaItem mi=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg[0]).setEndPositionMs(sg[1]).build()).build();
+      MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
       items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(volSpin.getSelectedItemPosition()==0).setEffects(new Effects(au,itemEffects)).build());
      }
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
@@ -641,7 +795,7 @@ public class MainActivity extends Activity {
      if(prov!=null){android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);compAudio.add(cpr.first);compEffects.add(cpr.second);}
      if(!compOverlays.isEmpty())compEffects.add(new androidx.media3.effect.OverlayEffect(compOverlays));
      java.util.List<androidx.media3.transformer.EditedMediaItemSequence> seqs=new java.util.ArrayList<>();seqs.add(seq);
-     if(music!=null){long totalMs=Segments.total(segs);long md=totalMs;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
+     if(music!=null){long totalMs=0;for(Clips.Seg sg0:segs)totalMs+=sg0.lengthMs();long md=totalMs;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
       long outMs=Math.max(200,(long)(totalMs/sp));long endMs=Math.max(200,Math.min(totalMs,md));float[] mv={0.25f,0.5f,1f};java.util.List<androidx.media3.common.audio.AudioProcessor> mau=new java.util.ArrayList<>();
       if(mv[musicVol.getSelectedItemPosition()]!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mm=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mm.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(mv[musicVol.getSelectedItemPosition()]));mau.add(mm);}
       MediaItem mi2=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(endMs).build()).build();
@@ -653,7 +807,7 @@ public class MainActivity extends Activity {
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
  private void discardOutput(){save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}
- private void cancelExport(){boolean wasCombining=combining;combining=false;if(transformer!=null)transformer.cancel();transformer=null;exporting=false;handler.removeCallbacks(progressTick);discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(source!=null);status.setText(wasCombining?"تم إلغاء جمع الفيديوهات. مفيش مشروع جديد اتفتح.":"تم إلغاء التصدير. الفيديو الأصلي زي ما هو.");}
+ private void cancelExport(){boolean wasCombining=combining;combining=false;if(transformer!=null)transformer.cancel();transformer=null;exporting=false;handler.removeCallbacks(progressTick);discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(source!=null);status.setText(wasCombining?"تم إلغاء فتح المقاطع. مفيش مشروع جديد اتفتح.":"تم إلغاء التصدير. الفيديو الأصلي زي ما هو.");}
  private void showLicenses(){
   try{String[] files=getAssets().list("licenses");java.util.Arrays.sort(files);new AlertDialog.Builder(this).setTitle("تراخيص الخطوط والمكتبات").setItems(files,(dialog,which)->{try(InputStream in=getAssets().open("licenses/"+files[which])){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);TextView t=new TextView(this);t.setPadding(dp(16),dp(16),dp(16),dp(16));t.setText(new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));t.setTextIsSelectable(true);ScrollView sc=new ScrollView(this);sc.addView(t);new AlertDialog.Builder(this).setTitle(files[which]).setView(sc).setPositiveButton("إغلاق",null).show();}catch(Exception e){status.setText("تعذر فتح الترخيص.");}}).setNegativeButton("إغلاق",null).show();}catch(Exception ignored){}
  }
@@ -694,32 +848,39 @@ public class MainActivity extends Activity {
     workCopy=ff;load(Uri.fromFile(ff),null,null);});
   },"copy-video").start();
  }
- /** Several picked videos: join them back to back into one working copy, then open the editor on it. */
- private void copyThenLoad(java.util.List<Uri> uris){
+ /** Several picked videos stay separate clips: every file is copied as it is, nothing is joined into one file. */
+ private void copyThenLoad(final java.util.List<Uri> uris){
   if(uris==null||uris.isEmpty())return;
   if(uris.size()==1){copyThenLoad(uris.get(0));return;}
   if(exporting||saving||transcribing||importing||combining){status.setText("استنى لحد ما العملية الحالية تخلص، وبعدها اختار الفيديو.");return;}
   combining=true;final int id=++loadId;
-  final File out=new File(getCacheDir(),"join-"+System.currentTimeMillis()+".mp4");out.delete();
-  status.setText("بجمع "+uris.size()+" فيديوهات في مشروع واحد… سيب الشاشة مفتوحة.");
+  status.setText("بنسخ "+uris.size()+" مقاطع للتطبيق عشان نشتغل عليها… سيب الشاشة مفتوحة.");
   progress.setIndeterminate(true);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);setReady(false);
-  try{
-   java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
+  new Thread(()->{
+   java.util.ArrayList<Clips.Clip> built=new java.util.ArrayList<>();
+   String err=null;
    for(Uri u:uris){
-    MediaItem mi=new MediaItem.Builder().setUri(u).build();
-    items.add(new EditedMediaItem.Builder(mi).build());
+    File f=new File(getCacheDir(),"work-"+System.currentTimeMillis()+"-"+(built.size()+1)+".mp4");
+    try(InputStream in=getContentResolver().openInputStream(u);OutputStream out=new FileOutputStream(f)){if(in==null)throw new IOException();byte[] b=new byte[1<<16];int n;long total=0;while((n=in.read(b))!=-1){out.write(b,0,n);total+=n;}if(total<=0)throw new IOException();}
+    catch(Exception e){err="النسخ فشل. اتأكد من المساحة الفاضية وجرّب تاني.";f.delete();break;}
+    long d=0;
+    try{MediaMetadataRetriever m=new MediaMetadataRetriever();m.setDataSource(this,Uri.fromFile(f));String ds=m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);m.release();if(ds!=null)d=Long.parseLong(ds.trim());}catch(Exception e){d=0;}
+    if(d<100){err="فيه فيديو مش مقروء أو قصير جدًا. جرّب MP4 تاني.";f.delete();break;}
+    built.add(new Clips.Clip(Uri.fromFile(f),d,"مقطع "+(built.size()+1)));
    }
-   androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
-   java.util.List<androidx.media3.transformer.EditedMediaItemSequence> seqs=new java.util.ArrayList<>();seqs.add(seq);
-   Transformer.Builder tb=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
-   transformer=tb.addListener(new Transformer.Listener(){
-    @Override public void onCompleted(Composition c,ExportResult r){combining=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);if(isDestroyed()||id!=loadId){out.delete();return;}workCopy=out;load(Uri.fromFile(out),null,null);}
-    @Override public void onError(Composition c,ExportResult r,ExportException ex){combining=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);out.delete();setReady(false);status.setText("جمع الفيديوهات ماكملش ("+ex.errorCode+"). جرّب فيديوهات أقل، أو اختار فيديو واحد.");}
-   }).build();
-   java.util.List<androidx.media3.common.Effect> joinEffects=new java.util.ArrayList<>();
-   joinEffects.add(androidx.media3.effect.Presentation.createForHeight(720));
-   transformer.start(new Composition.Builder(seqs).setEffects(new Effects(new java.util.ArrayList<>(),joinEffects)).build(),out.getAbsolutePath());
-  }catch(Exception e){combining=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);out.delete();setReady(false);status.setText("تعذر بدء جمع الفيديوهات. جرّب فيديو واحد.");}
+   final java.util.ArrayList<Clips.Clip> fb=built;final String fe=err;
+   runOnUiThread(()->{
+    combining=false;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);
+    if(isDestroyed()||id!=loadId){for(Clips.Clip c:fb)if(c.uri.getPath()!=null)new File(c.uri.getPath()).delete();return;}
+    if(fe!=null||fb.isEmpty()){for(Clips.Clip c:fb)if(c.uri.getPath()!=null)new File(c.uri.getPath()).delete();setReady(source!=null);status.setText(fe!=null?fe:"مفيش فيديو اتفتح.");return;}
+    clips.clear();clips.addAll(fb);clipSel=0;projectId=null;projectName="";
+    cues.clear();captionReview.setText("");captionStart=-1;captionEnd=-1;holes.clear();splits.clear();order.clear();holeStart=-1;
+    openClip(0);
+    status.setText("فتحنا "+clips.size()+" مقاطع منفصلة، مدة المشروع "+clock((int)projectMs())+". من أداة «مقاطع» ترتّبهم أو تحذف مقطع.");
+    if(pendingTemplate>=0){int pt=pendingTemplate;pendingTemplate=-1;applyTemplate(pt);}
+    if(pendingPanel>=0){int pp=pendingPanel;pendingPanel=-1;showPanel(pp);}
+   });
+  },"copy-clips").start();
  }
  @Override protected void onPause(){super.onPause();saveProject();}
  @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(req==MODEL){importSpeechModel(uri);return;}if(req==MUSIC){try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}music=uri;musicName="";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())musicName=c.getString(0);}catch(Exception ignored){}if(musicName==null||musicName.isEmpty())musicName="ملف صوت";updateMusicInfo();discardOutput();status.setText("اتضاف ملف الصوت. هيتخلط في الملف المُصدَّر.");return;}if(req==PICK){java.util.ArrayList<Uri> picked=null;try{picked=data.getParcelableArrayListExtra(GalleryActivity.EXTRA_URIS);}catch(Exception ignored){}if(picked==null||picked.isEmpty()){picked=new java.util.ArrayList<>();picked.add(uri);}for(Uri u:picked){try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}}copyThenLoad(picked);}else if(req==SAVE&&output!=null){save.setEnabled(false);saving=true;setReady(false);status.setText("جاري حفظ النسخة…");File f=output;new Thread(()->{boolean ok=false;try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException();byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);ok=true;}catch(Exception ignored){try{getContentResolver().delete(uri,null,null);}catch(Exception ignored2){}}boolean success=ok;runOnUiThread(()->{saving=false;if(isDestroyed())return;setReady(source!=null);save.setEnabled(true);status.setText(success?"تم حفظ نسخة MP4 في المكان اللي اخترته. افتحها وراجع الصورة والصوت.":"الحفظ ماكملش. جرّب مكان تاني واتأكد من المساحة المتاحة.");});}).start();}}

@@ -44,6 +44,7 @@ final class ProjectStore {
     String titleStart = "0";
     String titleEnd = "";
     boolean titleBg = true;
+    String clipsJson = "";
 
     JSONObject toJson() throws Exception {
       JSONObject o = new JSONObject();
@@ -87,6 +88,7 @@ final class ProjectStore {
       o.put("titleStart", titleStart);
       o.put("titleEnd", titleEnd);
       o.put("titleBg", titleBg);
+      o.put("clips", clipsJson);
       return o;
     }
 
@@ -133,6 +135,7 @@ final class ProjectStore {
       p.titleStart = o.optString("titleStart", "0");
       p.titleEnd = o.optString("titleEnd", "");
       p.titleBg = o.optBoolean("titleBg", true);
+      p.clipsJson = o.optString("clips", "");
       return p;
     }
   }

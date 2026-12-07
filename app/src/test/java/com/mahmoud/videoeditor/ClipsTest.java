@@ -26,4 +26,27 @@ public class ClipsTest {
   l=a.clipList();
   Assert.assertEquals(2,l.size());Assert.assertEquals(18000,l.get(0)[0]);Assert.assertEquals(10000,l.get(1)[0]);
  }
+
+ /** Every clip is a range of its own file; the project is their sum, in the order on screen. */
+ @Test public void projectIsAListOfClipsNotOneFile(){
+  Clips.Clip a=new Clips.Clip(android.net.Uri.parse("file:///a.mp4"),4000,"a");
+  Clips.Clip b=new Clips.Clip(android.net.Uri.parse("file:///b.mp4"),3000,"b");
+  b.inMs=500;b.outMs=2500;
+  Assert.assertEquals(4000,a.lengthMs());
+  Assert.assertEquals(2000,b.lengthMs());
+  Assert.assertEquals(6000,Clips.total(java.util.Arrays.asList(a,b)));
+  java.util.Collections.reverse(java.util.Arrays.asList(a,b));
+  Assert.assertEquals(6000,Clips.total(java.util.Arrays.asList(b,a)));
+ }
+ @Test public void segmentsFollowSplitsHolesAndOrder(){
+  java.util.ArrayList<Long> splits=new java.util.ArrayList<>(java.util.Arrays.asList(10000L,18000L));
+  java.util.ArrayList<long[]> holes=new java.util.ArrayList<>();holes.add(new long[]{13000,15000});
+  java.util.ArrayList<Long> order=new java.util.ArrayList<>(java.util.Arrays.asList(18000L,4000L,10000L));
+  List<long[]> l=Clips.segments(4000,24000,splits,holes,order);
+  Assert.assertEquals(4,l.size());
+  Assert.assertEquals(18000,l.get(0)[0]);Assert.assertEquals(24000,l.get(0)[1]);
+  Assert.assertEquals(4000,l.get(1)[0]);Assert.assertEquals(10000,l.get(1)[1]);
+  Assert.assertEquals(10000,l.get(2)[0]);Assert.assertEquals(13000,l.get(2)[1]);
+  Assert.assertEquals(15000,l.get(3)[0]);Assert.assertEquals(18000,l.get(3)[1]);
+ }
 }
