@@ -125,3 +125,10 @@ Signing key recovery (the key itself is never in the repo):
 4. `keytool -list` must show SHA-256 38:9A:ED:D4:68:B6:AC:1F:CE:E4:BF:0E:51:BF:C8:D7:FC:4A:77:C3:B0:06:4B:90:E4:A0:1B:66:47:77:25:E1.
 
 Install-and-launch check of a signed APK: create a DRAFT GitHub release, upload the apk as an asset, then dispatch `.github/workflows/verify-apk.yml` with release_id, asset_id and sha256. Pull the `installed-apk-result` artifact (install.txt, pkg.txt, launch.txt, pid.txt, crash.txt, installed_home.png). Delete the draft release and tag afterwards so no APK stays in the repo.
+
+## 0.19.0 (7 Dec 10:19) — G2 part 1: clips stay clips
+- versionCode 35. Drive id 1psCtG1s5QoJc0vwDTgF-6_AA0nU4RjAm, sha256 55498e6b0e9ce135c6c9881d67a9a27e592b73931e5e34da086d3f27952e80b5, signer 389aedd4 (arm64 only; built WITHOUT -Pci).
+- Picking several videos no longer joins them: each is copied to cache and kept as a Clips.Clip (own uri, in/out, splits, holes, order). New Clips.java holds the model + pure segment logic. MainActivity: clips list, clipSel, openClip/deleteProjectClip/moveProjectClip/renderClipsPanel, projectSegs() feeds the export (one MediaItem per segment from its own uri), project playback (startProjectPlayback/projectTick). ProjectStore saves the clip list in a "clips" JSON field so multi-clip projects reopen.
+- UI: new «مقاطع» tool (ToolIcon.CLIPS=13) -> panel 12; panels array is now 13. Row buttons carry content descriptions "تقديم المقطع N", "تأخير المقطع N", "حذف المقطع N" for the device tests.
+- CI run 47776741647: 46/46 on the API 33 emulator (4 new clip tests: pickedVideosStaySeparateClips, deletingAClipShortensTheExportedFile, reorderingClipsChangesTheExportedOrder, clipsWithDifferentSizesExport). verify-apk run 47777332414: install Success, cold launch ok.
+- Known: captions refused with more than one clip; per-clip speed/volume not yet; the clips panel shows about one row at a time (scroll for the rest) — compact it in part 2.
