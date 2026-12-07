@@ -114,14 +114,14 @@ class FeaturesTest {
 
   @Test fun youtubeGateMessage() {
     val gate = Core.explain("ERROR: [youtube] sV2ppGdJX4Q: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication.")
-    assertTrue(gate.contains("كوكيز المواقع"))
+    assertTrue(Core.needsCookies(gate))
     assertTrue(gate.contains("مقيدة بالسن"))
     // a generic site that asks for a login still gets the general message
     val generic = Core.explain("ERROR: [instagram] login required")
     assertTrue(Core.needsCookies(generic))
     assertTrue(generic.contains("تسجيل دخول"))
     // age gate wording YouTube also uses
-    assertTrue(Core.explain("This video is age-restricted").contains("كوكيز المواقع"))
+    assertTrue(Core.explain("This video is age-restricted").contains("تسجيل الدخول"))
   }
 
   @Test fun cookieInfoWithoutFile() {
@@ -143,5 +143,15 @@ class FeaturesTest {
     assertTrue(Core.cookieInfo(c).contains("3 كوكي"))
     assertNotNull(Core.saveCookies(c, put("bad.txt", "<html>login</html>")))
     Core.clearCookies(c)
+  }
+
+  @Test fun siteDetectionAndSessions() {
+    assertEquals("youtube", app.mahmoud.downloader.Sites.siteOf("https://youtu.be/abc"))
+    assertEquals("facebook", app.mahmoud.downloader.Sites.siteOf("https://www.facebook.com/share/1CwBfyGhFS"))
+    assertNull(app.mahmoud.downloader.Sites.siteOf("https://www.tiktok.com/@a/video/1"))
+    assertTrue(app.mahmoud.downloader.Sites.hasSession("a=b; c_user=123; xs=9", "facebook"))
+    assertFalse(app.mahmoud.downloader.Sites.hasSession("a=b; datr=1", "facebook"))
+    assertTrue(app.mahmoud.downloader.Sites.hasSession("X=1; SAPISID=zzz", "youtube"))
+    assertFalse(app.mahmoud.downloader.Sites.hasSession(null, "youtube"))
   }
 }
