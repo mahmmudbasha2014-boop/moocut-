@@ -388,7 +388,7 @@ class Main : Activity() {
       loginViews[site] = t
       lg.addView(t)
       lg.addView(pill("تسجيل الدخول: " + Sites.label(site), R.drawable.ic_tune, true, 44) { startActivity(Intent(this@Main, Login::class.java).putExtra("site", site)) }, LinearLayout.LayoutParams(-1, dp(44)))
-      lg.addView(pill("تسجيل الخروج: " + Sites.label(site), R.drawable.ic_delete, false, 44) { Sites.logout(site); refresh() }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6) })
+      lg.addView(pill("تسجيل الخروج: " + Sites.label(site), R.drawable.ic_delete, false, 44) { if (!Sites.logout(site)) Toast.makeText(this@Main, "مقدرتش أمسح الكوكيز، جرّب تاني", Toast.LENGTH_SHORT).show(); refresh() }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6) })
     }
     col.addView(lg, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     val ck = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }

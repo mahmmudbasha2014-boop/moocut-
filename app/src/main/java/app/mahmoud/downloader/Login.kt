@@ -3,6 +3,7 @@ package app.mahmoud.downloader
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.view.Gravity
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -22,6 +23,13 @@ class Login : Activity() {
     bar.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
     bar.addView(Button(this).apply { text = "تم"; setOnClickListener { finish() } })
     col.addView(bar)
+    val hint = TextView(this).apply {
+      textSize = 12f
+      setTextColor(Color.parseColor("#B71C1C"))
+      setPadding(24, 12, 24, 12)
+      visibility = View.GONE
+    }
+    col.addView(hint)
     val web = WebView(this)
     web.settings.javaScriptEnabled = true; web.settings.domStorageEnabled = true
     web.settings.userAgentString = Sites.LOGIN_UA
@@ -30,7 +38,15 @@ class Login : Activity() {
     web.webViewClient = object : WebViewClient() {
       override fun onPageFinished(v: WebView, u: String?) {
         CookieManager.getInstance().flush()
-        if (Sites.loggedIn(site)) title.text = "✓ تم تسجيل الدخول: " + Sites.label(site) + " (اضغط تم)"
+        val page = u ?: ""
+        if (site == "youtube" && (page.contains("deniedsigninrejected") || page.contains("signin/rejected") || page.contains("signin/v2/rejected"))) {
+          hint.text = "جوجل رفضت تسجيل الدخول جوه التطبيق. اقفل الصفحة دي، وفي الإعدادات استورد ملف cookies.txt بدل تسجيل الدخول."
+          hint.visibility = View.VISIBLE
+        }
+        if (Sites.loggedIn(site)) {
+          title.text = "✓ تم تسجيل الدخول: " + Sites.label(site) + " (اضغط تم)"
+          hint.visibility = View.GONE
+        }
       }
     }
     col.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -55,13 +71,20 @@ object Sites {
   }
   fun hasSession(header: String?, site: String): Boolean {
     if (header.isNullOrBlank()) return false
-    return if (site == "facebook") header.contains("c_user=") else (header.contains("SAPISID=") || header.contains("__Secure-3PSID=") || header.contains("LOGIN_INFO="))
+    val wanted = if (site == "facebook") listOf("c_user") else listOf("SAPISID", "__Secure-3PSID", "LOGIN_INFO")
+    return header.split(";").any { part ->
+      val kv = part.trim()
+      val name = kv.substringBefore("=").trim()
+      val value = if (kv.contains("=")) kv.substringAfter("=").trim() else ""
+      value.isNotEmpty() && wanted.any { it.equals(name, true) }
+    }
   }
   fun loggedIn(site: String): Boolean = try {
     val u = if (site == "facebook") "https://www.facebook.com" else "https://www.youtube.com"
     hasSession(CookieManager.getInstance().getCookie(u), site)
   } catch (_: Throwable) { false }
-  fun logout(site: String) {
+  /** Clears the site's cookies. Returns true when no session cookie is left. */
+  fun logout(site: String): Boolean {
     val cm = CookieManager.getInstance()
     val urls = if (site == "facebook") listOf("https://www.facebook.com", "https://m.facebook.com") else listOf("https://www.youtube.com", "https://m.youtube.com", "https://accounts.google.com", "https://www.google.com")
     urls.forEach { u -> (cm.getCookie(u) ?: "").split(";").forEach { kv ->
@@ -69,5 +92,6 @@ object Sites {
       if (n.isNotEmpty()) { val host = java.net.URI(u).host; listOf(host, "." + host.removePrefix("www.").removePrefix("m.").removePrefix("accounts.")).forEach { d -> cm.setCookie(u, "$n=; Max-Age=0; Domain=$d; Path=/") } }
     } }
     cm.flush()
+    return !loggedIn(site)
   }
 }
