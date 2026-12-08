@@ -802,9 +802,11 @@ public class MainActivity extends Activity {
      for(Clips.Seg sg:segs){
       java.util.List<androidx.media3.common.audio.AudioProcessor> au=new java.util.ArrayList<>();
       int cv=Math.max(0,Math.min(3,sg.vol));float eff=vols[cv]*vols[vi];
-      if(eff!=0f&&eff!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(eff));au.add(mx);}
+      // A muted clip keeps its (silent) audio track: dropping the track makes media3 reject a sequence whose first item has no audio when a later one does ("The preceding MediaItem does not contain any track of type 1", export error 1001).
+      float gain=eff==0f?0.0001f:eff;
+      if(gain!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(gain));au.add(mx);}
       MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
-      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(eff==0f).setEffects(new Effects(au,itemEffects)).build());
+      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(false).setEffects(new Effects(au,itemEffects)).build());
      }
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
      java.util.List<androidx.media3.common.Effect> compEffects=new java.util.ArrayList<>();
