@@ -16,6 +16,22 @@ object TikTok {
   const val REFERER = "https://www.tiktok.com/"
   const val DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
+  /**
+   * TikTok's page hands out anonymous cookies (ttwid, tt_chain_token) with no account at all, and the media CDN
+   * wants them back on the file request. This keeps them for the follow-up request.
+   */
+  object Jar {
+    private val cm = java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL)
+    @Volatile private var installed = false
+    fun install() { if (!installed) synchronized(this) { if (!installed) { java.net.CookieHandler.setDefault(cm); installed = true } } }
+    /** The Cookie header the jar holds for a url, or null. */
+    fun header(url: String): String? = try {
+      val got = cm.get(java.net.URI(url), emptyMap()).entries.filter { it.key.equals("Cookie", true) }.flatMap { it.value }
+      if (got.isEmpty()) null else got.joinToString("; ")
+    } catch (_: Throwable) { null }
+    fun clear() { try { cm.cookieStore.removeAll() } catch (_: Throwable) {} }
+  }
+
   /** One downloadable stream of a post. height 0 when TikTok did not say. */
   class Stream(val url: String, val height: Int, val size: Long)
 
@@ -166,11 +182,12 @@ object TikTok {
 
   /** Fetches the page. Tries the plain link first, then the mobile one, because TikTok serves the post data to both. */
   fun page(url: String, cookie: String?): String? {
+    Jar.install()
     val mobile = url.replace("//www.tiktok.com", "//m.tiktok.com").replace("//tiktok.com", "//m.tiktok.com")
     val tries = listOf(url to UA, mobile to UA, url to DESKTOP_UA)
     for ((u, ua) in tries) {
       try {
-        val c = open(u, cookie, -1, ua)
+        val c = open(u, cookie ?: Jar.header(u), -1, ua)
         val code = c.responseCode
         val body = if (code in 200..299) c.inputStream.bufferedReader().use { it.readText() } else ""
         c.disconnect()
@@ -192,9 +209,9 @@ object TikTok {
       if (stop()) return false
       var have = if (dest.exists()) dest.length() else 0L
       try {
-        var c = open(u, cookie, if (have > 0) have else -1)
+        var c = open(u, cookie ?: Jar.header(u), if (have > 0) have else -1)
         var code = c.responseCode
-        if (code == 416 && have > 0) { c.disconnect(); dest.delete(); have = 0; c = open(u, cookie, -1); code = c.responseCode }
+        if (code == 416 && have > 0) { c.disconnect(); dest.delete(); have = 0; c = open(u, cookie ?: Jar.header(u), -1); code = c.responseCode }
         if (code != 200 && code != 206) { c.disconnect(); continue }
         if (code == 200 && have > 0) { dest.delete(); have = 0 }
         val len = c.contentLengthLong

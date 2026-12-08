@@ -59,39 +59,6 @@ object Core {
   /** Reads "Downloading item 3 of 12" from a playlist progress line, as "3/12". */
   fun itemCounter(line: String?): String? = line?.let { Regex("Downloading item (\\d+) of (\\d+)").find(it)?.let { m -> m.groupValues[1] + "/" + m.groupValues[2] } }
 
-  /** Builds a Netscape cookies file body from a Cookie header ("a=b; c=d"). Empty when there is nothing usable. */
-  fun cookieText(host: String, header: String): String {
-    if (host.isBlank() || header.isBlank()) return ""
-    val sb = StringBuilder("# Netscape HTTP Cookie File\n")
-    header.split(";").forEach { part ->
-      val kv = part.trim()
-      val i = kv.indexOf('=')
-      if (i > 0) {
-        val name = kv.substring(0, i).trim()
-        val value = kv.substring(i + 1).trim()
-        if (name.isNotEmpty()) sb.append(host).append("\tTRUE\t/\tFALSE\t0\t").append(name).append('\t').append(value).append('\n')
-      }
-    }
-    return if (sb.lines().size > 2) sb.toString() else ""
-  }
-
-  /** Writes a cookies file for the engine: the in-app sign-ins (YouTube/Google, Facebook, the link's own site) plus any imported cookies.txt. Null when there is nothing. */
-  private fun cookiesFor(c: Context, url: String): File? {
-    return try {
-      val cm = android.webkit.CookieManager.getInstance()
-      val host = try { java.net.URI(url.trim()).host ?: "" } catch (_: Throwable) { "" }
-      val bases = linkedSetOf(host.removePrefix("www.").removePrefix("m."), "youtube.com", "google.com", "facebook.com").filter { it.isNotBlank() }
-      val sb = StringBuilder("# Netscape HTTP Cookie File\n")
-      bases.forEach { d ->
-        val h = cm.getCookie("https://www.$d") ?: cm.getCookie("https://$d")
-        if (!h.isNullOrBlank()) sb.append(cookieText("." + d, h).lines().filter { it.contains("\t") }.joinToString("\n")).append("\n")
-      }
-      importedCookies(c)?.let { f -> sb.append(f.readLines().filter { it.contains("\t") }.joinToString("\n")).append("\n") }
-      val text = sb.toString()
-      if (text.lines().none { it.contains("\t") }) null else File(c.cacheDir, "cookies.txt").apply { writeText(text) }
-    } catch (_: Throwable) { null }
-  }
-
   /** True when the wifi-only setting is on and the current network is mobile data (not wifi/ethernet/unmetered). */
   fun wifiBlocked(wifiOnly: Boolean, hasWifi: Boolean, hasEth: Boolean, unmetered: Boolean): Boolean {
     if (!wifiOnly) return false
@@ -187,49 +154,12 @@ object Core {
     } catch (e: Throwable) { return "فشل: " + (e.message ?: e.javaClass.simpleName) }
   }
 
-  /** Where an imported cookies.txt lives. */
-  private fun cookiePath(c: Context) = File(c.filesDir, "cookies.txt")
+  /** True when the failure is one an engine update can fix, so the card can offer it. */
+  fun needsEngineUpdate(msg: String) = msg.contains("تحديث المحرك")
 
-  /** Copies a picked cookies.txt into the app and points the engine at it. Returns null on success. */
-  /** Merges a picked cookies.txt into the one the app keeps, so YouTube and Facebook files can both be imported. Returns null on success. */
-  fun saveCookies(c: Context, uri: Uri): String? = try {
-    val text = c.contentResolver.openInputStream(uri)!!.use { it.bufferedReader().readText() }
-    if (!text.contains("\t")) "الملف ده مش ملف كوكيز. لازم يكون ملف cookies.txt (صيغة Netscape) مش صفحة ويب."
-    else {
-      val f = cookiePath(c)
-      val old = if (f.exists()) f.readLines() else emptyList()
-      val fresh = text.lines().filter { it.contains("\t") }
-      val keyOf = { l: String -> l.split("\t").let { p -> if (p.size >= 7) p[0] + "|" + p[2] + "|" + p[5] else l } }
-      val newKeys = fresh.map(keyOf).toSet()
-      val kept = old.filter { it.contains("\t") && !newKeys.contains(keyOf(it)) }
-      f.writeText("# Netscape HTTP Cookie File\n" + (kept + fresh).joinToString("\n") + "\n")
-      prefs(c).edit().putString("cookiefile", f.absolutePath).apply()
-      null
-    }
-  } catch (e: Throwable) { "فشل استيراد الملف: " + (e.message ?: e.javaClass.simpleName) }
-
-  /** True when a failure message is about needing a signed-in session, so the card can offer the cookie settings. */
-  fun needsCookies(msg: String) = msg.contains("تسجيل دخول") || msg.contains("تسجيل الدخول")
-
-  fun clearCookies(c: Context) { cookiePath(c).delete(); prefs(c).edit().remove("cookiefile").apply() }
-
-  /** The imported cookies file, when the user gave one. */
-  fun importedCookies(c: Context): File? {
-    val p = prefs(c).getString("cookiefile", null) ?: return null
-    val f = File(p)
-    return if (f.exists() && f.length() > 0) f else null
-  }
-
-  /** One line for the settings screen describing the imported cookies. */
-  fun cookieInfo(c: Context): String {
-    val f = cookiePath(c)
-    if (!f.exists() || f.length() == 0L) return "مفيش كوكيز مستوردة. فيديوهات يوتيوب وفيسبوك اللي بتطلب تسجيل دخول محتاجة ملف cookies.txt من متصفح مسجل فيه."
-    val lines = try { f.readLines() } catch (_: Throwable) { emptyList<String>() }
-    val n = lines.count { it.contains("\t") && !it.startsWith("#") }
-    val yt = lines.count { it.contains("youtube.com") }
-    val fb = lines.count { it.contains("facebook.com") }
-    return "الكوكيز المستوردة شغالة: $n كوكي • يوتيوب: " + (if (yt > 0) "$yt" else "مفيش") + " • فيسبوك: " + (if (fb > 0) "$fb" else "مفيش")
-  }
+  /** Extractor arguments that let the engine work without any account: YouTube tries several clients in order. */
+  fun extractorArgs(url: String): String? =
+    if (url.contains("youtube.com", true) || url.contains("youtu.be", true)) "youtube:player_client=default,android_vr,tv,ios,web_embedded" else null
 
   @Volatile var engineVersion = ""
 
@@ -464,8 +394,7 @@ object Core {
       req.addOption("--windows-filenames"); req.addOption("--retries", "10"); req.addOption("--fragment-retries", "10"); req.addOption("--socket-timeout", "30")
       req.addOption("--concurrent-fragments", "4")
       req.addOption("--continue")
-      if (prefs(app).getBoolean("usecookies", true)) { val cf = cookiesFor(app, target); if (cf != null) req.addOption("--cookies", cf.absolutePath) }
-      else importedCookies(app)?.let { req.addOption("--cookies", it.absolutePath) }
+      extractorArgs(target)?.let { req.addOption("--extractor-args", it) }
       if (hasFfmpeg && prefs(app).getBoolean("subs", false)) {
         req.addOption("--write-subs"); req.addOption("--sub-langs", "ar.*,en.*"); req.addOption("--embed-subs")
       }
@@ -514,7 +443,8 @@ object Core {
 
   /** Reads a TikTok post straight from the page TikTok serves and downloads it. True when the file is saved. */
   private fun tiktokNative(it: Item, raw: String, dir: File): Boolean {
-    val cookie = try { android.webkit.CookieManager.getInstance().getCookie("https://www.tiktok.com/") } catch (_: Throwable) { null }
+    // No account anywhere: TikTok's page hands out anonymous cookies and TikTok.Jar keeps them for the media request.
+    val cookie: String? = null
     var post: TikTok.Post? = null
     for (c in tiktokCandidates(raw)) {
       if (it.state == "paused" || it.state == "canceled") return false
@@ -686,12 +616,12 @@ object Core {
     val m = raw.lowercase()
     return when {
       m.contains("sign in to confirm") || m.contains("login_required") || m.contains("confirm your age") || m.contains("age-restricted") || m.contains("age restricted") ->
-        "يوتيوب رفض الفيديو من غير تسجيل دخول. ده بيحصل مع الفيديوهات المقيدة بالسن أو اللي يوتيوب بيرفع عليها تحقق، ومش عيب في التطبيق. الحل: اضغط «تسجيل الدخول» تحت، سجّل دخولك مرة واحدة وبعدين اضغط إعادة. باقي فيديوهات يوتيوب بتتحمل عادي."
+        "يوتيوب رفض الفيديو من غير حساب. مش عيب في التطبيق: يوتيوب بيطلب تسجيل الدخول لما يشك إن الجهاز روبوت، ومع الفيديوهات المقيدة بالسن. جرّب «تحديث المحرك» من الإعدادات الأول، ولو بيفضل يرفض جرّب نفس اللينك بعد شوية أو من شبكة تانية."
       m.contains("sign in") || m.contains("log in") || m.contains("login") || m.contains("cookies") || m.contains("confirm you") ->
-        "الفيديو ده محتاج تسجيل دخول (فيسبوك/إنستجرام وغيرهم بيطلبوه للفيديوهات اللي مش عامة أو لما بيشكوا إنك روبوت). الحل: اضغط «تسجيل الدخول» تحت، سجّل دخولك مرة واحدة، وبعدين اضغط إعادة. (أو الإعدادات ← «تسجيل الدخول للمواقع»)."
+        "الموقع رفض التحميل من غير حساب (بيحصل مع فيديوهات فيسبوك وانستجرام اللي مش عامة). جرّب «تحديث المحرك» وجرب تاني، ولو بيفضل يرفض يبقى الفيديو نفسه محتاج حساب."
       m.contains("private") -> "الفيديو خاص ومينفعش يتحمل."
-      m.contains("tiktok_fail") -> "تيك توك مردّش بالفيديو. اتأكد إن الفيديو عام (مش خاص) وإن الرابط مفتوح، وجرب تاني بعد شوية. لو بيفضل يفشل، افتح الفيديو من أيقونة TikTok جوه التطبيق وسجّل دخول مرة واحدة وبعدين حمّله."
-      m.contains("tiktok_unsupported") -> "تيك توك: الرابط ده مش معروف (ممكن يكون ألبوم صور أو بوست مش فيديو). جرب «تحديث المحرك» وبعدين افتح الفيديو من أيقونة TikTok جوه التطبيق وحمّله بالزر الأحمر."
+      m.contains("tiktok_fail") -> "تيك توك مردّش بالفيديو. اتأكد إن الفيديو عام وإن الرابط مفتوح، وجرب تاني بعد شوية."
+      m.contains("tiktok_unsupported") -> "تيك توك: الرابط ده مش معروف (ممكن يكون ألبوم صور أو بوست مش فيديو). جرّب «تحديث المحرك» وجرب تاني."
       m.contains("unsupported url") -> "الرابط ده مش مدعوم أو مش رابط فيديو مباشر."
       m.contains("unable to resolve") || m.contains("timed out") || m.contains("network") || m.contains("connection") || m.contains("urlopen") -> "مشكلة في النت. اتأكد من الاتصال وجرب تاني."
       m.contains("429") || m.contains("too many requests") -> "الموقع حظر الطلبات مؤقتًا. استنى شوية وجرب تاني."

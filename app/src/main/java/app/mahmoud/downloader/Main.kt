@@ -65,8 +65,6 @@ class Main : Activity() {
   private var filesSort = Core.SORT_NEW
   private var filesLimit = 60
   private lateinit var threadsTxt: TextView
-  private lateinit var cookieTxt: TextView
-  private val loginViews = HashMap<String, TextView>()
 
   private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
   private val redHi = Color.parseColor("#FF5252")
@@ -381,23 +379,10 @@ class Main : Activity() {
     c1.addView(pill("تحديث المحرك (بيجيب آخر نسخة)", R.drawable.ic_refresh) { Core.updateNow() }, LinearLayout.LayoutParams(-1, dp(46)))
     col.addView(c1)
     val lg = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    lg.addView(TextView(this).apply { text = "تسجيل الدخول للمواقع"; setTypeface(null, Typeface.BOLD); textSize = 15f })
-    lg.addView(TextView(this).apply { text = "سجّل دخولك مرة واحدة هنا وماتيوب يستخدم الجلسة تلقائيًا للفيديوهات اللي بتطلب دخول. كلمة السر بتتكتب في صفحة الموقع نفسها ومبتتخزنش في ماتيوب."; textSize = 12f; setTextColor(Color.DKGRAY); setPadding(0, dp(4), 0, dp(6)) })
-    for (site in listOf("youtube", "facebook")) {
-      val t = TextView(this).apply { textSize = 13f; setPadding(0, dp(8), 0, dp(4)) }
-      loginViews[site] = t
-      lg.addView(t)
-      lg.addView(pill("تسجيل الدخول: " + Sites.label(site), R.drawable.ic_tune, true, 44) { startActivity(Intent(this@Main, Login::class.java).putExtra("site", site)) }, LinearLayout.LayoutParams(-1, dp(44)))
-      lg.addView(pill("تسجيل الخروج: " + Sites.label(site), R.drawable.ic_delete, false, 44) { if (!Sites.logout(site)) Toast.makeText(this@Main, "مقدرتش أمسح الكوكيز، جرّب تاني", Toast.LENGTH_SHORT).show(); refresh() }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6) })
-    }
+    lg.addView(TextView(this).apply { text = "من غير تسجيل دخول"; setTypeface(null, Typeface.BOLD); textSize = 15f })
+    lg.addView(TextView(this).apply { text = "ماتيوب بيحمّل من غير أي حساب: يوتيوب وتيك توك وفيسبوك وانستجرام وغيرهم. المحرك بيتحدّث لوحده كل يوم؛ لو موقع رفض التحميل جرّب «تحديث المحرك» وجرب تاني."; textSize = 12f; setTextColor(Color.DKGRAY); setPadding(0, dp(4), 0, dp(6)) })
+    lg.addView(pill("تحديث المحرك الآن", R.drawable.ic_refresh) { Core.updateNow(); refresh() }, LinearLayout.LayoutParams(-1, dp(44)))
     col.addView(lg, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-    val ck = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    ck.addView(TextView(this).apply { text = "ملف cookies.txt (اختياري)"; setTypeface(null, Typeface.BOLD); textSize = 15f })
-    cookieTxt = TextView(this).apply { setPadding(0, dp(4), 0, dp(6)); textSize = 12f; setTextColor(Color.DKGRAY) }
-    ck.addView(cookieTxt)
-    ck.addView(pill("استيراد ملف cookies.txt", R.drawable.ic_tune) { pickCookies() }, LinearLayout.LayoutParams(-1, dp(44)))
-    ck.addView(pill("مسح الكوكيز المستوردة", R.drawable.ic_delete, false, 44) { Core.clearCookies(this@Main); refresh() }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
-    col.addView(ck, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     val c2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
     c2.addView(TextView(this).apply { text = "MP3 وجودة 1080"; setTypeface(null, Typeface.BOLD); textSize = 15f })
     engCard = TextView(this).apply { setPadding(0, dp(4), 0, dp(6)); textSize = 13f; setTextColor(Color.DKGRAY) }
@@ -442,7 +427,6 @@ class Main : Activity() {
       c6.addView(row)
     }
     switchRow("استكمال التحميل تلقائيًا", "لو التطبيق اتقفل والتحميل ناقص، يكمّل لوحده لما تفتحه", "autoresume", true)
-    switchRow("تسجيل الدخول من المتصفح", "بيساعد المواقع اللي بتطلب دخول (إنستجرام/فيسبوك). سجّل دخولك من المتصفح الداخلي الأول", "usecookies", true)
     switchRow("تحميل الترجمة", "بينزّل ترجمة عربي/إنجليزي ويدمجها في الفيديو (بيحتاج المحرك الكامل)", "subs", false)
     col.addView(c6, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
@@ -585,20 +569,8 @@ class Main : Activity() {
     startActivityForResult(i, 77)
   }
 
-  private fun pickCookies() {
-    val i = Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
-    startActivityForResult(i, 78)
-  }
-
   override fun onActivityResult(req: Int, res: Int, data: Intent?) {
     super.onActivityResult(req, res, data)
-    if (req == 78) {
-      if (res != RESULT_OK || data?.data == null) return
-      val err = Core.saveCookies(this, data.data!!)
-      AlertDialog.Builder(this).setMessage(err ?: ("تم استيراد الكوكيز ✔ " + Core.cookieInfo(this))).setPositiveButton("تمام", null).show()
-      refresh()
-      return
-    }
     if (req != 77 || res != RESULT_OK || data == null) return
     val uris = ArrayList<Uri>()
     data.clipData?.let { cd -> for (k in 0 until cd.itemCount) uris.add(cd.getItemAt(k).uri) }
@@ -616,8 +588,6 @@ class Main : Activity() {
   private fun refresh() {
     val full = Core.engineInstalled(this)
     engState.text = Core.engineStatus
-    if (this::cookieTxt.isInitialized) cookieTxt.text = Core.cookieInfo(this)
-    loginViews.forEach { (site, t) -> val ok = Sites.loggedIn(site); t.text = (if (ok) "✓ مسجل دخول: " else "✗ مش مسجل دخول: ") + Sites.label(site); t.setTextColor(if (ok) Color.parseColor("#2E7D32") else Color.GRAY) }
     if (this::threadsTxt.isInitialized) threadsTxt.text = "بيحمّل ${Core.threads} في نفس الوقت" + (if (Core.threads == 1) " • أهدى للنت" else if (Core.threads >= 3) " • أسرع بس بياخد نت أكتر" else " • متوازن")
     engCard.text = if (full) "المحرك الكامل مفعّل ✔ (MP3 وجودة 1080/720 بالدمج)" else "النسخة الأساسية شغالة. لتفعيل MP3 وجودة 1080 ثبّت التطبيقين «matube engine 1» و«matube engine 2» من درايف، وبعدين اضغط الزر."
     engBtn.visibility = if (full) View.GONE else View.VISIBLE
@@ -687,10 +657,8 @@ class Main : Activity() {
       }
       else -> {
         c.addView(TextView(this).apply { text = (if (it.state == "canceled") "اتلغى" else "فشل: " + it.error); setTextColor(dark); textSize = 12f })
-        if (it.state != "canceled" && Core.needsCookies(it.error)) {
-          val st = Sites.siteOf(it.url)
-          if (st != null) c.addView(row(btn("تسجيل الدخول (" + Sites.label(st) + ")", true, R.drawable.ic_tune) { startActivity(Intent(this@Main, Login::class.java).putExtra("site", st)) }))
-          c.addView(row(btn("فتح الإعدادات", false, R.drawable.ic_tune) { show(3) }))
+        if (it.state != "canceled" && Core.needsEngineUpdate(it.error)) {
+          c.addView(row(btn("تحديث المحرك", true, R.drawable.ic_refresh) { Core.updateNow(); refresh() }, btn("فتح الإعدادات", false, R.drawable.ic_tune) { show(3) }))
         }
         c.addView(row(btn("إعادة", true, R.drawable.ic_retry) { Core.delete(this@Main, it, false); Core.enqueue(this@Main, listOf(it.url), it.mode, it.playlist) }, btn("حذف", false, R.drawable.ic_delete) { Core.delete(this@Main, it, false) }))
       }

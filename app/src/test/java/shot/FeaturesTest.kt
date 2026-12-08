@@ -95,17 +95,6 @@ class FeaturesTest {
     assertEquals(null, Core.itemCounter(null))
   }
 
-  @Test fun cookiesFile() {
-    val t = Core.cookieText("www.instagram.com", "csrftoken=abc; mid=xyz")
-    val lines = t.trim().split("\n")
-    assertEquals("# Netscape HTTP Cookie File", lines[0])
-    assertEquals("www.instagram.com\tTRUE\t/\tFALSE\t0\tcsrftoken\tabc", lines[1])
-    assertEquals("www.instagram.com\tTRUE\t/\tFALSE\t0\tmid\txyz", lines[2])
-    assertEquals("", Core.cookieText("", "a=b"))
-    assertEquals("", Core.cookieText("x.com", ""))
-    assertEquals("", Core.cookieText("x.com", "novalue"))
-  }
-
   @Test fun audioFormatLabel() {
     assertEquals("MP3", Core.modeLabel(4, true, "mp3"))
     assertEquals("M4A", Core.modeLabel(4, true, "m4a"))
@@ -113,45 +102,13 @@ class FeaturesTest {
   }
 
   @Test fun youtubeGateMessage() {
-    val gate = Core.explain("ERROR: [youtube] sV2ppGdJX4Q: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication.")
-    assertTrue(Core.needsCookies(gate))
-    assertTrue(gate.contains("مقيدة بالسن"))
-    // a generic site that asks for a login still gets the general message
+    val gate = Core.explain("ERROR: [youtube] sV2ppGdJX4Q: Sign in to confirm you\u2019re not a bot.")
+    assertTrue(gate.contains("من غير حساب"))
+    assertTrue(gate.contains("تحديث المحرك"))
+    assertTrue(Core.needsEngineUpdate(gate))
     val generic = Core.explain("ERROR: [instagram] login required")
-    assertTrue(Core.needsCookies(generic))
-    assertTrue(generic.contains("تسجيل دخول"))
-    // age gate wording YouTube also uses
-    assertTrue(Core.explain("This video is age-restricted").contains("تسجيل الدخول"))
-  }
-
-  @Test fun cookieInfoWithoutFile() {
-    val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-    Core.clearCookies(c)
-    assertTrue(Core.cookieInfo(c).contains("مفيش كوكيز"))
-  }
-
-  @Test fun cookieMergeKeepsBothSites() {
-    val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-    Core.clearCookies(c)
-    fun put(name: String, body: String): Uri { val f = java.io.File(c.cacheDir, name); f.writeText(body); return Uri.fromFile(f) }
-    assertNull(Core.saveCookies(c, put("yt.txt", "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\n")))
-    assertNull(Core.saveCookies(c, put("fb.txt", "# Netscape HTTP Cookie File\n.facebook.com\tTRUE\t/\tTRUE\t0\tc_user\t1\n.facebook.com\tTRUE\t/\tTRUE\t0\txs\t2\n")))
-    val info = Core.cookieInfo(c)
-    assertTrue(info, info.contains("3 كوكي") && info.contains("يوتيوب: 1") && info.contains("فيسبوك: 2"))
-    // importing a newer youtube file replaces the same cookie, not duplicates it
-    assertNull(Core.saveCookies(c, put("yt2.txt", ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tnew\n")))
-    assertTrue(Core.cookieInfo(c).contains("3 كوكي"))
-    assertNotNull(Core.saveCookies(c, put("bad.txt", "<html>login</html>")))
-    Core.clearCookies(c)
-  }
-
-  @Test fun siteDetectionAndSessions() {
-    assertEquals("youtube", app.mahmoud.downloader.Sites.siteOf("https://youtu.be/abc"))
-    assertEquals("facebook", app.mahmoud.downloader.Sites.siteOf("https://www.facebook.com/share/1CwBfyGhFS"))
-    assertNull(app.mahmoud.downloader.Sites.siteOf("https://www.tiktok.com/@a/video/1"))
-    assertTrue(app.mahmoud.downloader.Sites.hasSession("a=b; c_user=123; xs=9", "facebook"))
-    assertFalse(app.mahmoud.downloader.Sites.hasSession("a=b; datr=1", "facebook"))
-    assertTrue(app.mahmoud.downloader.Sites.hasSession("X=1; SAPISID=zzz", "youtube"))
-    assertFalse(app.mahmoud.downloader.Sites.hasSession(null, "youtube"))
+    assertTrue(generic.contains("من غير حساب"))
+    assertTrue(Core.explain("This video is age-restricted").contains("من غير حساب"))
+    assertFalse(Core.needsEngineUpdate("الفيديو خاص ومينفعش يتحمل."))
   }
 }
