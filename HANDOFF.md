@@ -132,3 +132,13 @@ Install-and-launch check of a signed APK: create a DRAFT GitHub release, upload 
 - UI: new «مقاطع» tool (ToolIcon.CLIPS=13) -> panel 12; panels array is now 13. Row buttons carry content descriptions "تقديم المقطع N", "تأخير المقطع N", "حذف المقطع N" for the device tests.
 - CI run 47776741647: 46/46 on the API 33 emulator (4 new clip tests: pickedVideosStaySeparateClips, deletingAClipShortensTheExportedFile, reorderingClipsChangesTheExportedOrder, clipsWithDifferentSizesExport). verify-apk run 47777332414: install Success, cold launch ok.
 - Known: captions refused with more than one clip; per-clip speed/volume not yet; the clips panel shows about one row at a time (scroll for the rest) — compact it in part 2.
+
+## 0.20.0 (8 Dec 13:33) — per-clip volume (G2 part 2)
+- versionCode 36. Each clip carries its own volume: كتم / ٥٠٪ / ١٠٠٪ / ١٥٠٪. Default full.
+- Model: `Clips.Clip.vol` (0..3) and `Clips.Seg.vol`, so every piece of the export knows which clip it came from. `projectSegs()` passes it through.
+- Export: the composition path applies the clip volume times the project volume per item (`setRemoveAudio(eff==0)` + a `ChannelMixingAudioProcessor` scaled by the product); the single-item path uses the open clip's volume the same way. `Effects`/`AudioProcessor` only, so no muxer risk.
+- UI: the «صوت» panel has a second chip row «صوت المقطع المفتوح» under the project-wide one, with a note that the preview can only play mute and half (MediaPlayer cannot amplify; 150٪ is export-only). The clips panel row shows «صوت: كتم/٥٠٪/١٥٠٪» in cyan when a clip is not at full volume.
+- Preview: `TexVideo.setVolume` (mute and half are honest; 150٪ plays at full in the preview).
+- Persistence: `clipsJson` writes `vol`; the clip list is now saved for a single clip too when any clip has its own volume (`anyClipVolume()`), and `openProjectClips` accepts one clip instead of two.
+- Tests: ClipsTest +2 (pieces carry their clip volume, the volume is saved and gates the clip list) = 5/5 host. EditorDeviceTest +3: muting the open clip exports with no audio track, half volume keeps the track, muting the first of two clips keeps the second clip's sound.
+- Not done: per-clip speed (still composition-level; per-item speed breaks the muxer with 7002), transitions, captions with more than one clip.
