@@ -10,7 +10,10 @@ final class Clips {
   /** One piece of the finished video: a range of one source file, ready to be exported. */
   static final class Seg {
     final Uri uri; final long a, b;
-    Seg(Uri uri, long a, long b) { this.uri = uri; this.a = a; this.b = b; }
+    /** Volume index of the clip this piece came from: 0 mute, 1 half, 2 full, 3 louder. */
+    final int vol;
+    Seg(Uri uri, long a, long b) { this(uri, a, b, 2); }
+    Seg(Uri uri, long a, long b, int vol) { this.uri = uri; this.a = a; this.b = b; this.vol = vol; }
     long lengthMs() { return b - a; }
   }
 
@@ -20,6 +23,8 @@ final class Clips {
     final long sourceDurationMs;
     final String name;
     long inMs, outMs;
+    /** This clip's own volume: 0 mute, 1 half, 2 full, 3 louder. Default full. */
+    int vol = 2;
     final ArrayList<Long> splits = new ArrayList<>();
     final ArrayList<long[]> holes = new ArrayList<>();
     final ArrayList<Long> order = new ArrayList<>();

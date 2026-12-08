@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
  final java.util.ArrayList<Long> order=new java.util.ArrayList<>(); int curClip=-1; TextView clipInfo;
  // ---- the project is a list of clips; each clip is a range of its own file ----
  final java.util.ArrayList<Clips.Clip> clips=new java.util.ArrayList<>(); int clipSel=0;
- LinearLayout clipsBox; TextView clipsTotal; int playClipIdx=-1;
+ LinearLayout clipsBox; TextView clipsTotal; int playClipIdx=-1; Spinner clipVolSpin; boolean syncingClipVol;
  /** Clips in play order: range minus holes, cut at splits, then moved per the user's order list. */
  java.util.List<long[]> clipList(){TrimRange r;try{r=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);}catch(Exception e){return new java.util.ArrayList<>();}
   java.util.List<long[]> base=new java.util.ArrayList<>();for(long[] sg:Segments.keep(r.startMs,r.endMs,holes)){long a=sg[0];for(long sp:splits)if(sp>a+99&&sp<sg[1]-99){base.add(new long[]{a,sp});a=sp;}base.add(new long[]{a,sg[1]});}
@@ -91,10 +91,20 @@ public class MainActivity extends Activity {
  void updateClipInfo(){if(clipInfo==null)return;java.util.List<long[]> l=clipList();String pre=clips.size()>1?("المقطع "+(clipSel+1)+" من "+clips.size()+" • "):"";if(l.size()<2){clipInfo.setText(pre);return;}StringBuilder b=new StringBuilder(pre+"ترتيب الأجزاء: ");for(int i=0;i<l.size();i++){if(i>0)b.append("  ←  ");b.append(clock(l.get(i)[0]));}clipInfo.setText(b.toString());}
  // ================= clips: a project is a list of clips, not one joined file =================
  Clips.Clip selClip(){return clipSel>=0&&clipSel<clips.size()?clips.get(clipSel):null;}
+ /** Labels for the per-clip volume control. */
+ static final String[] CLIP_VOLS={"كتم","٥٠٪","١٠٠٪","١٥٠٪"};
+ /** What the preview player can really play: mute and half are honest, 150٪ is export-only. */
+ static float previewVol(int idx){return idx<=0?0f:(idx==1?0.5f:1f);}
+ /** Points the per-clip volume control at the open clip without firing its listener. */
+ void syncClipVol(){if(clipVolSpin==null)return;Clips.Clip c=selClip();syncingClipVol=true;clipVolSpin.setSelection(c==null?2:Math.max(0,Math.min(3,c.vol)));syncingClipVol=false;}
+ /** Sets the open clip's own volume. The control, the tests and the project save all go through here. */
+ void setClipVolume(int pos){Clips.Clip c=selClip();if(c==null)return;c.vol=Math.max(0,Math.min(3,pos));syncClipVol();discardOutput();}
+ int clipVolumeOf(int i){return i>=0&&i<clips.size()?clips.get(i).vol:2;}
+ void openClipForTest(int i){openClip(i);}
  /** Writes the edits of the clip that is open back into the clip list. */
  void saveSelClip(){Clips.Clip c=selClip();if(c==null||duration<=0)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),c.sourceDurationMs);c.inMs=r.startMs;c.outMs=r.endMs;}catch(Exception ignored){}c.splits.clear();c.splits.addAll(splits);c.holes.clear();for(long[] h:holes)c.holes.add(new long[]{h[0],h[1]});c.order.clear();c.order.addAll(order);}
  /** Every piece of the finished video, in order, each with its own file. */
- java.util.List<Clips.Seg> projectSegs(){saveSelClip();java.util.ArrayList<Clips.Seg> out=new java.util.ArrayList<>();for(Clips.Clip c:clips)for(long[] s:c.segments())out.add(new Clips.Seg(c.uri,s[0],s[1]));return out;}
+ java.util.List<Clips.Seg> projectSegs(){saveSelClip();java.util.ArrayList<Clips.Seg> out=new java.util.ArrayList<>();for(Clips.Clip c:clips)for(long[] s:c.segments())out.add(new Clips.Seg(c.uri,s[0],s[1],c.vol));return out;}
  long projectMs(){saveSelClip();return Clips.total(clips);}
  int clipCount(){return clips.size();}
  /** Opens one clip in the editor: its own file, its own trim range, its own cuts. */
@@ -109,12 +119,12 @@ public class MainActivity extends Activity {
   bar.setDuration(duration);bar.setRange(c.inMs,c.outMs);bar.setPlayhead(c.inMs);lastHeadMs=c.inMs;
   start.setText(seconds(c.inMs));end.setText(seconds(c.outMs));
   video.setOnErrorListener((mp,w,x)->{previewing=false;thumb.setVisibility(View.VISIBLE);status.setText("المعاينة المباشرة مش شغالة على الفيديو ده، لكن الإطار ظاهر ممكن تقص بيه. لو التصدير فشل جرّب فيديو MP4 تاني.");return true;});
-  video.setOnPreparedListener(p->{p.setVolume(1,1);});
+  video.setOnPreparedListener(p->{float pv=previewVol(c.vol);p.setVolume(pv,pv);});
   video.setVideoURI(c.uri);
   thumb.setVisibility(View.VISIBLE);thumb.setImageDrawable(null);showFrame(c.inMs);loadStrip(c.uri,duration);
   timecode.setText(clock(0)+" / "+clock(duration));
   refreshSegment();updateTrimInfo();updateTitleSpan();resetHistory();discardOutput();setReady(true);
-  updateClipInfo();renderClipsPanel();
+  updateClipInfo();renderClipsPanel();syncClipVol();
  }
  void deleteProjectClip(int i){
   saveSelClip();
@@ -145,7 +155,7 @@ public class MainActivity extends Activity {
    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
    android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(10));g.setColor(i==clipSel?0xff12313A:0xff1B2531);row.setBackground(g);
    TextView num=text(String.valueOf(i+1),15,i==clipSel?0xff00D8F0:0xffcbd5e1);num.setPadding(dp(10),0,dp(4),0);row.addView(num);
-   TextView info=text(seconds(c.lengthMs())+" ث",12,0xff94a3b8);row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+   TextView info=text(seconds(c.lengthMs())+" ث"+(c.vol==2?"":" • صوت: "+CLIP_VOLS[Math.max(0,Math.min(3,c.vol))]),12,c.vol==2?0xff94a3b8:0xff67e8f9);row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
    Button up=flatBtn("▲",13,"تقديم المقطع "+(i+1));up.setOnClickListener(v->moveProjectClip(ci,-1));row.addView(up,new LinearLayout.LayoutParams(dp(36),dp(44)));
    Button dn=flatBtn("▼",13,"تأخير المقطع "+(i+1));dn.setOnClickListener(v->moveProjectClip(ci,1));row.addView(dn,new LinearLayout.LayoutParams(dp(36),dp(44)));
    Button del=flatBtn("✕",14,"حذف المقطع "+(i+1));del.setTextColor(0xffff8a80);del.setOnClickListener(v->deleteProjectClip(ci));row.addView(del,new LinearLayout.LayoutParams(dp(36),dp(44)));
@@ -184,7 +194,7 @@ public class MainActivity extends Activity {
   if(playClipIdx>=clips.size())return;
   Clips.Clip c=clips.get(playClipIdx);
   source=c.uri;duration=c.sourceDurationMs;
-  video.setVideoURI(c.uri);video.seekTo((int)c.inMs);video.start();
+  video.setVideoURI(c.uri);video.setVolume(previewVol(c.vol));video.seekTo((int)c.inMs);video.start();
   previewing=true;play.setText("⏸");thumb.setVisibility(View.GONE);
   handler.removeCallbacks(playTick);handler.post(playTick);
   status.setText("معاينة المشروع من المقطع "+(playClipIdx+1)+" من "+clips.size()+". المعاينة بتقطع لحظة بين المقاطع، والملف المُصدَّر مالوش قطع.");
@@ -200,7 +210,7 @@ public class MainActivity extends Activity {
    if(playClipIdx+1<clips.size()){
     playClipIdx++;Clips.Clip n=clips.get(playClipIdx);
     source=n.uri;duration=n.sourceDurationMs;
-    video.setVideoURI(n.uri);video.seekTo((int)n.inMs);video.start();
+    video.setVideoURI(n.uri);video.setVolume(previewVol(n.vol));video.seekTo((int)n.inMs);video.start();
    }else{video.pause();previewing=false;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(video.getCurrentPosition());return;}
   }
   if(previewing)handler.postDelayed(this.playTick,100);
@@ -335,6 +345,9 @@ public class MainActivity extends Activity {
   toolBtns=new ToolIcon[specs.length];for(int n=0;n<specs.length;n++){final ToolIcon t=new ToolIcon(this,specs[n][0],names[n],specs[n][1]);toolBtns[n]=t;t.setOnClickListener(v->{if(t.available()){if(t.kind==ToolIcon.TRIM&&panels[0].getVisibility()==View.VISIBLE&&source!=null&&duration>0)splitHere();else showPanel(t.panel);}else status.setText(t.label+": لسه مش شغالة في moocut. هتتضاف بعدين، ومش هتظهر كأنها شغالة قبل كده.");});tools.addView(t);}
  speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"٠٫٥×","١×","١٫٥×","٢×"});speedSpin.setSelection(1);panels[5].addView(text("مع السرعة مش بنقدر نضيف كابشن أو عنوان لسه. الصوت بيتغير مع السرعة. لازم تجربة على موبايلك.",13,0xff94a3b8));
  volSpin=setting(panels[7],"مستوى الصوت",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});volSpin.setSelection(2);panels[7].addView(text("بيتطبّق على الملف المُصدَّر. مفيش معاينة للصوت المعدّل.",13,0xff94a3b8));
+ clipVolSpin=setting(panels[7],"صوت المقطع المفتوح",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});clipVolSpin.setSelection(2);
+ clipVolSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(syncingClipVol)return;setClipVolume(pos);status.setText("صوت المقطع "+(clipSel+1)+" بقى «"+CLIP_VOLS[pos]+"». بيتطبق في الملف المُصدَّر، والمعاينة بتسمّعك الكتم والنص بس.");}});
+ panels[7].addView(text("«صوت المقطع المفتوح» بيخص المقطع اللي فاتحه دلوقتي بس، واللي فوقه بيخص كل المشروع. المعاينة بتسمّعك الكتم والـ٥٠٪، والـ١٥٠٪ بتتطبق في الملف المُصدَّر.",13,0xff94a3b8));
  panels[7].addView(text("موسيقى أو تعليق صوتي",15,0xffcbd5e1));
  {Button addMusic=button("+ ضيف ملف صوت من الموبايل",panels[7]);addMusic.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,MUSIC);});
   Button rmMusic=button("شيل ملف الصوت",panels[7]);rmMusic.setOnClickListener(v->{music=null;musicName="";updateMusicInfo();discardOutput();});}
@@ -530,7 +543,7 @@ public class MainActivity extends Activity {
   p.uri=source.toString();
   p.musicUri=music==null?"":music.toString();
   p.durationMs=duration;p.startMs=bar.startMs();p.endMs=bar.endMs();
-  if(clips.size()>1)p.clipsJson=clipsJson();
+  if(clips.size()>1||anyClipVolume())p.clipsJson=clipsJson();
   p.splits.addAll(splits);p.holes.addAll(holes);p.order.addAll(order);
   for(CaptionOverlay.Cue c:cues){p.cues.add(new long[]{c.startMs,c.endMs});p.cueText.add(c.text);}
   p.opacityPct=opacityPct;p.featherPct=featherPct;p.filterPos=filter.getSelectedItemPosition();p.maskPos=maskSpin.getSelectedItemPosition();
@@ -610,14 +623,14 @@ public class MainActivity extends Activity {
     Uri u=Uri.parse(o.getString("u"));long d=o.getLong("dur");
     if(u.getPath()==null||!new File(u.getPath()).exists())return false;
     Clips.Clip c=new Clips.Clip(u,d,"مقطع "+(i+1));
-    c.inMs=o.optLong("in",0);c.outMs=o.optLong("out",d);
+    c.inMs=o.optLong("in",0);c.outMs=o.optLong("out",d);c.vol=Math.max(0,Math.min(3,o.optInt("vol",2)));
     org.json.JSONArray sp=o.optJSONArray("splits");if(sp!=null)for(int k=0;k<sp.length();k++)c.splits.add(sp.getLong(k));
     org.json.JSONArray ho=o.optJSONArray("holes");if(ho!=null)for(int k=0;k<ho.length();k++)c.holes.add(new long[]{ho.getJSONArray(k).getLong(0),ho.getJSONArray(k).getLong(1)});
     org.json.JSONArray or=o.optJSONArray("order");if(or!=null)for(int k=0;k<or.length();k++)c.order.add(or.getLong(k));
     built.add(c);
    }
   }catch(Exception e){return false;}
-  if(built.size()<2)return false;
+  if(built.isEmpty())return false;
   clips.clear();clips.addAll(built);clipSel=0;
   pendingRestore=null;
   openClip(0);
@@ -627,13 +640,15 @@ public class MainActivity extends Activity {
   return true;
  }
  /** The clip list as JSON, so a project with several clips reopens with its clips. */
+ /** True when at least one clip has its own volume, so the clip list has to be saved even for one clip. */
+ boolean anyClipVolume(){for(Clips.Clip c:clips)if(c.vol!=2)return true;return false;}
  String clipsJson(){
   saveSelClip();
   try{
    org.json.JSONArray arr=new org.json.JSONArray();
    for(Clips.Clip c:clips){
     org.json.JSONObject o=new org.json.JSONObject();
-    o.put("u",c.uri.toString());o.put("dur",c.sourceDurationMs);o.put("in",c.inMs);o.put("out",c.outMs);
+    o.put("u",c.uri.toString());o.put("dur",c.sourceDurationMs);o.put("in",c.inMs);o.put("out",c.outMs);o.put("vol",c.vol);
     org.json.JSONArray sp=new org.json.JSONArray();for(Long v:c.splits)sp.put(v.longValue());o.put("splits",sp);
     org.json.JSONArray ho=new org.json.JSONArray();for(long[] h:c.holes)ho.put(new org.json.JSONArray().put(h[0]).put(h[1]));o.put("holes",ho);
     org.json.JSONArray or=new org.json.JSONArray();for(Long v:c.order)or.put(v.longValue());o.put("order",or);
@@ -746,7 +761,8 @@ public class MainActivity extends Activity {
     prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
     }
    int vi=volSpin.getSelectedItemPosition();float[] vols={0f,0.5f,1f,1.5f};
-   if(vi!=0&&vi!=2){androidx.media3.common.audio.ChannelMixingAudioProcessor mix=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mix.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(vols[vi]));audio.add(mix);}
+   Clips.Clip only=selClip();int cv0=only==null?2:Math.max(0,Math.min(3,only.vol));float eff0=vols[cv0]*vols[vi];
+   if(eff0!=0f&&eff0!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mix=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mix.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(eff0));audio.add(mix);}
    {Object[] fo=FILTERS[Math.max(0,filter.getSelectedItemPosition())];
     if((Integer)fo[7]==1)effects.add(androidx.media3.effect.RgbFilter.createGrayscaleFilter());
     else if((Integer)fo[8]==1)effects.add(androidx.media3.effect.RgbFilter.createInvertedFilter());
@@ -785,9 +801,10 @@ public class MainActivity extends Activity {
      compOverlays.addAll(overlays);
      for(Clips.Seg sg:segs){
       java.util.List<androidx.media3.common.audio.AudioProcessor> au=new java.util.ArrayList<>();
-      if(vi!=0&&vi!=2){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(vols[vi]));au.add(mx);}
+      int cv=Math.max(0,Math.min(3,sg.vol));float eff=vols[cv]*vols[vi];
+      if(eff!=0f&&eff!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(eff));au.add(mx);}
       MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
-      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(volSpin.getSelectedItemPosition()==0).setEffects(new Effects(au,itemEffects)).build());
+      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(eff==0f).setEffects(new Effects(au,itemEffects)).build());
      }
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
      java.util.List<androidx.media3.common.Effect> compEffects=new java.util.ArrayList<>();
@@ -802,7 +819,7 @@ public class MainActivity extends Activity {
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(new EditedMediaItem.Builder(mi2).setRemoveVideo(true).setEffects(new Effects(mau,new java.util.ArrayList<>())).build()).build());}
      transformer.start(new Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
-    transformer.start(new EditedMediaItem.Builder(item).setRemoveAudio(volSpin.getSelectedItemPosition()==0).setEffects(new Effects(audio,withFrameDrop(effects))).build(),output.getAbsolutePath());handler.post(progressTick);}
+    transformer.start(new EditedMediaItem.Builder(item).setRemoveAudio(eff0==0f).setEffects(new Effects(audio,withFrameDrop(effects))).build(),output.getAbsolutePath());handler.post(progressTick);}
   }catch(Exception e){lastExportError="start "+e;cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};

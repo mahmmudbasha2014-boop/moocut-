@@ -18,6 +18,7 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
   private Uri uri;
   private boolean prepared, pendingStart;
   private int pendingSeek = 0, vw = 0, vh = 0;
+  private float vol = 1f;
   private MediaPlayer.OnErrorListener errorListener;
   private MediaPlayer.OnPreparedListener preparedListener;
 
@@ -40,6 +41,12 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
   public void setOnErrorListener(MediaPlayer.OnErrorListener l) { errorListener = l; }
   public void setOnPreparedListener(MediaPlayer.OnPreparedListener l) { preparedListener = l; }
 
+  /** Preview volume, 0 to 1. Set before or after the file is opened. */
+  public void setVolume(float v) {
+    vol = Math.max(0f, Math.min(1f, v));
+    if (mp != null) { try { mp.setVolume(vol, vol); } catch (Exception ignored) {} }
+  }
+
   public void setVideoURI(Uri u) {
     uri = u; vw = 0; vh = 0; pendingStart = false; pendingSeek = 0;
     open();
@@ -52,6 +59,7 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
       MediaPlayer m = new MediaPlayer();
       mp = m;
       m.setDataSource(getContext(), uri);
+      m.setVolume(vol, vol);
       m.setSurface(surface);
       m.setOnVideoSizeChangedListener((p, w, h) -> { vw = w; vh = h; fit(); if(onSize!=null)onSize.run(); });
       m.setOnPreparedListener(p -> {

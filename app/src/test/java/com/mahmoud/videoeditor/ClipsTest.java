@@ -49,4 +49,27 @@ public class ClipsTest {
   Assert.assertEquals(10000,l.get(2)[0]);Assert.assertEquals(13000,l.get(2)[1]);
   Assert.assertEquals(15000,l.get(3)[0]);Assert.assertEquals(18000,l.get(3)[1]);
  }
+ /** Each piece of the project carries the volume of the clip it came from. */
+ @Test public void piecesCarryTheirClipsVolume(){
+  Clips.Clip a=new Clips.Clip(android.net.Uri.parse("file:///a.mp4"),4000,"a");
+  Assert.assertEquals("a new clip is full volume",2,a.vol);
+  a.vol=0;
+  Assert.assertEquals("the old two-argument piece stays at full volume",2,new Clips.Seg(android.net.Uri.parse("file:///a.mp4"),0,1000).vol);
+  Assert.assertEquals("a piece carries its clip volume",0,new Clips.Seg(android.net.Uri.parse("file:///a.mp4"),0,1000,a.vol).vol);
+ }
+
+ /** A clip with its own volume is saved with the project, even when it is the only clip. */
+ @Test public void clipVolumeIsSavedWithTheProject(){
+  MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+  a.clips.clear();
+  a.clips.add(new Clips.Clip(android.net.Uri.parse("file:///x.mp4"),8000,"a"));
+  Assert.assertEquals(2,a.clipVolumeOf(0));
+  Assert.assertFalse("full volume everywhere needs no saved clip list",a.anyClipVolume());
+  a.setClipVolume(1);
+  Assert.assertEquals(1,a.clipVolumeOf(0));
+  Assert.assertTrue("a clip with its own volume must force the clip list to be saved",a.anyClipVolume());
+  Assert.assertTrue("the saved clip list must hold the volume",a.clipsJson().contains("\"vol\":1"));
+  a.setClipVolume(2);
+  Assert.assertFalse("back to full volume",a.anyClipVolume());
+ }
 }

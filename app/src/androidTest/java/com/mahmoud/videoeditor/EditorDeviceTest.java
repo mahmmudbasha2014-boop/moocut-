@@ -870,6 +870,52 @@ public class EditorDeviceTest {
  }
 
  /** Picks a list of videos through the real pick result and waits for the clips to open. */
+ /** The open clip's own volume reaches the exported file: mute removes the sound. */
+ @Test public void mutingTheOpenClipRemovesTheSoundFromTheExport() throws Exception {
+  final File a=stage("h264_aac.mp4");
+  Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"clip_muted.mp4");out.delete();
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   s.onActivity((MainActivity x)->{x.setClipVolume(0);Assert.assertEquals("clip volume must be mute",0,x.clipVolumeOf(0));});
+   Thread.sleep(500);
+   shot("ui_clip_volume_mute.png");
+   saveExport(s,out);
+   Assert.assertFalse("a muted clip must export with no audio track",hasAudio(out));
+  }
+ }
+
+ /** Half volume keeps the audio track and does not break the export. */
+ @Test public void halfVolumeClipStillExportsItsSound() throws Exception {
+  final File a=stage("h264_aac.mp4");
+  Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"clip_half.mp4");out.delete();
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   s.onActivity((MainActivity x)->{x.setClipVolume(1);Assert.assertEquals("clip volume must be half",1,x.clipVolumeOf(0));});
+   Thread.sleep(500);
+   saveExport(s,out);
+   Assert.assertTrue("half volume must keep the audio track",hasAudio(out));
+  }
+ }
+
+ /** Volume is per clip: muting the first clip must not silence the second one. */
+ @Test public void mutingOneClipKeepsTheOtherClipsSound() throws Exception {
+  final File a=stage("h264_aac.mp4"),b=stage("odd_dims.mp4");
+  Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"clips_one_muted.mp4");out.delete();
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   s.onActivity((MainActivity x)->{x.openClipForTest(0);x.setClipVolume(0);Assert.assertEquals(0,x.clipVolumeOf(0));Assert.assertEquals("the other clip keeps its own volume",2,x.clipVolumeOf(1));});
+   Thread.sleep(800);
+   saveExport(s,out);
+   Assert.assertTrue("the second clip's sound must survive muting the first one",hasAudio(out));
+  }
+ }
+
  private void pickClips(ActivityScenario<MainActivity> s,final java.util.ArrayList<Uri> uris) throws Exception {
   Thread.sleep(1500);
   s.onActivity((MainActivity x)->{android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});
@@ -900,6 +946,13 @@ public class EditorDeviceTest {
   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
   Thread.sleep(1200);
   Assert.assertTrue("saved file is empty",out.length()>2000);
+ }
+ private static boolean hasAudio(File f) throws Exception {
+  android.media.MediaExtractor ex=new android.media.MediaExtractor();
+  ex.setDataSource(f.getAbsolutePath());
+  boolean found=false;
+  for(int i=0;i<ex.getTrackCount();i++){String m=ex.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME);if(m!=null&&m.startsWith("audio/")){found=true;break;}}
+  ex.release();return found;
  }
  private static long durationOf(File f) throws Exception {
   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
