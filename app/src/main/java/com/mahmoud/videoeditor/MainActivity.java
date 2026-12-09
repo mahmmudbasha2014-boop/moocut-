@@ -775,24 +775,21 @@ public class MainActivity extends Activity {
    if(opacityPct<100){float opa=Math.max(0,opacityPct)/100f;effects.add(new androidx.media3.effect.RgbAdjustment.Builder().setRedScale(opa).setGreenScale(opa).setBlueScale(opa).build());}
    if(bgSwitch!=null&&bgSwitch.isChecked()){float[][] bgKeys={{0.129f,0.722f,0.2f},{0.1f,0.35f,0.85f},{0.95f,0.95f,0.95f},{0.03f,0.03f,0.03f}};int bk=Math.max(0,Math.min(3,bgColorSpin==null?0:bgColorSpin.getSelectedItemPosition()));float btol=Math.max(2,bgTolBar==null?35:bgTolBar.getProgress())/100f;effects.add(new ChromaKeyEffect(bgKeys[bk],btol));}
    android.graphics.Typeface face=android.graphics.Typeface.DEFAULT;int f=fontPicker.getSelectedItemPosition();if(f>0)face=android.graphics.Typeface.createFromAsset(getAssets(),"fonts/"+fontFiles[f-1]);CaptionStyles.Preset capStyle=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];android.graphics.Typeface capFace=f>0?face:faceFor(capStyle.font);
+   final java.util.List<Clips.Seg> segs=projectSegs();
    java.util.List<androidx.media3.effect.TextureOverlay> overlays=new java.util.ArrayList<>();
    if(cutout!=null)overlays.add(cutout);
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<Clips.Seg> sgs=projectSegs();for(int q=0;q<sgs.size();q++){cum+=(long)(sgs.get(q).lengthMs()*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
    if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
-   if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(cues,capFace,capStyle));
+   if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(),capFace,capStyle));
    if(titleRange!=null){int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0,-0.76f};
     CaptionOverlay.Style style=new CaptionOverlay.Style(sizes[titleSize.getSelectedItemPosition()],colors[titleColor.getSelectedItemPosition()],titleBackground.isChecked(),places[titlePosition.getSelectedItemPosition()]);
     overlays.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(titleRange.startMs,titleRange.endMs,heading)),face,style));
    }
    if(!overlays.isEmpty())effects.add(new androidx.media3.effect.OverlayEffect(overlays));
-   java.util.List<Clips.Seg> segs=projectSegs();
     boolean anyHoles=false,reord=false;
     for(Clips.Clip cc:clips){if(!cc.holes.isEmpty())anyHoles=true;if(cc.reordered())reord=true;}
     if(segs.isEmpty()){cancelExport();status.setText("مفيش حاجة تتصدّر: المقاطع متشالة أو مقصوصة لصفر. رجّع مقطع أو وسّع القص.");return;}
-    if(anyHoles&&!cues.isEmpty()){cancelExport();status.setText("الحذف من الوسط مش شغال مع الكابشن لسه. شيل الكابشن أو رجّع الحذف.");return;}
-    if(clips.size()>1&&!cues.isEmpty()){cancelExport();status.setText("الكابشن مش شغال مع أكتر من مقطع لسه. سيبه على مقطع واحد أو شيل الكابشن.");return;}
-    if(reord&&!cues.isEmpty()){cancelExport();status.setText("تغيير ترتيب الأجزاء مش شغال مع الكابشن لسه.");return;}
     if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f){
      java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
      java.util.List<androidx.media3.effect.TextureOverlay> compOverlays=new java.util.ArrayList<>();
@@ -823,6 +820,15 @@ public class MainActivity extends Activity {
     }else{
     transformer.start(new EditedMediaItem.Builder(item).setRemoveAudio(eff0==0f).setEffects(new Effects(audio,withFrameDrop(effects))).build(),output.getAbsolutePath());handler.post(progressTick);}
   }catch(Exception e){lastExportError="start "+e;cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
+ }
+ /** The open clip's captions, moved to where that clip lands in the exported file. */
+ private java.util.List<CaptionOverlay.Cue> exportCues(){
+  java.util.ArrayList<CaptionOverlay.Cue> out=new java.util.ArrayList<>();
+  if(cues.isEmpty()||captionStart<0)return new java.util.ArrayList<>(cues);
+  java.util.ArrayList<long[]> in=new java.util.ArrayList<>();
+  for(CaptionOverlay.Cue c:cues)in.add(new long[]{c.startMs,c.endMs});
+  for(long[] w:Clips.exportCueWindows(clips,clipSel,captionStart,in))out.add(new CaptionOverlay.Cue(w[0],w[1],cues.get((int)w[2]).text));
+  return out;
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
  private void discardOutput(){save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}

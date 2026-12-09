@@ -916,6 +916,37 @@ public class EditorDeviceTest {
   }
  }
 
+ /** A caption on the second clip must land on the second clip in the exported file, not at 0 s. */
+ @Test public void captionsReachTheSecondClipOfAProject() throws Exception {
+  final File a=stage("red_blue.mp4"),b=stage("green_bg.mp4");
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"clips_captioned.mp4");out.delete();
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   s.onActivity((MainActivity x)->{x.openClipForTest(1);});
+   Thread.sleep(1500);
+   s.onActivity((MainActivity x)->{try{
+    java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(x);
+    long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
+    java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
+    java.util.List<CaptionOverlay.Cue> l=new java.util.ArrayList<>();l.add(new CaptionOverlay.Cue(500,1500,"اختبار الكابشن"));cf.set(x,l);
+    java.lang.reflect.Field f1=MainActivity.class.getDeclaredField("captionStart");f1.setAccessible(true);f1.setLong(x,st);
+    java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("captionEnd");f2.setAccessible(true);f2.setLong(x,en);
+    java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("captionReview");rf.setAccessible(true);((android.widget.EditText)rf.get(x)).setText("اختبار الكابشن");
+   }catch(Exception e){throw new RuntimeException(e);}});
+   Thread.sleep(400);
+   saveExport(s,out);
+   Assert.assertEquals("both clips must be in the file: 4 s + 3 s",7000,durationOf(out),900);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap before=r.getFrameAtTime(4200000,MediaMetadataRetriever.OPTION_CLOSEST);
+   android.graphics.Bitmap inside=r.getFrameAtTime(5000000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
+   Assert.assertNotNull(before);Assert.assertNotNull(inside);
+   int bb=brightCount(before),bi=brightCount(inside);
+   Assert.assertTrue("the caption must be absent at 4.2 s (bright "+bb+") and present at 5.0 s (bright "+bi+")",bi>bb+60);
+  }
+ }
+
  private void pickClips(ActivityScenario<MainActivity> s,final java.util.ArrayList<Uri> uris) throws Exception {
   Thread.sleep(1500);
   s.onActivity((MainActivity x)->{android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});

@@ -64,6 +64,32 @@ final class Clips {
     return out;
   }
 
+  /**
+   * Places one clip's captions on the exported timeline. A cue is timed relative to captionStart in
+   * that clip's own source time; the export lays every clip's pieces one after another, so a cue that
+   * falls inside a piece moves by everything exported before that piece. Returns {startMs,endMs,cueIndex}
+   * triples in export time, in order; cues outside the clip's kept pieces are dropped.
+   */
+  static List<long[]> exportCueWindows(List<Clip> clips, int clipIndex, long captionStart, List<long[]> cues) {
+    ArrayList<long[]> out = new ArrayList<>();
+    if (captionStart < 0 || clipIndex < 0 || clipIndex >= clips.size()) return out;
+    long off = 0;
+    for (int ci = 0; ci < clips.size(); ci++) {
+      for (long[] sg : clips.get(ci).segments()) {
+        if (ci == clipIndex) {
+          for (int i = 0; i < cues.size(); i++) {
+            long a = captionStart + cues.get(i)[0], b = captionStart + cues.get(i)[1];
+            long s = Math.max(a, sg[0]), e = Math.min(b, sg[1]);
+            if (e > s) out.add(new long[] {off + (s - sg[0]), off + (e - sg[0]), i});
+          }
+        }
+        off += sg[1] - sg[0];
+      }
+    }
+    out.sort((x, y) -> Long.compare(x[0], y[0]));
+    return out;
+  }
+
   static long total(List<Clip> clips) { long t = 0; for (Clip c : clips) t += c.lengthMs(); return t; }
 
   private Clips() {}

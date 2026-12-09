@@ -38,6 +38,31 @@ public class ClipsTest {
   java.util.Collections.reverse(java.util.Arrays.asList(a,b));
   Assert.assertEquals(6000,Clips.total(java.util.Arrays.asList(b,a)));
  }
+ /** A clip's captions move to wherever that clip lands in the exported file, and skip deleted middles. */
+ @Test public void captionsMoveToTheirPlaceInTheExportedFile(){
+  Clips.Clip a=new Clips.Clip(android.net.Uri.parse("file:///a.mp4"),4000,"a");
+  Clips.Clip b=new Clips.Clip(android.net.Uri.parse("file:///b.mp4"),3000,"b");
+  b.inMs=500;b.outMs=2500;
+  java.util.List<Clips.Clip> clips=java.util.Arrays.asList(a,b);
+  java.util.ArrayList<long[]> cues=new java.util.ArrayList<>();
+  cues.add(new long[]{0,1000});
+  java.util.List<long[]> w=Clips.exportCueWindows(clips,1,500,cues);
+  Assert.assertEquals(1,w.size());
+  Assert.assertEquals("the first clip is 4 s long, so the cue starts at 4 s in the exported file",4000,w.get(0)[0]);
+  Assert.assertEquals(5000,w.get(0)[1]);
+  Assert.assertEquals(0,w.get(0)[2]);
+  // deleting a middle part of the caption clip splits the cue in two, each part where it plays.
+  b.holes.add(new long[]{1200,1600});
+  cues.clear();cues.add(new long[]{0,2000});
+  w=Clips.exportCueWindows(clips,1,500,cues);
+  Assert.assertEquals(2,w.size());
+  Assert.assertEquals(4000,w.get(0)[0]);Assert.assertEquals(4700,w.get(0)[1]);
+  Assert.assertEquals(4700,w.get(1)[0]);Assert.assertEquals(5600,w.get(1)[1]);
+  // a cue that belongs to the other clip is not touched by the second clip's cut.
+  w=Clips.exportCueWindows(clips,0,0,cues);
+  Assert.assertEquals(1,w.size());Assert.assertEquals(0,w.get(0)[0]);Assert.assertEquals(2000,w.get(0)[1]);
+ }
+
  @Test public void segmentsFollowSplitsHolesAndOrder(){
   java.util.ArrayList<Long> splits=new java.util.ArrayList<>(java.util.Arrays.asList(10000L,18000L));
   java.util.ArrayList<long[]> holes=new java.util.ArrayList<>();holes.add(new long[]{13000,15000});
