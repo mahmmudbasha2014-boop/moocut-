@@ -193,3 +193,12 @@ was deleted.
   cert 389aedd4 (same key as every shipped build). Private Drive file 1VwuXjG0Kyjm7mtywRbixQkA70W4t2l9r.
 - Known limitation: a source under 24 fps cannot take a speed change (media3 1.5.1 stalls the video pipeline).
   The app now says so instead of failing with 7002.
+
+## 0.22.2 (11 Dec) — clearer export errors, better two-pass quality
+- Export failures now show the reason for the codes we actually see: 1001 audio/sequence mismatch,
+  7002 encode stall, 7003 cannot write, 1003 unreadable source. `ExportHints` is a pure class with host tests.
+- A two-pass export encodes the video twice, so pass 1 now renders at 12 Mbps and the final file does not
+  inherit the first pass's compression loss.
+- Verified: device tests 52/52 (API 33), host tests 40 pass / 1 skipped, verify-apk install Success and cold
+  launch ok, no crash lines. APK moocut-0.22.2.apk, sha256
+  6d2d86bb29772396a9e5167d129c36e0db328e6dbe2cea1aa483bfe2989d19b3, cert 389aedd4.
