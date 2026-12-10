@@ -758,6 +758,8 @@ public class MainActivity extends Activity {
    // media3's speed effect stalls the encoder (muxer error 7002) whenever an overlay shares the export. So a caption or title with a speed change is exported in two passes: pass 1 draws everything at 1x, pass 2 only changes the speed of that finished file.
    final boolean twoPass=userSp!=1f&&(!cues.isEmpty()||titleRange!=null);
    final float sp=twoPass?1f:userSp;pass2Speed=twoPass?userSp:0f;pass1Out=null;
+   // Pass 1 always renders at 30 fps when two passes are used: the speed effect in pass 2 needs a steady frame rate, and a 15 fps source stalls the pipeline the same way.
+   if(twoPass)exportFps=30;
    androidx.media3.common.audio.SpeedProvider prov=null;
    if(sp!=1f){
     prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};

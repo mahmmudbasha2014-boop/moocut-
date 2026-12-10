@@ -1025,6 +1025,36 @@ public class EditorDeviceTest {
  }
 
  /** The timeline shows the playhead time in a bubble and the selected length as text. */
+ /** Same feature on a normal 30 fps source: captions and a speed change must export in one go. */
+ @Test public void captionsAndSpeedOnThirtyFpsSource() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"fast_captioned30.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{try{
+    java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(a);
+    long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
+    java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
+    java.util.List<CaptionOverlay.Cue> l=new java.util.ArrayList<>();l.add(new CaptionOverlay.Cue(st+1000,st+2000,"اختبار الكابشن"));cf.set(a,l);
+    java.lang.reflect.Field f1=MainActivity.class.getDeclaredField("captionStart");f1.setAccessible(true);f1.setLong(a,st);
+    java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("captionEnd");f2.setAccessible(true);f2.setLong(a,en);
+    java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("captionReview");rf.setAccessible(true);((android.widget.EditText)rf.get(a)).setText("اختبار الكابشن");
+    java.lang.reflect.Field sf=MainActivity.class.getDeclaredField("speedSpin");sf.setAccessible(true);((android.widget.Spinner)sf.get(a)).setSelection(3);
+   }catch(Exception e){throw new RuntimeException(e);}});
+   Thread.sleep(600);
+   saveExport(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long d2=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   Assert.assertTrue("2x speed on a 6 s clip should be about 3 s, got "+d2,d2>2200&&d2<3800);
+  }
+ }
+
  @Test public void timelineShowsPlayheadTimeAndSelection() throws Exception {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
