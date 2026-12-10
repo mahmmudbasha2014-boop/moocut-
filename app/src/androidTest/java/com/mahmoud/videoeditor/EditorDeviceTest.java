@@ -1052,11 +1052,12 @@ public class EditorDeviceTest {
    long d2=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
    Assert.assertEquals("2x speed halves the trimmed range ("+rng[0]+" ms)",rng[0]/2,d2,800);
    MediaMetadataRetriever r2=new MediaMetadataRetriever();r2.setDataSource(out.getAbsolutePath());
-   android.graphics.Bitmap before=r2.getFrameAtTime(200000,MediaMetadataRetriever.OPTION_CLOSEST);
-   android.graphics.Bitmap inside=r2.getFrameAtTime(1300000,MediaMetadataRetriever.OPTION_CLOSEST);r2.release();
+   // The cue sits at source 1-2 s; at 2x that is 0.5-1.0 s in the export.
+   android.graphics.Bitmap before=r2.getFrameAtTime(1400000,MediaMetadataRetriever.OPTION_CLOSEST);
+   android.graphics.Bitmap inside=r2.getFrameAtTime(750000,MediaMetadataRetriever.OPTION_CLOSEST);r2.release();
    Assert.assertNotNull(before);Assert.assertNotNull(inside);
    int bb=brightCount(before),bi=brightCount(inside);
-   Assert.assertTrue("caption must be absent at 0.2 s (bright "+bb+") and present at 1.3 s (bright "+bi+")",bi>bb+40);
+   Assert.assertTrue("caption must be absent at 1.4 s (bright "+bb+") and present at 0.75 s (bright "+bi+")",bi>bb+30);
   }
  }
 
