@@ -780,10 +780,12 @@ public class MainActivity extends Activity {
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<Clips.Seg> sgs=projectSegs();for(int q=0;q<sgs.size();q++){cum+=(long)(sgs.get(q).lengthMs()*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
    if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
-   if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(),capFace,capStyle));
-   if(titleRange!=null){int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0,-0.76f};
+   StyledCaptionOverlay capOverlay=null;CaptionOverlay titleOverlay=null;
+   if(!cues.isEmpty()){capOverlay=new StyledCaptionOverlay(exportCues(),capFace,capStyle);overlays.add(capOverlay);}
+   int[] titleColors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] titleSizes={0.8f,1.2f,1.7f},titlePlaces={0.76f,0,-0.76f};
+   if(titleRange!=null){int[] colors=titleColors;float[] sizes=titleSizes,places=titlePlaces;
     CaptionOverlay.Style style=new CaptionOverlay.Style(sizes[titleSize.getSelectedItemPosition()],colors[titleColor.getSelectedItemPosition()],titleBackground.isChecked(),places[titlePosition.getSelectedItemPosition()]);
-    overlays.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(titleRange.startMs,titleRange.endMs,heading)),face,style));
+    titleOverlay=new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(titleRange.startMs,titleRange.endMs,heading)),face,style);overlays.add(titleOverlay);
    }
    if(!overlays.isEmpty())effects.add(new androidx.media3.effect.OverlayEffect(overlays));
     boolean anyHoles=false,reord=false;
@@ -794,7 +796,13 @@ public class MainActivity extends Activity {
      java.util.List<androidx.media3.effect.TextureOverlay> compOverlays=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.Effect> itemEffects=new java.util.ArrayList<>(effects);
      if(!overlays.isEmpty())itemEffects.remove(itemEffects.size()-1);
-     compOverlays.addAll(overlays);
+     // With a speed change the caption and the title are drawn on each piece before the speed effect runs:
+     // a composition-level overlay next to the speed effect makes the muxer fail (7002).
+     boolean perItemText=sp!=1f&&(capOverlay!=null||titleOverlay!=null);
+     for(androidx.media3.effect.TextureOverlay o:overlays){if(perItemText&&(o==capOverlay||o==titleOverlay))continue;compOverlays.add(o);}
+     java.util.ArrayList<Integer> segOwner=new java.util.ArrayList<>();
+     if(perItemText)for(int ci2=0;ci2<clips.size();ci2++)for(long[] sg2:clips.get(ci2).segments())segOwner.add(ci2);
+     int segNo=0;
      for(Clips.Seg sg:segs){
       java.util.List<androidx.media3.common.audio.AudioProcessor> au=new java.util.ArrayList<>();
       int cv=Math.max(0,Math.min(3,sg.vol));float eff=vols[cv]*vols[vi];
@@ -802,7 +810,15 @@ public class MainActivity extends Activity {
       float gain=eff==0f?0.0001f:eff;
       if(gain!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(gain));au.add(mx);}
       MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
-      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(false).setEffects(new Effects(au,itemEffects)).build());
+      java.util.List<androidx.media3.common.Effect> ie=itemEffects;
+      if(perItemText&&segNo<segOwner.size()&&segOwner.get(segNo)==clipSel){
+       java.util.List<androidx.media3.effect.TextureOverlay> io=new java.util.ArrayList<>();
+       if(capOverlay!=null){java.util.List<CaptionOverlay.Cue> pc=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:cues){long a0=captionStart+c.startMs,b0=captionStart+c.endMs;long s0=Math.max(a0,sg.a),e0=Math.min(b0,sg.b);if(e0>s0)pc.add(new CaptionOverlay.Cue(s0-sg.a,e0-sg.a,c.text));}if(!pc.isEmpty())io.add(new StyledCaptionOverlay(pc,capFace,capStyle));}
+       if(titleOverlay!=null){long a0=r.startMs+titleRange.startMs,b0=r.startMs+titleRange.endMs;long s0=Math.max(a0,sg.a),e0=Math.min(b0,sg.b);if(e0>s0){CaptionOverlay.Style ts2=new CaptionOverlay.Style(titleSizes[titleSize.getSelectedItemPosition()],titleColors[titleColor.getSelectedItemPosition()],titleBackground.isChecked(),titlePlaces[titlePosition.getSelectedItemPosition()]);io.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(s0-sg.a,e0-sg.a,heading)),face,ts2));}}
+       if(!io.isEmpty()){ie=new java.util.ArrayList<>(itemEffects);ie.add(new androidx.media3.effect.OverlayEffect(io));}
+      }
+      segNo++;
+      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(false).setEffects(new Effects(au,ie)).build());
      }
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
      java.util.List<androidx.media3.common.Effect> compEffects=new java.util.ArrayList<>();
