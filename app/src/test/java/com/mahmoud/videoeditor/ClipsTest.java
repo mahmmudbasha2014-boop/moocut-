@@ -63,24 +63,6 @@ public class ClipsTest {
   Assert.assertEquals(1,w.size());Assert.assertEquals(0,w.get(0)[0]);Assert.assertEquals(2000,w.get(0)[1]);
  }
 
- /** At 2x the exported file is half as long, so a caption must move to half its time too. */
- @Test public void captionsFollowTheSpeedChange(){
-  Clips.Clip a=new Clips.Clip(android.net.Uri.parse("file:///a.mp4"),4000,"a");
-  Clips.Clip b=new Clips.Clip(android.net.Uri.parse("file:///b.mp4"),3000,"b");
-  java.util.List<Clips.Clip> clips=java.util.Arrays.asList(a,b);
-  java.util.ArrayList<long[]> cues=new java.util.ArrayList<>();
-  cues.add(new long[]{2000,3000});
-  java.util.List<long[]> w=Clips.exportCueWindows(clips,1,0,cues,2f);
-  Assert.assertEquals(1,w.size());
-  Assert.assertEquals("4 s of first clip at 2x = 2 s, then 1 s into the second clip",3000,w.get(0)[0]);
-  Assert.assertEquals(3500,w.get(0)[1]);
-  // half speed stretches everything instead of squeezing it
-  w=Clips.exportCueWindows(clips,1,0,cues,0.5f);
-  Assert.assertEquals(1,w.size());
-  Assert.assertEquals("4 s at half speed = 8 s, then the cue 2 s into the second clip = 4 s more",12000,w.get(0)[0]);
-  Assert.assertEquals(14000,w.get(0)[1]);
- }
-
  @Test public void segmentsFollowSplitsHolesAndOrder(){
   java.util.ArrayList<Long> splits=new java.util.ArrayList<>(java.util.Arrays.asList(10000L,18000L));
   java.util.ArrayList<long[]> holes=new java.util.ArrayList<>();holes.add(new long[]{13000,15000});

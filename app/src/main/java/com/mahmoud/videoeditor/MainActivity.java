@@ -780,10 +780,10 @@ public class MainActivity extends Activity {
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<Clips.Seg> sgs=projectSegs();for(int q=0;q<sgs.size();q++){cum+=(long)(sgs.get(q).lengthMs()*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
    if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
-   if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(sp),capFace,capStyle));
+   if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(),capFace,capStyle));
    if(titleRange!=null){int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0,-0.76f};
     CaptionOverlay.Style style=new CaptionOverlay.Style(sizes[titleSize.getSelectedItemPosition()],colors[titleColor.getSelectedItemPosition()],titleBackground.isChecked(),places[titlePosition.getSelectedItemPosition()]);
-    overlays.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(Math.round(titleRange.startMs/sp),Math.round(titleRange.endMs/sp),heading)),face,style));
+    overlays.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(titleRange.startMs,titleRange.endMs,heading)),face,style));
    }
    if(!overlays.isEmpty())effects.add(new androidx.media3.effect.OverlayEffect(overlays));
     boolean anyHoles=false,reord=false;
@@ -807,8 +807,10 @@ public class MainActivity extends Activity {
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
      java.util.List<androidx.media3.common.Effect> compEffects=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.audio.AudioProcessor> compAudio=new java.util.ArrayList<>();
-     if(prov!=null){android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);compAudio.add(cpr.first);compEffects.add(cpr.second);}
+     // The overlay goes first and the speed change last: drawn in source time the captions land in the right
+     // place, and a composition overlay placed after the speed effect makes the muxer fail (7002).
      if(!compOverlays.isEmpty())compEffects.add(new androidx.media3.effect.OverlayEffect(compOverlays));
+     if(prov!=null){android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);compAudio.add(cpr.first);compEffects.add(cpr.second);}
      java.util.List<androidx.media3.transformer.EditedMediaItemSequence> seqs=new java.util.ArrayList<>();seqs.add(seq);
      if(music!=null){long totalMs=0;for(Clips.Seg sg0:segs)totalMs+=sg0.lengthMs();long md=totalMs;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
       long outMs=Math.max(200,(long)(totalMs/sp));long endMs=Math.max(200,Math.min(totalMs,md));float[] mv={0.25f,0.5f,1f};java.util.List<androidx.media3.common.audio.AudioProcessor> mau=new java.util.ArrayList<>();
@@ -821,12 +823,12 @@ public class MainActivity extends Activity {
   }catch(Exception e){lastExportError="start "+e;cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
  }
  /** The open clip's captions, moved to where that clip lands in the exported file. */
- private java.util.List<CaptionOverlay.Cue> exportCues(float speed){
+ private java.util.List<CaptionOverlay.Cue> exportCues(){
   java.util.ArrayList<CaptionOverlay.Cue> out=new java.util.ArrayList<>();
   if(cues.isEmpty()||captionStart<0)return new java.util.ArrayList<>(cues);
   java.util.ArrayList<long[]> in=new java.util.ArrayList<>();
   for(CaptionOverlay.Cue c:cues)in.add(new long[]{c.startMs,c.endMs});
-  for(long[] w:Clips.exportCueWindows(clips,clipSel,captionStart,in,speed))out.add(new CaptionOverlay.Cue(w[0],w[1],cues.get((int)w[2]).text));
+  for(long[] w:Clips.exportCueWindows(clips,clipSel,captionStart,in))out.add(new CaptionOverlay.Cue(w[0],w[1],cues.get((int)w[2]).text));
   return out;
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
