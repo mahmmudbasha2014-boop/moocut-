@@ -71,19 +71,28 @@ final class Clips {
    * triples in export time, in order; cues outside the clip's kept pieces are dropped.
    */
   static List<long[]> exportCueWindows(List<Clip> clips, int clipIndex, long captionStart, List<long[]> cues) {
+    return exportCueWindows(clips, clipIndex, captionStart, cues, 1f);
+  }
+
+  /**
+   * The same placement at a playback speed: the exported file plays every piece at `speed`, so a piece
+   * that is L ms of source takes L/speed ms of the file and every cue moves with it.
+   */
+  static List<long[]> exportCueWindows(List<Clip> clips, int clipIndex, long captionStart, List<long[]> cues, float speed) {
     ArrayList<long[]> out = new ArrayList<>();
     if (captionStart < 0 || clipIndex < 0 || clipIndex >= clips.size()) return out;
-    long off = 0;
+    if (!(speed > 0.01f)) speed = 1f;
+    double off = 0;
     for (int ci = 0; ci < clips.size(); ci++) {
       for (long[] sg : clips.get(ci).segments()) {
         if (ci == clipIndex) {
           for (int i = 0; i < cues.size(); i++) {
             long a = captionStart + cues.get(i)[0], b = captionStart + cues.get(i)[1];
             long s = Math.max(a, sg[0]), e = Math.min(b, sg[1]);
-            if (e > s) out.add(new long[] {off + (s - sg[0]), off + (e - sg[0]), i});
+            if (e > s) out.add(new long[] {Math.round(off + (s - sg[0]) / speed), Math.round(off + (e - sg[0]) / speed), i});
           }
         }
-        off += sg[1] - sg[0];
+        off += (sg[1] - sg[0]) / speed;
       }
     }
     out.sort((x, y) -> Long.compare(x[0], y[0]));

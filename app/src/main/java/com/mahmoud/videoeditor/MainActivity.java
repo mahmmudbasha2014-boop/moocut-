@@ -343,7 +343,7 @@ public class MainActivity extends Activity {
   int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.CLIPS,12},{ToolIcon.TEMPLATES,11},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8},{ToolIcon.ALPHA,9},{ToolIcon.BG,10},{ToolIcon.SPEED,5},{ToolIcon.AUDIO,7},{ToolIcon.FRAME,6},{ToolIcon.EXPORT,4}};
   String[] names={"قص","مقاطع","قوالب","كابشن","نص","فلتر","ماسك","شفافية","إزالة خلفية","سرعة","صوت","أبعاد","تصدير"};
   toolBtns=new ToolIcon[specs.length];for(int n=0;n<specs.length;n++){final ToolIcon t=new ToolIcon(this,specs[n][0],names[n],specs[n][1]);toolBtns[n]=t;t.setOnClickListener(v->{if(t.available()){if(t.kind==ToolIcon.TRIM&&panels[0].getVisibility()==View.VISIBLE&&source!=null&&duration>0)splitHere();else showPanel(t.panel);}else status.setText(t.label+": لسه مش شغالة في moocut. هتتضاف بعدين، ومش هتظهر كأنها شغالة قبل كده.");});tools.addView(t);}
- speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"٠٫٥×","١×","١٫٥×","٢×"});speedSpin.setSelection(1);panels[5].addView(text("مع السرعة مش بنقدر نضيف كابشن أو عنوان لسه. الصوت بيتغير مع السرعة. لازم تجربة على موبايلك.",13,0xff94a3b8));
+ speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"٠٫٥×","١×","١٫٥×","٢×"});speedSpin.setSelection(1);panels[5].addView(text("السرعة بتطبق على المشروع كله، والكابشن والعنوان بيمشوا معاها (التوقيت بيتحسب على السرعة الجديدة). الصوت بيتغير مع السرعة كمان.",13,0xff94a3b8));
  volSpin=setting(panels[7],"مستوى الصوت",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});volSpin.setSelection(2);panels[7].addView(text("بيتطبّق على الملف المُصدَّر. مفيش معاينة للصوت المعدّل.",13,0xff94a3b8));
  clipVolSpin=setting(panels[7],"صوت المقطع المفتوح",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});clipVolSpin.setSelection(2);
  clipVolSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(syncingClipVol)return;setClipVolume(pos);status.setText("صوت المقطع "+(clipSel+1)+" بقى «"+CLIP_VOLS[pos]+"». بيتطبق في الملف المُصدَّر، والمعاينة بتسمّعك الكتم والنص بس.");}});
@@ -755,7 +755,6 @@ public class MainActivity extends Activity {
    int[] heights={480,720,1080};effects.add(androidx.media3.effect.Presentation.createForHeight(heights[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
    java.util.List<androidx.media3.common.audio.AudioProcessor> audio=new java.util.ArrayList<>();
    float[] speeds={0.5f,1f,1.5f,2f};final float sp=speeds[speedSpin.getSelectedItemPosition()];
-   if(sp!=1f&&(!cues.isEmpty()||titleRange!=null)){cancelExport();status.setText("الكابشن والعنوان مش مدعومين مع تغيير السرعة لسه. رجّع السرعة ١× أو شيلهم.");return;}
    androidx.media3.common.audio.SpeedProvider prov=null;
    if(sp!=1f){
     prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
@@ -781,10 +780,10 @@ public class MainActivity extends Activity {
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<Clips.Seg> sgs=projectSegs();for(int q=0;q<sgs.size();q++){cum+=(long)(sgs.get(q).lengthMs()*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
    if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
-   if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(),capFace,capStyle));
+   if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(sp),capFace,capStyle));
    if(titleRange!=null){int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0,-0.76f};
     CaptionOverlay.Style style=new CaptionOverlay.Style(sizes[titleSize.getSelectedItemPosition()],colors[titleColor.getSelectedItemPosition()],titleBackground.isChecked(),places[titlePosition.getSelectedItemPosition()]);
-    overlays.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(titleRange.startMs,titleRange.endMs,heading)),face,style));
+    overlays.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(Math.round(titleRange.startMs/sp),Math.round(titleRange.endMs/sp),heading)),face,style));
    }
    if(!overlays.isEmpty())effects.add(new androidx.media3.effect.OverlayEffect(overlays));
     boolean anyHoles=false,reord=false;
@@ -822,12 +821,12 @@ public class MainActivity extends Activity {
   }catch(Exception e){lastExportError="start "+e;cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
  }
  /** The open clip's captions, moved to where that clip lands in the exported file. */
- private java.util.List<CaptionOverlay.Cue> exportCues(){
+ private java.util.List<CaptionOverlay.Cue> exportCues(float speed){
   java.util.ArrayList<CaptionOverlay.Cue> out=new java.util.ArrayList<>();
   if(cues.isEmpty()||captionStart<0)return new java.util.ArrayList<>(cues);
   java.util.ArrayList<long[]> in=new java.util.ArrayList<>();
   for(CaptionOverlay.Cue c:cues)in.add(new long[]{c.startMs,c.endMs});
-  for(long[] w:Clips.exportCueWindows(clips,clipSel,captionStart,in))out.add(new CaptionOverlay.Cue(w[0],w[1],cues.get((int)w[2]).text));
+  for(long[] w:Clips.exportCueWindows(clips,clipSel,captionStart,in,speed))out.add(new CaptionOverlay.Cue(w[0],w[1],cues.get((int)w[2]).text));
   return out;
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
