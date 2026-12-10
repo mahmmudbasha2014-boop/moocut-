@@ -843,7 +843,12 @@ public class MainActivity extends Activity {
    android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);
    java.util.List<androidx.media3.common.audio.AudioProcessor> ca=new java.util.ArrayList<>();ca.add(cpr.first);
    java.util.List<androidx.media3.common.Effect> ce=new java.util.ArrayList<>();ce.add(cpr.second);
-   EditedMediaItem em=new EditedMediaItem.Builder(new MediaItem.Builder().setUri(Uri.fromFile(in)).build()).build();
+   // The speed effect needs a sized GL output (Presentation) in the pipeline; without it the video
+   // pipeline stalls after one frame and the muxer fails (7002). This mirrors the normal speed export.
+   int[] hs={480,720,1080};
+   java.util.List<androidx.media3.common.Effect> ie=new java.util.ArrayList<>();
+   ie.add(androidx.media3.effect.Presentation.createForHeight(hs[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
+   EditedMediaItem em=new EditedMediaItem.Builder(new MediaItem.Builder().setUri(Uri.fromFile(in)).build()).setRemoveAudio(false).setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),ie)).build();
    java.util.List<androidx.media3.transformer.EditedMediaItemSequence> sq=new java.util.ArrayList<>();sq.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(em).build());
    transformer=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).addListener(l).build();
    pass1Out=in;output=out2;
