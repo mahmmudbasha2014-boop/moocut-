@@ -184,3 +184,12 @@ was deleted.
 - Speed on a source under 24 fps is refused with a clear Arabic message instead of a 20 s hang and 7002.
   Device test `lowFrameRateRefusesSpeedWithAClearMessage` covers it. `fpsOf()` reads KEY_FRAME_RATE.
 - Host tests 37 pass, 1 skipped.
+- Verified build: CI run 48659186457 attempt 2, 52/52 device tests on the API 33 emulator, including
+  `captionsAndSpeedOnThirtyFpsSource` (export halves the trimmed range and the caption changes the frame at
+  0.75 s compared with the same project exported without captions) and
+  `lowFrameRateRefusesSpeedWithAClearMessage`. verify-apk run 48662681247: install Success, cold launch ok,
+  no crash lines, screenshot shows the home screen.
+- APK: moocut-0.22.1.apk, 25,199,337 bytes, sha256 3175e387f6ca714e3f97a9e388c2d42782c9be6ffb11f8ec984bd8a34d982b52,
+  cert 389aedd4 (same key as every shipped build). Private Drive file 1VwuXjG0Kyjm7mtywRbixQkA70W4t2l9r.
+- Known limitation: a source under 24 fps cannot take a speed change (media3 1.5.1 stalls the video pipeline).
+  The app now says so instead of failing with 7002.
