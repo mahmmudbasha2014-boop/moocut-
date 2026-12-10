@@ -948,10 +948,9 @@ public class EditorDeviceTest {
  }
 
  /** Captions must stay in step when the whole project is exported faster. */
- @Test public void captionsFollowTheSpeedChange() throws Exception {
+ /** A 15 fps source cannot take a speed change (media3 stalls, muxer 7002): the app must say so instead of hanging. */
+ @Test public void lowFrameRateRefusesSpeedWithAClearMessage() throws Exception {
   final File in=stage("red_blue.mp4");
-  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  final File out=new File(app.getCacheDir(),"fast_captioned.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
@@ -960,24 +959,22 @@ public class EditorDeviceTest {
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    s.onActivity((MainActivity a)->{try{
-    java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(a);
-    long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
     java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
     java.util.List<CaptionOverlay.Cue> l=new java.util.ArrayList<>();l.add(new CaptionOverlay.Cue(2000,3000,"اختبار الكابشن"));cf.set(a,l);
+    java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(a);
+    long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
     java.lang.reflect.Field f1=MainActivity.class.getDeclaredField("captionStart");f1.setAccessible(true);f1.setLong(a,st);
     java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("captionEnd");f2.setAccessible(true);f2.setLong(a,en);
     java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("captionReview");rf.setAccessible(true);((android.widget.EditText)rf.get(a)).setText("اختبار الكابشن");
     java.lang.reflect.Field sf=MainActivity.class.getDeclaredField("speedSpin");sf.setAccessible(true);((android.widget.Spinner)sf.get(a)).setSelection(3);
    }catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(600);
-   saveExport(s,out);
-   Assert.assertEquals("2x speed halves the 4 s clip",2000,durationOf(out),700);
-   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
-   android.graphics.Bitmap before=r.getFrameAtTime(500000,MediaMetadataRetriever.OPTION_CLOSEST);
-   android.graphics.Bitmap inside=r.getFrameAtTime(1200000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
-   Assert.assertNotNull(before);Assert.assertNotNull(inside);
-   int bb=brightCount(before),bi=brightCount(inside);
-   Assert.assertTrue("caption must be absent at 0.5 s (bright "+bb+") and present at 1.2 s (bright "+bi+")",bi>bb+60);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   Thread.sleep(2500);
+   final String[] st={"",""};
+   s.onActivity((MainActivity a)->{st[0]=a.statusText();st[1]=a.lastExportError;});
+   Assert.assertTrue("expected a clear frame-rate message, got: "+st[0]+" | "+st[1],st[0].contains("فريم في التانية"));
+   Assert.assertTrue("no export should have started: "+st[1],st[1]==null||st[1].isEmpty());
   }
  }
 
@@ -1048,10 +1045,18 @@ public class EditorDeviceTest {
     java.lang.reflect.Field sf=MainActivity.class.getDeclaredField("speedSpin");sf.setAccessible(true);((android.widget.Spinner)sf.get(a)).setSelection(3);
    }catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(600);
+   final long[] rng={0};
+   s.onActivity((MainActivity a)->{rng[0]=a.bar.endMs()-a.bar.startMs();});
    saveExport(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long d2=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
-   Assert.assertTrue("2x speed on a 6 s clip should be about 3 s, got "+d2,d2>2200&&d2<3800);
+   Assert.assertEquals("2x speed halves the trimmed range ("+rng[0]+" ms)",rng[0]/2,d2,800);
+   MediaMetadataRetriever r2=new MediaMetadataRetriever();r2.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap before=r2.getFrameAtTime(200000,MediaMetadataRetriever.OPTION_CLOSEST);
+   android.graphics.Bitmap inside=r2.getFrameAtTime(1300000,MediaMetadataRetriever.OPTION_CLOSEST);r2.release();
+   Assert.assertNotNull(before);Assert.assertNotNull(inside);
+   int bb=brightCount(before),bi=brightCount(inside);
+   Assert.assertTrue("caption must be absent at 0.2 s (bright "+bb+") and present at 1.3 s (bright "+bi+")",bi>bb+40);
   }
  }
 

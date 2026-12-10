@@ -343,7 +343,7 @@ public class MainActivity extends Activity {
   int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.CLIPS,12},{ToolIcon.TEMPLATES,11},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8},{ToolIcon.ALPHA,9},{ToolIcon.BG,10},{ToolIcon.SPEED,5},{ToolIcon.AUDIO,7},{ToolIcon.FRAME,6},{ToolIcon.EXPORT,4}};
   String[] names={"قص","مقاطع","قوالب","كابشن","نص","فلتر","ماسك","شفافية","إزالة خلفية","سرعة","صوت","أبعاد","تصدير"};
   toolBtns=new ToolIcon[specs.length];for(int n=0;n<specs.length;n++){final ToolIcon t=new ToolIcon(this,specs[n][0],names[n],specs[n][1]);toolBtns[n]=t;t.setOnClickListener(v->{if(t.available()){if(t.kind==ToolIcon.TRIM&&panels[0].getVisibility()==View.VISIBLE&&source!=null&&duration>0)splitHere();else showPanel(t.panel);}else status.setText(t.label+": لسه مش شغالة في moocut. هتتضاف بعدين، ومش هتظهر كأنها شغالة قبل كده.");});tools.addView(t);}
- speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"٠٫٥×","١×","١٫٥×","٢×"});speedSpin.setSelection(1);panels[5].addView(text("السرعة بتطبق على المشروع كله والصوت بيتغير معاها. مع الكابشن أو العنوان التصدير بيتم على مرحلتين (أبطأ شوية).",13,0xff94a3b8));
+ speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"٠٫٥×","١×","١٫٥×","٢×"});speedSpin.setSelection(1);panels[5].addView(text("السرعة بتطبق على المشروع كله والصوت بيتغير معاها. مع الكابشن أو العنوان التصدير بيتم على مرحلتين (أبطأ شوية). الفيديوهات أقل من ٢٤ فريم في التانية مش مدعومة مع السرعة.",13,0xff94a3b8));
  volSpin=setting(panels[7],"مستوى الصوت",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});volSpin.setSelection(2);panels[7].addView(text("بيتطبّق على الملف المُصدَّر. مفيش معاينة للصوت المعدّل.",13,0xff94a3b8));
  clipVolSpin=setting(panels[7],"صوت المقطع المفتوح",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});clipVolSpin.setSelection(2);
  clipVolSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(syncingClipVol)return;setClipVolume(pos);status.setText("صوت المقطع "+(clipSel+1)+" بقى «"+CLIP_VOLS[pos]+"». بيتطبق في الملف المُصدَّر، والمعاينة بتسمّعك الكتم والنص بس.");}});
@@ -495,6 +495,8 @@ public class MainActivity extends Activity {
  private void styleChip(TextView c,boolean on){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(20));g.setColor(on?0xff00D8F0:0xff1E2733);c.setBackground(g);c.setTextColor(on?0xff0f172a:Color.WHITE);}
  private EditText field(String label,LinearLayout parent){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(4),0,dp(4),0);parent.addView(c,p);c.addView(text(label,14,0xffcbd5e1));EditText e=new EditText(this);e.setTextColor(Color.WHITE);e.setSingleLine(true);e.setInputType(8194);e.setTextDirection(View.TEXT_DIRECTION_LTR);e.setMinHeight(dp(40));c.addView(e);return e;}
  private void setReady(boolean yes){boolean editable=!exporting&&!transcribing&&!saving&&!importing&&!combining;for(View control:new View[]{titleText,titleStart,titleEnd,titleSize,titleColor,titlePosition,titleBackground})control.setEnabled(editable);preview.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);transcribe.setEnabled(yes&&ModelStore.ready(getFilesDir())&&!exporting&&!transcribing&&!saving&&!importing);importModel.setEnabled(!exporting&&!transcribing&&!saving&&!importing);fontPicker.setEnabled(!exporting&&!transcribing&&!saving&&!importing);captionReview.setEnabled(!exporting&&!transcribing&&!saving&&!importing);export.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);bar.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);start.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);end.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);choose.setEnabled(!exporting&&!transcribing&&!saving&&!importing);filter.setEnabled(!exporting&&!transcribing&&!saving&&!importing);}
+ /** Frames per second of a video file, or 0 when the container does not say. */
+ private float fpsOf(Uri u){android.media.MediaExtractor ex=new android.media.MediaExtractor();try{ex.setDataSource(getApplicationContext(),u,null);for(int t=0;t<ex.getTrackCount();t++){android.media.MediaFormat f=ex.getTrackFormat(t);String mime=f.getString(android.media.MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith("video/")&&f.containsKey(android.media.MediaFormat.KEY_FRAME_RATE))return f.getInteger(android.media.MediaFormat.KEY_FRAME_RATE);}return 0f;}catch(Exception e){return 0f;}finally{try{ex.release();}catch(Exception ignored){}}}
  private String seconds(long ms){return String.format(Locale.US,"%.3f",ms/1000.0);}
  private int loadId=0; private Thread loadThread;
  void load(Uri uri,String oldStart,String oldEnd){
@@ -758,6 +760,13 @@ public class MainActivity extends Activity {
    // media3's speed effect stalls the encoder (muxer error 7002) whenever an overlay shares the export. So a caption or title with a speed change is exported in two passes: pass 1 draws everything at 1x, pass 2 only changes the speed of that finished file.
    final boolean twoPass=userSp!=1f&&(!cues.isEmpty()||titleRange!=null);
    final float sp=twoPass?1f:userSp;pass2Speed=twoPass?userSp:0f;pass1Out=null;
+   if(userSp!=1f){
+    // media3's speed effect stalls the video pipeline on low frame rate sources (15 fps): the export
+    // dies with muxer error 7002 after one frame. Refuse with a clear message instead of hanging.
+    java.util.LinkedHashSet<Uri> us=new java.util.LinkedHashSet<>();
+    for(Clips.Seg sg:projectSegs())us.add(sg.uri);if(source!=null)us.add(source);
+    for(Uri uu:us){float f=fpsOf(uu);if(f>0f&&f<24f){cancelExport();status.setText("الفيديو ده "+Math.round(f)+" فريم في التانية، والسرعة مش بتشتغل معاه (التصدير بيفشل). جرّب فيديو ٢٤ فريم أو أكتر، أو صدّر من غير سرعة.");return;}}
+   }
    // Pass 1 always renders at 30 fps when two passes are used: the speed effect in pass 2 needs a steady frame rate, and a 15 fps source stalls the pipeline the same way.
    if(twoPass)exportFps=30;
    androidx.media3.common.audio.SpeedProvider prov=null;
