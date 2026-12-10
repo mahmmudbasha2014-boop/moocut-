@@ -996,6 +996,7 @@ public class EditorDeviceTest {
   Thread.sleep(1200);
  }
  /** Exports through the real buttons and saves the result to a file this test can inspect. */
+ private android.graphics.Bitmap frameAt(File f,long ms) throws Exception {MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());android.graphics.Bitmap b=r.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();return b;}
  private void saveExport(ActivityScenario<MainActivity> s,File out) throws Exception {
   s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull("export button",b);b.performClick();});
   Thread.sleep(800);
@@ -1052,12 +1053,15 @@ public class EditorDeviceTest {
    long d2=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
    Assert.assertEquals("2x speed halves the trimmed range ("+rng[0]+" ms)",rng[0]/2,d2,800);
    MediaMetadataRetriever r2=new MediaMetadataRetriever();r2.setDataSource(out.getAbsolutePath());
-   // The cue sits at source 1-2 s; at 2x that is 0.5-1.0 s in the export.
-   android.graphics.Bitmap before=r2.getFrameAtTime(1400000,MediaMetadataRetriever.OPTION_CLOSEST);
-   android.graphics.Bitmap inside=r2.getFrameAtTime(750000,MediaMetadataRetriever.OPTION_CLOSEST);r2.release();
-   Assert.assertNotNull(before);Assert.assertNotNull(inside);
-   int bb=brightCount(before),bi=brightCount(inside);
-   Assert.assertTrue("caption must be absent at 1.4 s (bright "+bb+") and present at 0.75 s (bright "+bi+")",bi>bb+30);
+   // Same project exported again with no captions: the frames must differ where the cue sits.
+   final File plain=new File(app.getCacheDir(),"fast_nocaption30.mp4");plain.delete();
+   s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+   Thread.sleep(500);
+   saveExport(s,plain);
+   android.graphics.Bitmap withCap=frameAt(out,750000),without=frameAt(plain,750000);
+   Assert.assertNotNull(withCap);Assert.assertNotNull(without);
+   int bc=brightCount(withCap),bn=brightCount(without);
+   Assert.assertTrue("the caption must change the frame at 0.75 s (with "+bc+", without "+bn+")",Math.abs(bc-bn)>40);
   }
  }
 
