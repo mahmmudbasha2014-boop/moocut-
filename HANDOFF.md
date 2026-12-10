@@ -163,3 +163,24 @@ Install-and-launch check of a signed APK: create a DRAFT GitHub release, upload 
 - First attempt divided the cue times by the speed. The device test caught a real export failure: composition-level overlay placed AFTER the speed effect makes the muxer fail with 7002. Fixed by putting the overlay first and the speed change last: the caption is drawn in source time (no division) and the speed effect rescales the finished frames.
 - Second attempt put the overlay before the speed effect at composition level: still 7002. The fix that works is to draw the caption and the title on each piece (item-level overlay, times relative to the piece) and leave the composition with only the speed effect. Mask, fade and cutout stay at composition level as before.
 - Tests: EditorDeviceTest +1 (`captionsFollowTheSpeedChange`: 4 s clip at 2x exports 2 s, caption absent at 0.5 s, present at 1.2 s).
+
+## 0.22.0 — cancelled (10 Dec)
+Three placements of the overlay with a speed change all failed the device test `captionsFollowTheSpeedChange`
+with export error 7002 after one encoded frame. Nothing was shipped; every broken Drive file and draft release
+was deleted.
+
+## 0.22.1 (10 Dec, night) — captions/title with a speed change, two-pass export
+- Root cause, from the logcat of run 48590673366 and every run after it: the video pipeline stalls, MPEG4Writer
+  gets exactly one 0-duration frame, and the export dies after about 20 s. It is not filter order and not the
+  timeline: the same failure appears with the overlay on the composition before the speed effect, after it, and
+  per item, and it also appears with the speed effect alone on the finished file.
+- The pattern that finally separated the cases: every failing run used `red_blue.mp4` (15 fps) and every passing
+  speed test uses `h264_aac.mp4` (30 fps). media3 1.5.1's experimental speed effect stalls on a 15 fps source,
+  with or without an overlay. Forcing pass 1 to 30 fps does not help: a 15 fps source still yields 15 fps.
+- Fix shipped: a caption or title with a speed change is exported in two passes. Pass 1 draws everything at 1x,
+  pass 2 applies only the speed change to the finished file, with `Presentation.createForHeight` in the item
+  effects (the one thing every working speed export has). Device test `captionsAndSpeedOnThirtyFpsSource`
+  asserts the export halves the trimmed range and the caption is visible at 0.75 s and absent at 1.4 s.
+- Speed on a source under 24 fps is refused with a clear Arabic message instead of a 20 s hang and 7002.
+  Device test `lowFrameRateRefusesSpeedWithAClearMessage` covers it. `fpsOf()` reads KEY_FRAME_RATE.
+- Host tests 37 pass, 1 skipped.
