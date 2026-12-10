@@ -848,7 +848,7 @@ public class MainActivity extends Activity {
    transformer=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).addListener(l).build();
    pass1Out=in;output=out2;
    status.setText("المرحلة التانية: تطبيق السرعة… سيب الشاشة مفتوحة.");progress.setProgress(0);
-   transformer.start(new Composition.Builder(sq).setEffects(new Effects(ca,ce)).build(),out2.getAbsolutePath());handler.post(progressTick);
+   transformer.start(new Composition.Builder(sq).setEffects(new Effects(ca,withFrameDrop(ce))).build(),out2.getAbsolutePath());handler.post(progressTick);
   }catch(Exception e){lastExportError="pass2 "+e;cancelExport();status.setText("تعذر تطبيق السرعة. جرّب من غير كابشن.");}
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
