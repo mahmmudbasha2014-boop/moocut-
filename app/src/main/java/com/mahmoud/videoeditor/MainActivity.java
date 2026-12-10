@@ -738,15 +738,21 @@ public class MainActivity extends Activity {
   if(!heading.isEmpty()){try{titleRange=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(r.endMs-r.startMs):titleEnd.getText().toString(),r.endMs-r.startMs);}catch(Exception e){status.setText("راجع توقيت العنوان: من صفر لحد مدة الجزء المقصوص، والنهاية بعد البداية.");return;}}
   video.pause();previewing=false;discardOutput();
   output=new File(getCacheDir(),"export-"+System.currentTimeMillis()+".mp4");
+   float[] speeds={0.5f,1f,1.5f,2f};final float userSp=speeds[speedSpin.getSelectedItemPosition()];
+   // media3's speed effect stalls the encoder (muxer error 7002) whenever an overlay shares the export. So a caption or title with a speed change is exported in two passes: pass 1 draws everything at 1x, pass 2 only changes the speed of that finished file.
+   final boolean twoPass=userSp!=1f&&(!cues.isEmpty()||titleRange!=null);
+   final float sp=twoPass?1f:userSp;pass2Speed=twoPass?userSp:0f;pass1Out=null;
   try{
    MediaItem item=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(r.startMs).setEndPositionMs(r.endMs).build()).build();
    Transformer.Builder tb=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
    int[] bitrates={0,12000000,8000000,4000000};
    int wanted=bitrates[Math.max(0,Math.min(3,qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition()))];
+   // Two-pass exports encode twice; pass 1 keeps a high bitrate so the final file does not inherit the loss.
+   if(twoPass)wanted=12000000;
    if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).build()).build());}catch(Exception ignored){}}
    transformer=tb.addListener(new Transformer.Listener(){
     @Override public void onCompleted(Composition c,ExportResult result){if(pass2Speed>0){float s2=pass2Speed;pass2Speed=0;startSpeedPass(s2,this);return;}if(pass1Out!=null){pass1Out.delete();pass1Out=null;}cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
-    @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}lastExportError="onError "+ex.errorCode+" "+ex.getMessage();cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText("التصدير فشل على الملف ده ("+ex.errorCode+"). جرّب MP4 أقصر أو بجودة أقل.");}
+    @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}lastExportError="onError "+ex.errorCode+" "+ex.getMessage();cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
    }).build();
    lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);status.setText("جاري تجهيز الفيديو… سيب الشاشة مفتوحة لحد ما يخلص.");
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
@@ -756,10 +762,6 @@ public class MainActivity extends Activity {
    exportFps=fpsTarget;
    int[] heights={480,720,1080};effects.add(androidx.media3.effect.Presentation.createForHeight(heights[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
    java.util.List<androidx.media3.common.audio.AudioProcessor> audio=new java.util.ArrayList<>();
-   float[] speeds={0.5f,1f,1.5f,2f};final float userSp=speeds[speedSpin.getSelectedItemPosition()];
-   // media3's speed effect stalls the encoder (muxer error 7002) whenever an overlay shares the export. So a caption or title with a speed change is exported in two passes: pass 1 draws everything at 1x, pass 2 only changes the speed of that finished file.
-   final boolean twoPass=userSp!=1f&&(!cues.isEmpty()||titleRange!=null);
-   final float sp=twoPass?1f:userSp;pass2Speed=twoPass?userSp:0f;pass1Out=null;
    if(userSp!=1f){
     // media3's speed effect stalls the video pipeline on low frame rate sources (15 fps): the export
     // dies with muxer error 7002 after one frame. Refuse with a clear message instead of hanging.
@@ -861,7 +863,9 @@ public class MainActivity extends Activity {
    ie.add(androidx.media3.effect.Presentation.createForHeight(hs[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
    EditedMediaItem em=new EditedMediaItem.Builder(new MediaItem.Builder().setUri(Uri.fromFile(in)).build()).setRemoveAudio(false).setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),ie)).build();
    java.util.List<androidx.media3.transformer.EditedMediaItemSequence> sq=new java.util.ArrayList<>();sq.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(em).build());
-   transformer=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).addListener(l).build();
+   Transformer.Builder tb2=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).addListener(l);
+   try{tb2.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(12000000).build()).build());}catch(Exception ignored){}
+   transformer=tb2.build();
    pass1Out=in;output=out2;
    status.setText("المرحلة التانية: تطبيق السرعة… سيب الشاشة مفتوحة.");progress.setProgress(0);
    transformer.start(new Composition.Builder(sq).setEffects(new Effects(ca,withFrameDrop(ce))).build(),out2.getAbsolutePath());handler.post(progressTick);
