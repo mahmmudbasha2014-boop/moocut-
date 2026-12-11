@@ -67,6 +67,26 @@ public class ProjectStoreTest {
     assertEquals("تاني", ProjectStore.list(ctx()).get(0).name);
   }
 
+  @Test public void colourAdjustmentsSurviveASave() {
+    ProjectStore.Project p = project("p5", "تعديل");
+    p.adjB = -20;
+    p.adjC = 35;
+    p.adjS = 140;
+    ProjectStore.save(ctx(), p);
+    ProjectStore.Project back = ProjectStore.list(ctx()).get(0);
+    assertEquals(-20, back.adjB);
+    assertEquals(35, back.adjC);
+    assertEquals(140, back.adjS);
+  }
+
+  @Test public void anOldProjectWithoutAdjustmentsStillOpens() {
+    ProjectStore.save(ctx(), project("p6", "قديم"));
+    ProjectStore.Project back = ProjectStore.list(ctx()).get(0);
+    assertEquals("an untouched clip must stay untouched", 0, back.adjB);
+    assertEquals(0, back.adjC);
+    assertEquals(100, back.adjS);
+  }
+
   @Test public void deleteRemovesTheBackupToo() {
     ProjectStore.save(ctx(), project("p4", "أول"));
     ProjectStore.save(ctx(), project("p4", "تاني"));
