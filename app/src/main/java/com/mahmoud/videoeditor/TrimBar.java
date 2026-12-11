@@ -16,22 +16,27 @@ public class TrimBar extends View {
  private Listener listener;
  public interface Scrub{void onScrub(long ms);}
  private Scrub scrub; private Bitmap[] thumbs; private boolean scrubbing;
+ // the strip (bands, ruler, thumbs, audio, text lane) is cached in a bitmap so a moving playhead or a
+ // dragging handle only repaints the cheap vector layer on top of it
+ private Bitmap base; private boolean baseDirty=true;
+ private final Rect dst=new Rect(); private final RectF rf=new RectF();
+ private String selCache=""; private long selA=-1,selB=-1;
  public void setScrubListener(Scrub s){scrub=s;}
- public void setThumbs(Bitmap[] t){thumbs=t;invalidate();}
+ public void setThumbs(Bitmap[] t){thumbs=t;baseDirty=true;invalidate();}
  public TrimBar(Context c){super(c);}
  public void setListener(Listener l){listener=l;}
- public void setDuration(long ms){thumbs=null;duration=ms;startMs=0;endMs=ms;playMs=-1;invalidate();}
+ public void setDuration(long ms){thumbs=null;duration=ms;startMs=0;endMs=ms;playMs=-1;baseDirty=true;invalidate();}
  public void setRange(long s,long e){if(duration<=0)return;startMs=Math.max(0,Math.min(s,duration));endMs=Math.max(startMs+1,Math.min(e,duration));invalidate();}
  private java.util.List<long[]> holes=new java.util.ArrayList<>(); private long titleA=-1,titleB=-1;
- public void setHoles(java.util.List<long[]> h){holes=new java.util.ArrayList<>(h);invalidate();}
- public void setTitleSpan(long a,long b){titleA=a;titleB=b;invalidate();}
+ public void setHoles(java.util.List<long[]> h){holes=new java.util.ArrayList<>(h);baseDirty=true;invalidate();}
+ public void setTitleSpan(long a,long b){titleA=a;titleB=b;baseDirty=true;invalidate();}
  private java.util.List<Long> splits=new java.util.ArrayList<>(); private long segA=-1,segB=-1;
- public void setSplits(java.util.List<Long> l){splits=new java.util.ArrayList<>(l);invalidate();}
+ public void setSplits(java.util.List<Long> l){splits=new java.util.ArrayList<>(l);baseDirty=true;invalidate();}
  public void setSegment(long a,long b){segA=a;segB=b;invalidate();}
  public void setPlayhead(long ms){playMs=ms;invalidate();}
  private String audioName=""; private long audioMs=0;
  /** Name and length of the music file, drawn as its own lane under the video lane. */
- public void setAudio(String name,long ms){audioName=name==null?"":name;audioMs=ms;invalidate();}
+ public void setAudio(String name,long ms){audioName=name==null?"":name;audioMs=ms;baseDirty=true;invalidate();}
  public long startMs(){return startMs;}public long endMs(){return endMs;}
  /** Text in the bubble above the playhead: mm:ss of the current position. */
  String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;return (ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60);}
@@ -42,53 +47,65 @@ public class TrimBar extends View {
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
  private float lastX;
  @Override protected void onMeasure(int w,int h){setMeasuredDimension(View.getDefaultSize(0,w),(int)(106*d));}
+ @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);baseDirty=true;}
  @Override protected void onDraw(Canvas c){
   if(duration<=0)return;
-  // bands top to bottom: time ruler, video lane, audio lane, text lane
-  float rulerTop=3*d,rulerBot=18*d;
   float top=20*d,bot=top+40*d;
   float aTop=bot+3*d,aBot=aTop+18*d;
-  float tTop=aBot+3*d,tBot=getHeight()-3*d;
+  if(baseDirty||base==null||base.getWidth()!=getWidth()||base.getHeight()!=getHeight())rebuildBase();
+  if(base!=null)c.drawBitmap(base,0,0,null);
+  // --- dynamic layer: selection, handles, playhead, bubble ---
   float a=x(startMs),b=x(endMs),x0=x(0),x1=x(duration);
-  p.setStyle(Paint.Style.FILL);p.setColor(0xff1e293b);c.drawRect(x0,top,x1,bot,p);
-  p.setColor(0xff94a3b8);p.setTextSize(10*d);
-  for(long t=0;t<=duration;t+=1000){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;boolean five=t%5000==0;c.drawRect(tx-0.5f*d,five?rulerTop+6*d:rulerBot-6*d,tx+0.5f*d,rulerBot,p);if(five)c.drawText((t/60000)+":"+String.format("%02d",(t/1000)%60),tx+3*d,rulerTop+8*d,p);}
-  if(thumbs!=null&&thumbs.length>0){float tw=(x1-x0)/thumbs.length;Rect dst=new Rect();RectF rr=new RectF();
-   for(int i=0;i<thumbs.length;i++){if(thumbs[i]==null)continue;dst.set(Math.round(x0+i*tw),(int)top,Math.round(x0+(i+1)*tw),(int)bot);c.drawBitmap(thumbs[i],null,dst,null);}
-   p.setColor(0xaa0f172a);c.drawRect(x0,top,a,bot,p);c.drawRect(b,top,x1,bot,p);}else{p.setColor(0xff2c5f5b);c.drawRect(a,top,b,bot,p);}
-  // audio lane: only when a music file is chosen
-  p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
-  if(!audioName.isEmpty()){long ae=audioMs>0?Math.min(duration,audioMs):duration;float ax0=x(0),ax1=x(ae);RectF ar=new RectF(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(ar,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);float lx=Math.max(ax0,x0)+8*d;if(lx<0)lx=8*d;c.drawText("♪ "+audioName,lx,aBot-8*d,p);}
-  else{p.setColor(0xff9fb0c6);p.setTextSize(11*d);{float lx0=Math.max(x0,0)+8*d;c.drawText("مسار الصوت: مفيش موسيقى",lx0,aBot-6*d,p);}}
-  // text lane
-  p.setColor(0xff16202c);c.drawRect(x0,tTop,x1,tBot,p);
-  p.setColor(0xffffffff);p.setStrokeWidth(2*d);c.drawLine(a,top,b,top,p);c.drawLine(a,bot,b,bot,p);
-  RectF r=new RectF();float hw=14*d;
-  r.set(a-hw,top-2*d,a,bot+2*d);c.drawRoundRect(r,4*d,4*d,p);
-  r.set(b,top-2*d,b+hw,bot+2*d);c.drawRoundRect(r,4*d,4*d,p);
-  p.setColor(0xff0f172a);float cy=(top+bot)/2;c.drawRect(a-hw/2-d,cy-8*d,a-hw/2+d,cy+8*d,p);c.drawRect(b+hw/2-d,cy-8*d,b+hw/2+d,cy+8*d,p);
-  for(long[] h:holes){float hx0=x(h[0]),hx1=x(h[1]);p.setColor(0xcc0f172a);c.drawRect(hx0,top,hx1,bot,p);p.setColor(0xffef4444);p.setStrokeWidth(2*d);c.drawLine(hx0,top,hx1,bot,p);c.drawLine(hx0,bot,hx1,top,p);c.drawRect(hx0-d,top,hx0+d,bot,p);c.drawRect(hx1-d,top,hx1+d,bot,p);}
+  if(thumbs!=null&&thumbs.length>0){p.setStyle(Paint.Style.FILL);p.setColor(0xaa0f172a);c.drawRect(x0,top,a,bot,p);c.drawRect(b,top,x1,bot,p);}
   if(segA>=0&&segB>segA){float sx0=x(segA),sx1=x(segB);p.setStyle(Paint.Style.STROKE);p.setColor(0xff22d3ee);p.setStrokeWidth(3*d);c.drawRect(sx0+1.5f*d,top+1.5f*d,sx1-1.5f*d,bot-1.5f*d,p);p.setStyle(Paint.Style.FILL);}
-  for(long sp:splits){float sx=x(sp);p.setColor(0xff0f172a);c.drawRect(sx-2.5f*d,top-4*d,sx+2.5f*d,bot+4*d,p);p.setColor(0xffffffff);c.drawRect(sx-0.75f*d,top-4*d,sx+0.75f*d,bot+4*d,p);}
-  if(titleA>=0&&titleB>titleA){float tx0=x(Math.max(0,titleA)),tx1=x(Math.min(duration,titleB));RectF tr=new RectF(tx0,tTop+2*d,Math.max(tx1,tx0+22*d),tBot-2*d);p.setColor(0xff7c3aed);c.drawRoundRect(tr,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);c.drawText("نص",tx0+6*d,tBot-8*d,p);}
+  p.setStyle(Paint.Style.FILL);p.setColor(0xffffffff);p.setStrokeWidth(2*d);c.drawLine(a,top,b,top,p);c.drawLine(a,bot,b,bot,p);
+  float hw=14*d;
+  rf.set(a-hw,top-2*d,a,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
+  rf.set(b,top-2*d,b+hw,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
+  p.setColor(0xff0f172a);float cy=(top+bot)/2;c.drawRect(a-hw/2-d,cy-8*d,a-hw/2+d,cy+8*d,p);c.drawRect(b+hw/2-d,cy-8*d,b+hw/2+d,cy+8*d,p);
+  float rulerTop=3*d;
   p.setColor(0xffffffff);float px=playMs>=0?x(Math.min(playMs,duration)):getWidth()/2f;c.drawRect(px-d,rulerTop,px+d,getHeight()-2*d,p);
-  p.setColor(0xff22d3ee);RectF ph=new RectF(px-6*d,rulerTop,px+6*d,rulerTop+7*d);c.drawRoundRect(ph,2*d,2*d,p);
-  // playhead time bubble, like the editor timelines people are used to
+  p.setColor(0xff22d3ee);rf.set(px-6*d,rulerTop,px+6*d,rulerTop+7*d);c.drawRoundRect(rf,2*d,2*d,p);
   String tt=bubbleText();
   p.setTextSize(10*d);p.setTypeface(Typeface.DEFAULT_BOLD);
   float tw2=p.measureText(tt);
   float bx=px-tw2/2-4*d;bx=Math.max(2*d,Math.min(getWidth()-tw2-8*d,bx));
-  RectF bubble=new RectF(bx,rulerTop-1*d,bx+tw2+8*d,rulerTop+11*d);
-  p.setColor(0xff22d3ee);c.drawRoundRect(bubble,3*d,3*d,p);
+  rf.set(bx,rulerTop-1*d,bx+tw2+8*d,rulerTop+11*d);
+  p.setColor(0xff22d3ee);c.drawRoundRect(rf,3*d,3*d,p);
   p.setColor(0xff0f172a);c.drawText(tt,bx+4*d,rulerTop+8*d,p);
   p.setTypeface(Typeface.DEFAULT);
-  // how much is selected, so the trim reads at a glance
-  String sel="المختار "+String.format(java.util.Locale.US,"%.1f",(endMs-startMs)/1000.0)+" ث";
-  p.setTextSize(10*d);float sw2=p.measureText(sel);
+  if(selA!=startMs||selB!=endMs){selA=startMs;selB=endMs;selCache="المختار "+String.format(java.util.Locale.US,"%.1f",(endMs-startMs)/1000.0)+" ث";}
+  p.setTextSize(10*d);float sw2=p.measureText(selCache);
   float sx2=getWidth()-sw2-8*d;if(sx2<x0)sx2=x0+4*d;
-  RectF selBox=new RectF(sx2-4*d,top+2*d,sx2+sw2+2*d,top+14*d);
-  p.setColor(0xcc0f172a);c.drawRoundRect(selBox,3*d,3*d,p);
-  p.setColor(0xffe2e8f0);c.drawText(sel,sx2,top+11*d,p);
+  rf.set(sx2-4*d,top+2*d,sx2+sw2+2*d,top+14*d);
+  p.setColor(0xcc0f172a);c.drawRoundRect(rf,3*d,3*d,p);
+  p.setColor(0xffe2e8f0);c.drawText(selCache,sx2,top+11*d,p);
+ }
+ /** Everything that only changes when the clip, its marks or the zoom change. */
+ private void rebuildBase(){
+  int w=getWidth(),h=getHeight();
+  if(w<=0||h<=0)return;
+  if(base==null||base.getWidth()!=w||base.getHeight()!=h){if(base!=null)base.recycle();base=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);}
+  Canvas c=new Canvas(base);c.drawColor(0x00000000);
+  float rulerTop=3*d,rulerBot=18*d;
+  float top=20*d,bot=top+40*d;
+  float aTop=bot+3*d,aBot=aTop+18*d;
+  float tTop=aBot+3*d,tBot=getHeight()-3*d;
+  float x0=x(0),x1=x(duration);
+  p.setStyle(Paint.Style.FILL);p.setColor(0xff1e293b);c.drawRect(x0,top,x1,bot,p);
+  p.setColor(0xff94a3b8);p.setTextSize(10*d);
+  for(long t=0;t<=duration;t+=1000){float tx=x(t);if(tx<-20*d||tx>w+20*d)continue;boolean five=t%5000==0;c.drawRect(tx-0.5f*d,five?rulerTop+6*d:rulerBot-6*d,tx+0.5f*d,rulerBot,p);if(five)c.drawText((t/60000)+":"+String.format("%02d",(t/1000)%60),tx+3*d,rulerTop+8*d,p);}
+  if(thumbs!=null&&thumbs.length>0){float tw=(x1-x0)/thumbs.length;
+   for(int i=0;i<thumbs.length;i++){if(thumbs[i]==null)continue;dst.set(Math.round(x0+i*tw),(int)top,Math.round(x0+(i+1)*tw),(int)bot);c.drawBitmap(thumbs[i],null,dst,null);}
+  }else{p.setColor(0xff2c5f5b);c.drawRect(x0,top,x1,bot,p);}
+  p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
+  if(!audioName.isEmpty()){long ae=audioMs>0?Math.min(duration,audioMs):duration;float ax0=x(0),ax1=x(ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);float lx=Math.max(ax0,x0)+8*d;if(lx<0)lx=8*d;c.drawText("♪ "+audioName,lx,aBot-8*d,p);}
+  else{p.setColor(0xff9fb0c6);p.setTextSize(11*d);{float lx0=Math.max(x0,0)+8*d;c.drawText("مسار الصوت: مفيش موسيقى",lx0,aBot-6*d,p);}}
+  p.setColor(0xff16202c);c.drawRect(x0,tTop,x1,tBot,p);
+  for(long[] h2:holes){float hx0=x(h2[0]),hx1=x(h2[1]);p.setColor(0xcc0f172a);c.drawRect(hx0,top,hx1,bot,p);p.setColor(0xffef4444);p.setStrokeWidth(2*d);c.drawLine(hx0,top,hx1,bot,p);c.drawLine(hx0,bot,hx1,top,p);c.drawRect(hx0-d,top,hx0+d,bot,p);c.drawRect(hx1-d,top,hx1+d,bot,p);}
+  for(long sp2:splits){float sx=x(sp2);p.setColor(0xff0f172a);c.drawRect(sx-2.5f*d,top-4*d,sx+2.5f*d,bot+4*d,p);p.setColor(0xffffffff);c.drawRect(sx-0.75f*d,top-4*d,sx+0.75f*d,bot+4*d,p);}
+  if(titleA>=0&&titleB>titleA){float tx0=x(Math.max(0,titleA)),tx1=x(Math.min(duration,titleB));rf.set(tx0,tTop+2*d,Math.max(tx1,tx0+22*d),tBot-2*d);p.setColor(0xff7c3aed);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);c.drawText("نص",tx0+6*d,tBot-8*d,p);}
+  baseDirty=false;
  }
  @Override public boolean onTouchEvent(MotionEvent e){
   if(duration<=0||!isEnabled())return false;

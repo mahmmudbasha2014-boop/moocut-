@@ -94,6 +94,9 @@ jobs:
             adb pull /sdcard/Download/ui_title.png ui_title.png || true
             adb pull /sdcard/Download/ui_editor.png ui_editor.png || true
             adb pull /sdcard/Download/ui_after_export.png ui_after_export.png || true
+            adb pull /sdcard/Download/ui_scenario_before_export.png ui_scenario_before_export.png || true
+            adb pull /sdcard/Android/data/com.mahmoud.videoeditor/files/scenario_export.mp4 scenario_export.mp4 || true
+            ls -l scenario_export.mp4 || true
             adb exec-out screencap -p > screen_end.png || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -149,6 +152,8 @@ jobs:
             ui_title.png
             ui_editor.png
             ui_after_export.png
+            ui_scenario_before_export.png
+            scenario_export.mp4
             ui_speed_with_cut.png
             ui_export_done_fastcut_nomusic.png
             ui_export_done_fastcut_music.png

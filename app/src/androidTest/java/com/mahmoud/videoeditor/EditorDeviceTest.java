@@ -1740,4 +1740,60 @@ public class EditorDeviceTest {
    Assert.assertTrue("export did not finish (save button never appeared)",saved);
   }
  }
+ /** The flow a person actually does end to end: two clips, a split, an Arabic caption, a filter,
+  *  a 9:16 change and an export. The exported file is also copied to external storage so CI pulls
+  *  it and a person can watch the real result, not just read an assertion. */
+ @Test public void fullScenarioTwoClipsCaptionFilterRatio() throws Exception {
+  final File a=stage("red_blue.mp4"),b=stage("green_bg.mp4");
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"scenario.mp4");out.delete();
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   s.onActivity((MainActivity x)->x.openClipForTest(0));
+   Thread.sleep(1200);
+   s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",v);v.performClick();});
+   Thread.sleep(700);
+   final int[] ns={-1};
+   s.onActivity((MainActivity x)->{ns[0]=x.splits.size();});
+   Assert.assertEquals("the split did not happen",1,ns[0]);
+   s.onActivity((MainActivity x)->{try{
+    java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(x);
+    long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
+    java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
+    java.util.List<CaptionOverlay.Cue> l=new java.util.ArrayList<>();l.add(new CaptionOverlay.Cue(300,Math.min(Math.max(600,en-st),1800),"مرحبا بيك في moocut"));cf.set(x,l);
+    java.lang.reflect.Field f1=MainActivity.class.getDeclaredField("captionStart");f1.setAccessible(true);f1.setLong(x,st);
+    java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("captionEnd");f2.setAccessible(true);f2.setLong(x,en);
+    java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("captionReview");rf.setAccessible(true);((android.widget.EditText)rf.get(x)).setText("مرحبا بيك في moocut");
+   }catch(Exception e){throw new RuntimeException(e);}});
+   s.onActivity((MainActivity x)->{try{
+    java.lang.reflect.Field ff=MainActivity.class.getDeclaredField("filter");ff.setAccessible(true);((android.widget.Spinner)ff.get(x)).setSelection(1);
+    java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("ratioSpin");rf.setAccessible(true);((android.widget.Spinner)rf.get(x)).setSelection(1);
+   }catch(Exception e){throw new RuntimeException(e);}});
+   Thread.sleep(900);
+   shot("ui_scenario_before_export.png");
+   saveExport(s,out);
+   File pub=new File(app.getExternalFilesDir(null),"scenario_export.mp4");
+   if(pub.getParentFile()!=null)pub.getParentFile().mkdirs();
+   try(InputStream in=new FileInputStream(out);OutputStream o=new FileOutputStream(pub)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)o.write(buf,0,n);}
+   Assert.assertEquals("both clips must be in the file (4 s + 3 s)",7000,durationOf(out),900);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   int w=Integer.parseInt(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
+   int h=Integer.parseInt(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+   android.graphics.Bitmap mid=r.getFrameAtTime(2500000,MediaMetadataRetriever.OPTION_CLOSEST);
+   android.graphics.Bitmap cap=r.getFrameAtTime(900000,MediaMetadataRetriever.OPTION_CLOSEST);
+   r.release();
+   Assert.assertTrue("9:16 must give a taller frame, got "+w+"x"+h,h>w);
+   Assert.assertNotNull("could not decode the middle frame",mid);
+   int px=mid.getPixel(mid.getWidth()/2,mid.getHeight()/2);
+   int rr=(px>>16)&255,gg=(px>>8)&255,bl=px&255;
+   Assert.assertTrue("the black-and-white filter must flatten colour, got "+rr+"/"+gg+"/"+bl,
+     Math.abs(rr-gg)<28&&Math.abs(gg-bl)<28);
+   Assert.assertNotNull("could not decode the caption frame",cap);
+   int bright=brightCount(cap);
+   Assert.assertTrue("the Arabic caption must show in the frame (bright pixels "+bright+")",bright>40);
+   Assert.assertTrue("the exported file is too small: "+out.length(),out.length()>20000);
+  }
+ }
+
 }
