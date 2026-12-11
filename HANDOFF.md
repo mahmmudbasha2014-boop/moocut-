@@ -255,3 +255,13 @@ redesign step. Nothing was removed: every tool still opens its panel, and the sa
   not built yet instead of doing nothing.
 - New drawn icons in `ToolIcon`: KEYFRAME (star) and TRANSITION (two frames with an arrow). `setIconScale` lets a
   tile draw a smaller icon than the old 1.9× bare scale.
+- Verified build: CI run 48743657884, **52/52 device tests** on the API 33 emulator, host step BUILD SUCCESSFUL;
+  verify-apk run 48743765884 install Success, versionName 0.23.0 versionCode 42, cold launch ok, no crash lines.
+  Screenshot `/downloads/moocut230-installed.png` (API 30 emulator, not a phone). Host renders for review:
+  `/downloads/moocut230-home.png` and `/downloads/moocut230-editor.png` at 393x873dp.
+- APK: moocut-0.23.0.apk, 25,199,337 bytes, sha256
+  dc265754e2d70e1c1e45aa64da8596d08de3aa4f0818969dc7e8a3b5af154a3b, cert 389aedd4. Private Drive file
+  11OyoLxb36YP7EmxQ0BqCi15b69GQGlmb (anyone with the link), direct download re-fetched without cookies and
+  checked against size and sha256.
+- Two device tests needed updating for the new home: the card-tap test now taps the home tools grid, and the
+  cutout test clicks the switch itself instead of a heading with the same words (`findSwitch`).
