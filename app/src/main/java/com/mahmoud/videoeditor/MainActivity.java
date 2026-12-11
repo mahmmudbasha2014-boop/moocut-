@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
  private String[] fontFiles,fontLabels;
  private boolean combining; private Uri source; private long duration; long totalDurationMs(){return duration;} String statusText(){return status.getText().toString();} boolean isCombining(){return combining;} private Transformer transformer; private File output;
  private boolean exporting=false,previewing=false,saving=false; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
- ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode;
+ ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip;
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
  private void loadStrip(final Uri u,final long dur){final int n=10;new Thread(()->{MediaMetadataRetriever r=new MediaMetadataRetriever();android.graphics.Bitmap[] t=new android.graphics.Bitmap[n];try{r.setDataSource(this,u);for(int i=0;i<n;i++){if(isDestroyed()||source!=u)return;android.graphics.Bitmap f=r.getFrameAtTime(dur*1000L*i/n,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(f!=null){int h=120,w=Math.max(1,f.getWidth()*h/Math.max(1,f.getHeight()));t[i]=android.graphics.Bitmap.createScaledBitmap(f,w,h,true);}}}catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}runOnUiThread(()->{if(!isDestroyed()&&source==u)bar.setThumbs(t);});},"strip").start();}
  long lastHeadMs=0; private MediaMetadataRetriever frameRet; private Uri frameRetUri;
@@ -184,7 +184,7 @@ public class MainActivity extends Activity {
  private void holeUndoClick(){if(holeStart>=0)holeStart=-1;else if(!holes.isEmpty())holes.remove(holes.size()-1);discardOutput();updateHoleUi();updateTitleSpan();}
  private void updateTitleSpan(){if(bar==null||titleText==null)return;try{if(holes.isEmpty()&&titleText.getText().toString().trim().length()>0&&duration>0){TrimRange t=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(bar.endMs()-bar.startMs()):titleEnd.getText().toString(),Math.max(1,bar.endMs()-bar.startMs()));bar.setTitleSpan(bar.startMs()+t.startMs,bar.startMs()+t.endMs);}else bar.setTitleSpan(-1,-1);}catch(Exception e){bar.setTitleSpan(-1,-1);}}
  private int previewHeight(float frac){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(340),(int)(h*frac)));}
- private void showPanel(int i){if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
+ private void showPanel(int i){updateQualityChip();if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
  private void togglePlay(){if(source==null)return;if(video.isPlaying()){video.pause();previewing=false;return;}if(clips.size()>1){startProjectPlayback();return;}TrimRange r=range();if(r==null)return;int p=video.getCurrentPosition();if(p<r.startMs||p>=r.endMs-100)video.seekTo((int)r.startMs);playingRange=r;previewing=true;video.start();handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);handler.removeCallbacks(playTick);handler.post(playTick);}
  private final Runnable playTick=new Runnable(){public void run(){if(clips.size()>1&&previewing){projectTick();return;}if(source==null)return;int p=video.getCurrentPosition();if(video.isPlaying()&&!order.isEmpty()&&reordered()){java.util.List<long[]> cl=clipList();if(curClip<0||curClip>=cl.size()||p<cl.get(curClip)[0]-300||p>cl.get(curClip)[1]+300)curClip=clipIndexAt(cl,p);if(curClip>=0&&p>=cl.get(curClip)[1]-60){if(curClip+1<cl.size()){curClip++;video.seekTo((int)cl.get(curClip)[0]);p=(int)cl.get(curClip)[0];}else{video.pause();previewing=false;}}}else if(video.isPlaying()&&!holes.isEmpty()){int q=(int)Segments.skip(p,holes);if(q!=p){video.seekTo(q);p=q;}}if(video.isPlaying()){lastHeadMs=p;refreshSegment();refreshCaptionPreview();}timecode.setText(clock(p)+" / "+clock(duration));if(video.isPlaying()){waits=0;thumb.setVisibility(View.GONE);bar.setPlayhead(p);play.setText("⏸");handler.postDelayed(this,100);}else if(previewing&&++waits<30){handler.postDelayed(this,100);}else{waits=0;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(p);}}};
  /** Plays the whole project in clip order. The preview jumps between files, so there may be a short gap at a cut; the exported file has no gap. */
@@ -226,6 +226,9 @@ public class MainActivity extends Activity {
   sl.addState(new int[]{-android.R.attr.state_enabled},dis);sl.addState(new int[]{},en);b.setBackground(sl);
   b.setTextColor(new android.content.res.ColorStateList(new int[][]{{-android.R.attr.state_enabled},{}},new int[]{0xff5C6B7C,primary?0xff06121A:0xffE7EEF6}));b.setTextSize(15);if(primary)b.setTypeface(Typeface.DEFAULT_BOLD);}
  /** Filled logo-gradient button used for the primary action on each screen. */
+ private void roundBgBtn(Button b,int color){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setShape(android.graphics.drawable.GradientDrawable.OVAL);g.setColor(color);b.setBackground(g);}
+ /** The chip in the editor top bar shows the resolution the next export will use. */
+ private void updateQualityChip(){if(qualityChip==null||qualSpin==null)return;String[] q={"480p","720p","1080p"};qualityChip.setText(q[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]);}
  private void gradientBtn(Button b){b.setAllCaps(false);android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff00D8F0,0xffB000E0});g.setCornerRadius(dp(12));b.setBackground(g);b.setTextColor(0xff06121A);b.setTypeface(Typeface.DEFAULT_BOLD);}
  /** Bare icon button for the editor top bar (undo, redo, back). */
  private Button flatBtn(String glyph,int size,String desc){Button b=new Button(this);b.setAllCaps(false);b.setText(glyph);b.setTextSize(size);b.setTextColor(0xffE7EEF6);b.setBackgroundColor(Color.TRANSPARENT);b.setPadding(0,0,0,0);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setContentDescription(desc);return b;}
@@ -255,20 +258,46 @@ public class MainActivity extends Activity {
   LinearLayout ht=new LinearLayout(this);ht.setOrientation(LinearLayout.VERTICAL);ht.setPadding(dp(10),0,dp(10),0);
   homeHead=text("moocut",20,Color.WHITE);homeHead.setTypeface(Typeface.DEFAULT_BOLD);homeHead.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);ht.addView(homeHead,new LinearLayout.LayoutParams(-1,-2));
   homeSub=text("محرر فيديو عربي • "+arabicVersion(),11,0xff7C8CA0);homeSub.setGravity(Gravity.START);homeHead.setGravity(Gravity.START);homeSub.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);ht.addView(homeSub,new LinearLayout.LayoutParams(-1,-2));
-  hdr.addView(ht,new LinearLayout.LayoutParams(0,-2,1));homeScreen.addView(hdr,new LinearLayout.LayoutParams(-1,-2));
+  hdr.addView(ht,new LinearLayout.LayoutParams(0,-2,1));
+  Button hdrAdd=flatBtn("＋",20,"مشروع جديد");roundBgBtn(hdrAdd,0xff1B2129);hdrAdd.setTextColor(0xff2DD4E8);hdrAdd.setOnClickListener(v->pickVideo());
+  hdr.addView(hdrAdd,new LinearLayout.LayoutParams(dp(38),dp(38)));
+  homeScreen.addView(hdr,new LinearLayout.LayoutParams(-1,-2));
   FrameLayout paneHost=new FrameLayout(this);homeScreen.addView(paneHost,new LinearLayout.LayoutParams(-1,0,1));
   // --- tab 0: edit (new project, search, project grid)
-  LinearLayout editPane=new LinearLayout(this);editPane.setOrientation(LinearLayout.VERTICAL);paneHost.addView(editPane,new FrameLayout.LayoutParams(-1,-1));
-  choose=new Button(this);choose.setAllCaps(false);choose.setText("＋   مشروع جديد");choose.setTextSize(19);choose.setTextColor(Color.WHITE);choose.setTypeface(Typeface.DEFAULT_BOLD);
-  {android.graphics.drawable.GradientDrawable cg=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff7C3AED,0xffD946EF});cg.setCornerRadius(dp(16));choose.setBackground(cg);choose.setStateListAnimator(null);}
+  ScrollView editScroll=new ScrollView(this);editScroll.setFillViewport(true);paneHost.addView(editScroll,new FrameLayout.LayoutParams(-1,-1));
+  LinearLayout editPane=new LinearLayout(this);editPane.setOrientation(LinearLayout.VERTICAL);editPane.setPadding(0,0,0,dp(10));editScroll.addView(editPane,new ScrollView.LayoutParams(-1,-2));
+  choose=new Button(this);choose.setAllCaps(false);choose.setText("＋   مشروع جديد");choose.setTextSize(17);choose.setTextColor(Color.WHITE);choose.setTypeface(Typeface.DEFAULT_BOLD);
+  {android.graphics.drawable.GradientDrawable cg=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff1E3A42,0xff16171C});cg.setCornerRadius(dp(18));choose.setBackground(cg);choose.setStateListAnimator(null);}
+  choose.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);choose.setPadding(dp(20),0,dp(16),0);
   choose.setOnClickListener(v->pickVideo());
-  {LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,dp(84));clp.setMargins(dp(16),dp(12),dp(16),dp(8));editPane.addView(choose,clp);}
+  {LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,dp(78));clp.setMargins(dp(16),dp(12),dp(16),dp(8));editPane.addView(choose,clp);}
+  // a second card, dimmed, for the photo editor that is not built yet
+  {LinearLayout ph=new LinearLayout(this);ph.setOrientation(LinearLayout.HORIZONTAL);ph.setGravity(Gravity.CENTER_VERTICAL);ph.setPadding(dp(16),0,dp(16),0);
+   android.graphics.drawable.GradientDrawable pg=new android.graphics.drawable.GradientDrawable();pg.setCornerRadius(dp(18));pg.setColor(0xff161A21);ph.setBackground(pg);
+   ToolIcon gi=new ToolIcon(this,ToolIcon.FRAME,"",0);gi.setBare(true);gi.setIconScale(1.1f);gi.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);ph.addView(gi,new LinearLayout.LayoutParams(dp(44),dp(40)));
+   LinearLayout tx=new LinearLayout(this);tx.setOrientation(LinearLayout.VERTICAL);tx.setPadding(dp(14),0,0,0);
+   TextView h3=text("تعديل الصورة",13,0xffE7EEF6);h3.setTypeface(Typeface.DEFAULT_BOLD);tx.addView(h3);
+   tx.addView(text("قص وفلاتر وكتابة على الصورة · قريبًا",10,0xff6B7686));ph.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
+   ph.setAlpha(0.6f);
+   ph.setOnClickListener(v->status.setText("تعديل الصور لسه مش مدعوم في moocut. الفيديو شغال بالكامل."));
+   LinearLayout.LayoutParams pl2=new LinearLayout.LayoutParams(-1,dp(62));pl2.setMargins(dp(16),0,dp(16),dp(4));editPane.addView(ph,pl2);}
+  // tools section: six working tools, three across
+  {LinearLayout sh=new LinearLayout(this);sh.setOrientation(LinearLayout.HORIZONTAL);sh.setGravity(Gravity.CENTER_VERTICAL);sh.setPadding(dp(18),dp(10),dp(18),dp(4));
+   TextView th=text("أدوات",13,0xffF2F3F5);th.setTypeface(Typeface.DEFAULT_BOLD);sh.addView(th,new LinearLayout.LayoutParams(0,-2,1));
+   sh.addView(text("كل الأدوات",10,0xff7C8CA0));editPane.addView(sh);}
+  final int cw3=(getResources().getDisplayMetrics().widthPixels-dp(14*2)-dp(8*2))/3;
+  Object[][] homeTools={{"قص","قص وتقسيم",0xff0EA5E9,0xff1E3A8A,ToolIcon.TRIM,0},{"كابشن","تلقائي",0xffEC4899,0xff7C3AED,ToolIcon.CAPTIONS,1},{"فلتر","ألوان",0xffF59E0B,0xff9A3412,ToolIcon.FILTER,3},{"ماسك","حواف ناعمة",0xff22D3EE,0xffD946EF,ToolIcon.MASK,8},{"سرعة","أبطأ أو أسرع",0xff34D399,0xff065F46,ToolIcon.SPEED,5},{"صوت","موسيقى ومستوى",0xffA78BFA,0xff4C1D95,ToolIcon.AUDIO,7}};
+  for(int i=0;i<homeTools.length;i+=3){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(dp(14),0,dp(14),0);
+   for(int k=0;k<3&&i+k<homeTools.length;k++){final Object[] q=homeTools[i+k];
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(cw3,-2);cp.setMargins(dp(4),dp(4),dp(4),dp(4));
+    row.addView(tileCard((String)q[0],(String)q[1],new int[]{(Integer)q[2],(Integer)q[3]},cw3,(Integer)q[4],()->{armTool((Integer)q[5]);pickVideo();}),cp);}
+   editPane.addView(row);}
   searchBox=new EditText(this);searchBox.setHint("ابحث في مشاريعك");searchBox.setHintTextColor(0xff6B7686);searchBox.setTextColor(Color.WHITE);searchBox.setTextSize(13);searchBox.setSingleLine(true);searchBox.setPadding(dp(14),0,dp(14),0);searchBox.setBackground(roundBg(0xff171A21));
   searchBox.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence c,int a,int b,int d){}public void onTextChanged(CharSequence c,int a,int b,int d){renderProjects();}public void afterTextChanged(android.text.Editable e){}});
   {LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(40));sp.setMargins(dp(16),dp(4),dp(16),dp(4));editPane.addView(searchBox,sp);}
   projHead=text("مشاريعي",15,0xffE2E8F0);projHead.setTypeface(Typeface.DEFAULT_BOLD);{LinearLayout.LayoutParams ph=new LinearLayout.LayoutParams(-1,-2);ph.setMargins(dp(18),dp(8),dp(18),dp(4));editPane.addView(projHead,ph);}
-  ScrollView projScroll=new ScrollView(this);projectList=new LinearLayout(this);projectList.setOrientation(LinearLayout.VERTICAL);projScroll.addView(projectList,new ScrollView.LayoutParams(-1,-2));
-  {LinearLayout.LayoutParams pl=new LinearLayout.LayoutParams(-1,0,1);pl.setMargins(dp(14),0,dp(14),0);editPane.addView(projScroll,pl);}
+  projectList=new LinearLayout(this);projectList.setOrientation(LinearLayout.VERTICAL);
+  {LinearLayout.LayoutParams pl=new LinearLayout.LayoutParams(-1,-2);pl.setMargins(dp(14),0,dp(14),0);editPane.addView(projectList,pl);}
   // --- tab 1: ready templates (uniform cards)
   ScrollView tplPane=new ScrollView(this);tplPane.setVisibility(View.GONE);paneHost.addView(tplPane,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout tplCol=new LinearLayout(this);tplCol.setOrientation(LinearLayout.VERTICAL);tplCol.setPadding(dp(14),dp(8),dp(14),dp(8));tplPane.addView(tplCol);
@@ -287,7 +316,7 @@ public class MainActivity extends Activity {
   LinearLayout toolCol=new LinearLayout(this);toolCol.setOrientation(LinearLayout.VERTICAL);toolCol.setPadding(dp(14),dp(8),dp(14),dp(8));toolPane.addView(toolCol);
   TextView toolHead=text("أدوات",15,0xffE2E8F0);toolHead.setTypeface(Typeface.DEFAULT_BOLD);toolHead.setPadding(dp(4),dp(6),dp(4),dp(2));toolCol.addView(toolHead);
   toolCol.addView(text("اختار أداة، بعدها الفيديو، وتفتح الأداة جاهزة.",11,0xff7C8CA0));
-  Object[][] quick={{"قص","قص وتقسيم وحذف جزء",0,0xff0EA5E9,0xff1E3A8A,ToolIcon.TRIM},{"كابشن","كابشن تلقائي بنمط",1,0xffEC4899,0xff7C3AED,ToolIcon.CAPTIONS},{"فلتر","فلاتر ألوان",3,0xffF59E0B,0xff9A3412,ToolIcon.FILTER},{"ماسك","ماسك بحواف ناعمة",8,0xff22D3EE,0xffD946EF,ToolIcon.MASK},{"سرعة","أبطأ أو أسرع",5,0xff34D399,0xff065F46,ToolIcon.SPEED},{"صوت","موسيقى ومستوى الصوت",7,0xffA78BFA,0xff4C1D95,ToolIcon.AUDIO}};
+  Object[][] quick={{"مقاطع","ترتيب المقاطع وحذفها",12,0xff0EA5E9,0xff1E3A8A,ToolIcon.CLIPS},{"نص","عنوان وكابشن ثابت",2,0xffEC4899,0xff7C3AED,ToolIcon.TEXT},{"إزالة خلفية","كروما أو شيل الشخص",10,0xffF59E0B,0xff9A3412,ToolIcon.BG},{"شفافية","شفافية الفيديو",9,0xff22D3EE,0xffD946EF,ToolIcon.ALPHA},{"أبعاد","٩:١٦ و١٦:٩ وتدوير",6,0xff34D399,0xff065F46,ToolIcon.FRAME},{"قوالب","ست قوالب جاهزة",11,0xffA78BFA,0xff4C1D95,ToolIcon.TEMPLATES}};
   for(int i=0;i<quick.length;i+=2){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
    for(int k=0;k<2&&i+k<quick.length;k++){final Object[] q=quick[i+k];
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(tcw,-2);cp.setMargins(dp(6),dp(6),dp(6),dp(6));
@@ -295,22 +324,24 @@ public class MainActivity extends Activity {
    toolCol.addView(row);}
   // --- bottom tab bar
   LinearLayout tabBar=new LinearLayout(this);tabBar.setOrientation(LinearLayout.HORIZONTAL);tabBar.setBackgroundColor(0xff12151B);
-  final View[] panesArr={editPane,tplPane,toolPane};
+  final View[] panesArr={editScroll,tplPane,toolPane};
   final int[] tabKinds={ToolIcon.TRIM,ToolIcon.TEMPLATES,ToolIcon.SLIDERS};String[] tabNames={"تحرير","قوالب","أدوات"};
   homeTabs=new ToolIcon[3];
   for(int n=0;n<3;n++){final int tn=n;ToolIcon t=new ToolIcon(this,tabKinds[n],tabNames[n],n);homeTabs[n]=t;t.setTag("home-tab-"+n);t.setContentDescription("تبويب "+tabNames[n]);t.setOnClickListener(v->{for(int q=0;q<3;q++){panesArr[q].setVisibility(q==tn?View.VISIBLE:View.GONE);homeTabs[q].setSelected2(q==tn);}});tabBar.addView(t,new LinearLayout.LayoutParams(0,dp(62),1));}
   homeTabs[0].setSelected2(true);
   homeScreen.addView(tabBar,new LinearLayout.LayoutParams(-1,-2));
   editor=new LinearLayout(this);editor.setOrientation(LinearLayout.VERTICAL);editor.setTag("editor");editor.setVisibility(View.GONE);content.addView(editor,new FrameLayout.LayoutParams(-1,-1));
-  LinearLayout topBar=new LinearLayout(this);topBar.setOrientation(LinearLayout.HORIZONTAL);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(dp(6),0,dp(6),0);editor.addView(topBar,new LinearLayout.LayoutParams(-1,dp(44)));
-  closeBtn=flatBtn("✕",17,"رجوع");closeBtn.setOnClickListener(v->showHome());topBar.addView(closeBtn,new LinearLayout.LayoutParams(dp(34),dp(34)));
-  undoBtn=flatBtn("↶",18,"تراجع");undoBtn.setOnClickListener(v->undoTrim());topBar.addView(undoBtn,new LinearLayout.LayoutParams(dp(34),dp(34)));
-  redoBtn=flatBtn("↷",18,"إعادة");redoBtn.setOnClickListener(v->redoTrim());topBar.addView(redoBtn,new LinearLayout.LayoutParams(dp(34),dp(34)));
+  LinearLayout topBar=new LinearLayout(this);topBar.setOrientation(LinearLayout.HORIZONTAL);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(dp(8),0,dp(8),0);topBar.setBackgroundColor(0xff0E1014);editor.addView(topBar,new LinearLayout.LayoutParams(-1,dp(52)));
+  closeBtn=flatBtn("✕",16,"رجوع");closeBtn.setTextColor(0xffE7EEF6);roundBgBtn(closeBtn,0xff1B2129);closeBtn.setOnClickListener(v->showHome());topBar.addView(closeBtn,new LinearLayout.LayoutParams(dp(36),dp(36)));
+  qualityChip=text("720p",11,0xffC2D0E0);qualityChip.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);qualityChip.setGravity(Gravity.CENTER);qualityChip.setBackground(roundBg(0xff1B2129));qualityChip.setContentDescription("دقة التصدير");
+  {LinearLayout.LayoutParams qlp=new LinearLayout.LayoutParams(-2,dp(26));qlp.setMargins(dp(8),0,0,0);topBar.addView(qualityChip,qlp);}
+  changeBtn=new Button(this);changeBtn.setAllCaps(false);changeBtn.setText("تغيير");changeBtn.setTextSize(11);changeBtn.setTextColor(0xffC2D0E0);changeBtn.setBackground(roundBg(0xff1B2129));changeBtn.setPadding(0,0,0,0);changeBtn.setMinHeight(0);changeBtn.setMinimumHeight(0);changeBtn.setMinWidth(0);changeBtn.setMinimumWidth(0);changeBtn.setStateListAnimator(null);changeBtn.setOnClickListener(v->pickVideo());
+  {LinearLayout.LayoutParams cb=new LinearLayout.LayoutParams(dp(52),dp(26));cb.setMargins(dp(6),0,0,0);topBar.addView(changeBtn,cb);}
   topBar.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-  changeBtn=new Button(this);changeBtn.setAllCaps(false);changeBtn.setText("تغيير");changeBtn.setTextSize(12);styleBtn(changeBtn,false);changeBtn.setPadding(0,0,0,0);changeBtn.setMinHeight(0);changeBtn.setMinimumHeight(0);changeBtn.setMinWidth(0);changeBtn.setMinimumWidth(0);changeBtn.setOnClickListener(v->pickVideo());
-  {LinearLayout.LayoutParams cb=new LinearLayout.LayoutParams(dp(56),dp(28));cb.setMargins(0,0,dp(6),0);topBar.addView(changeBtn,cb);}
+  undoBtn=flatBtn("↶",18,"تراجع");undoBtn.setOnClickListener(v->undoTrim());topBar.addView(undoBtn,new LinearLayout.LayoutParams(dp(32),dp(34)));
+  redoBtn=flatBtn("↷",18,"إعادة");redoBtn.setOnClickListener(v->redoTrim());topBar.addView(redoBtn,new LinearLayout.LayoutParams(dp(32),dp(34)));
   topExport=new Button(this);topExport.setAllCaps(false);topExport.setText("تصدير");gradientBtn(topExport);topExport.setTextSize(13);topExport.setPadding(0,0,0,0);topExport.setMinHeight(0);topExport.setMinimumHeight(0);topExport.setMinWidth(0);topExport.setMinimumWidth(0);topExport.setVisibility(View.GONE);topExport.setOnClickListener(v->showPanel(4));
-  topBar.addView(topExport,new LinearLayout.LayoutParams(dp(76),dp(30)));
+  {LinearLayout.LayoutParams eb=new LinearLayout.LayoutParams(dp(82),dp(34));eb.setMargins(dp(6),0,0,0);topBar.addView(topExport,eb);}
   updateHistoryButtons();
   video=new TexVideo(this);video.setBackgroundColor(Color.BLACK);
   FrameLayout fl=new FrameLayout(this);fl.setBackgroundColor(0xff000000);
@@ -336,13 +367,24 @@ public class MainActivity extends Activity {
   ScrollView ps=new ScrollView(this);panelSheet.addView(ps,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(16));ps.addView(host);panels=new LinearLayout[13];for(int n=0;n<13;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
   // ===== bottom tool bar, pinned to the screen bottom =====
-  toolBarWrap=new LinearLayout(this);toolBarWrap.setOrientation(LinearLayout.VERTICAL);toolBarWrap.setBackgroundColor(SURFACE);toolBarWrap.setVisibility(View.GONE);outer.addView(toolBarWrap,new LinearLayout.LayoutParams(-1,dp(70)));
+  toolBarWrap=new LinearLayout(this);toolBarWrap.setOrientation(LinearLayout.VERTICAL);toolBarWrap.setBackgroundColor(0xff10141A);toolBarWrap.setVisibility(View.GONE);outer.addView(toolBarWrap,new LinearLayout.LayoutParams(-1,-2));
   {View hair=new View(this);hair.setBackgroundColor(0xff1E2733);toolBarWrap.addView(hair,new LinearLayout.LayoutParams(-1,dp(1)));}
-  HorizontalScrollView toolScroll=new HorizontalScrollView(this);toolScroll.setHorizontalScrollBarEnabled(false);toolBarWrap.addView(toolScroll,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout tools=new LinearLayout(this);tools.setOrientation(LinearLayout.HORIZONTAL);tools.setGravity(Gravity.CENTER_VERTICAL);toolScroll.addView(tools);
-  int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.CLIPS,12},{ToolIcon.TEMPLATES,11},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8},{ToolIcon.ALPHA,9},{ToolIcon.BG,10},{ToolIcon.SPEED,5},{ToolIcon.AUDIO,7},{ToolIcon.FRAME,6},{ToolIcon.EXPORT,4}};
-  String[] names={"قص","مقاطع","قوالب","كابشن","نص","فلتر","ماسك","شفافية","إزالة خلفية","سرعة","صوت","أبعاد","تصدير"};
-  toolBtns=new ToolIcon[specs.length];for(int n=0;n<specs.length;n++){final ToolIcon t=new ToolIcon(this,specs[n][0],names[n],specs[n][1]);toolBtns[n]=t;t.setOnClickListener(v->{if(t.available()){if(t.kind==ToolIcon.TRIM&&panels[0].getVisibility()==View.VISIBLE&&source!=null&&duration>0)splitHere();else showPanel(t.panel);}else status.setText(t.label+": لسه مش شغالة في moocut. هتتضاف بعدين، ومش هتظهر كأنها شغالة قبل كده.");});tools.addView(t);}
+  int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.CLIPS,12},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8}};
+  String[] names={"قص","مقاطع","كابشن","نص","فلتر","ماسك"};
+  int[][] specs2={{ToolIcon.ALPHA,9},{ToolIcon.BG,10},{ToolIcon.SPEED,5},{ToolIcon.AUDIO,7},{ToolIcon.FRAME,6},{ToolIcon.TEMPLATES,11},{ToolIcon.KEYFRAME,-1},{ToolIcon.TRANSITION,-1}};
+  String[] names2={"شفافية","إزالة خلفية","سرعة","صوت","أبعاد","قوالب","كيمفريم","انتقال"};
+  java.util.ArrayList<ToolIcon> allToolBtns=new java.util.ArrayList<>();
+  for(int row=0;row<2;row++){
+   HorizontalScrollView toolScroll=new HorizontalScrollView(this);toolScroll.setHorizontalScrollBarEnabled(false);toolBarWrap.addView(toolScroll,new LinearLayout.LayoutParams(-1,-2));
+   LinearLayout strip=new LinearLayout(this);strip.setOrientation(LinearLayout.HORIZONTAL);strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(4),0,dp(4),0);toolScroll.addView(strip);
+   int[][] sp=row==0?specs:specs2;String[] nm=row==0?names:names2;
+   for(int n=0;n<sp.length;n++){
+    final ToolIcon t=new ToolIcon(this,sp[n][0],nm[n],sp[n][1]);allToolBtns.add(t);
+    t.setOnClickListener(v->{if(t.available()){if(t.kind==ToolIcon.TRIM&&panels[0].getVisibility()==View.VISIBLE&&source!=null&&duration>0)splitHere();else showPanel(t.panel);}else status.setText(t.label+": لسه مش شغالة في moocut. هتتضاف بعدين، ومش هتظهر كأنها شغالة قبل كده.");});
+    strip.addView(t);
+   }
+  }
+  toolBtns=allToolBtns.toArray(new ToolIcon[0]);
  speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"٠٫٥×","١×","١٫٥×","٢×"});speedSpin.setSelection(1);panels[5].addView(text("السرعة بتطبق على المشروع كله والصوت بيتغير معاها. مع الكابشن أو العنوان التصدير بيتم على مرحلتين (أبطأ شوية). الفيديوهات أقل من ٢٤ فريم في التانية مش مدعومة مع السرعة.",13,0xff94a3b8));
  volSpin=setting(panels[7],"مستوى الصوت",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});volSpin.setSelection(2);panels[7].addView(text("بيتطبّق على الملف المُصدَّر. مفيش معاينة للصوت المعدّل.",13,0xff94a3b8));
  clipVolSpin=setting(panels[7],"صوت المقطع المفتوح",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});clipVolSpin.setSelection(2);
@@ -580,6 +622,18 @@ public class MainActivity extends Activity {
  private String nextProjectName(){int mx=0;for(ProjectStore.Project q:ProjectStore.list(this)){String nm=q.name==null?"":q.name;if(nm.startsWith("مشروع ")){String d=nm.substring(6).trim();StringBuilder sb=new StringBuilder();for(char ch:d.toCharArray()){if(ch>='٠'&&ch<='٩')sb.append((char)('0'+(ch-'٠')));else if(ch>='0'&&ch<='9')sb.append(ch);else{sb.setLength(0);break;}}if(sb.length()>0&&sb.length()<6)mx=Math.max(mx,Integer.parseInt(sb.toString()));}}StringBuilder out=new StringBuilder();for(char ch:String.valueOf(mx+1).toCharArray())out.append((char)('٠'+(ch-'0')));return "مشروع "+out;}
  void armTemplate(int n){pendingTemplate=n;pendingPanel=-1;}
  void armTool(int panel){pendingPanel=panel;pendingTemplate=-1;}
+ /** A small square card for the three-across tools grid on the home screen. */
+ private View tileCard(String title,String sub,int[] cols,int cw,int glyph,Runnable go){
+  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setTag("home-tool-card");
+  android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(14));g.setColor(0xff212228);card.setBackground(g);card.setClipToOutline(true);
+  FrameLayout sw=new FrameLayout(this);android.graphics.drawable.GradientDrawable sg=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,cols);sw.setBackground(sg);
+  ToolIcon gi=new ToolIcon(this,glyph,"",0);gi.setBare(true);gi.setIconScale(0.95f);gi.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);sw.addView(gi,new FrameLayout.LayoutParams(dp(62),dp(40),Gravity.CENTER));
+  card.addView(sw,new LinearLayout.LayoutParams(-1,(int)(cw*0.55f)));
+  LinearLayout t=new LinearLayout(this);t.setOrientation(LinearLayout.VERTICAL);t.setPadding(dp(8),dp(5),dp(8),dp(7));
+  TextView n=text(title,11,Color.WHITE);n.setTypeface(Typeface.DEFAULT_BOLD);n.setPadding(0,0,0,0);t.addView(n);
+  TextView s2=text(sub,9,0xff8B95A5);s2.setPadding(0,0,0,0);s2.setMaxLines(1);t.addView(s2);card.addView(t);
+  card.setOnClickListener(v->go.run());return card;
+ }
  private View quickCard(String title,String sub,int[] cols,int cw,String tag,int glyph,Runnable go){
   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setTag(tag);
   android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(12));g.setColor(0xff171A21);card.setBackground(g);card.setClipToOutline(true);

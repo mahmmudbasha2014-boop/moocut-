@@ -1,10 +1,12 @@
 # Android editor handoff (Mahmoud, Redmi Note 11, Android 13)
 
-> **UI direction, decided 11 Dec 2026 (Mahmoud, relayed by main): «الواجهة زي ما هيا».** The seven-build
-> redesign plan and its mockups are cancelled. The app keeps the look it has now. Work goes into what is inside
-> that look: captions, save safety, export, tools that are still missing, performance. A visual change is allowed
-> only as a clear fix for a real problem (text that cannot be read, a control that cannot be seen), never as a
-> redesign. Do not rebuild the new-UI plan.
+> **UI direction, decided 11 Dec 2026 (Mahmoud, relayed by main).** Mahmoud's «انا قصدي محصلش تغيير» means the
+> app on his phone showed no visible change; he wants the new look built, not dropped. The mockups sent at 09:16
+> (editor, speed panel, home) are the approved design and are implemented in phases; every build must show a
+> visible difference. Phase 1 (today, 6 PM): home screen and the editor's top bar and tool rows. Later phases:
+> timeline, the remaining tabs, then keyframes, transitions and silence removal. Nothing may break: every tool,
+> panel, save and export that works today keeps working, and the device tests must stay 52/52.
+
 State at 2026-11-24 ~11:42 Cairo. Project dir was /tmp/android-foundation (ephemeral). Source ZIP excludes build output and tooling.
 - 0.3: delivered to user, installed+opened (user msg 2026-11-23 22:48). Private Drive file 1c14iTrugmanH29vkfR9xcut25wM_N__p. Recovery artifact: keep.
 - 0.4 candidate (manual title overlay): built, tested on host, NOT delivered. Folded into 0.5 source.
@@ -237,3 +239,19 @@ concrete defect (unreadable text, a control that cannot be seen). Nothing in 0.2
 all thirteen toolbar tools open a working panel. What is genuinely missing is deeper: silence removal
 («حذف السكتات», asked for 4 Dec), keyframes, clip-to-clip transitions, caption templates/fonts inside the
 editor, and export performance. Those are the next increments, one per daily build.
+
+## 0.23.0 (11 Dec) — phase 1 of the new look: home screen, editor top bar, two-row tools
+Mahmoud's «انا قصدي محصلش تغيير» meant he wants the approved look built, so this build is the first visible
+redesign step. Nothing was removed: every tool still opens its panel, and the same handlers drive the new views.
+- Home: the home pane scrolls as one page. Header keeps the logo and wordmark and gains a round ＋ button. The
+  purple «مشروع جديد» bar is now a dark teal card. Under it a dimmed «تعديل الصورة · قريبًا» card (the photo
+  editor does not exist yet, so it says so instead of pretending). A new «أدوات» section shows six working tools
+  three across with coloured tiles. «مشاريعي» keeps its search box, cards, duration badge and long-press menu.
+- The «أدوات» tab now lists the tools that are not on the home grid (مقاطع، نص، إزالة خلفية، شفافية، أبعاد،
+  قوالب) so nothing appears twice.
+- Editor: new top bar — round ✕, a chip that shows the export resolution the next export will use, «تغيير»,
+  undo/redo and a gradient «تصدير» button. The tool bar is two rows (قص، مقاطع، كابشن، نص، فلتر، ماسك / شفافية،
+  إزالة خلفية، سرعة، صوت، أبعاد، قوالب) plus two dimmed placeholders, «كيمفريم» and «انتقال», which say they are
+  not built yet instead of doing nothing.
+- New drawn icons in `ToolIcon`: KEYFRAME (star) and TRANSITION (two frames with an arrow). `setIconScale` lets a
+  tile draw a smaller icon than the old 1.9× bare scale.

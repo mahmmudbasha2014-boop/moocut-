@@ -6,9 +6,9 @@ import android.view.View;
 
 /** Bottom tool bar item: a drawn icon with an Arabic label. Unavailable tools are dimmed and marked soon. */
 public class ToolIcon extends View {
- public static final int TRIM=0,CAPTIONS=1,TEXT=2,FILTER=3,MASK=4,BG=5,SPEED=6,AUDIO=7,EXPORT=8,FRAME=9,ALPHA=10,TEMPLATES=11,SLIDERS=12,CLIPS=13;
+ public static final int TRIM=0,CAPTIONS=1,TEXT=2,FILTER=3,MASK=4,BG=5,SPEED=6,AUDIO=7,EXPORT=8,FRAME=9,ALPHA=10,TEMPLATES=11,SLIDERS=12,CLIPS=13,KEYFRAME=14,TRANSITION=15;
  public final int kind,panel; public final String label;
- private boolean selected; private boolean bare; public void setBare(boolean b){bare=b;requestLayout();invalidate();}
+ private boolean selected; private boolean bare; private float bareScale=1.9f; public void setBare(boolean b){bare=b;requestLayout();invalidate();} public void setIconScale(float f){bareScale=f;requestLayout();invalidate();}
  private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
  private final float d=getResources().getDisplayMetrics().density;
  public ToolIcon(Context c,int kind,String label,int panel){super(c);this.kind=kind;this.label=label;this.panel=panel;setContentDescription(available()?label:label+" قريبًا");}
@@ -17,7 +17,7 @@ public class ToolIcon extends View {
  @Override protected void onMeasure(int w,int h){setMeasuredDimension((int)(62*d),(int)((bare?40:66)*d));}
  @Override protected void onDraw(Canvas c){
   int accent=0xff00D8F0;
-  if(bare)c.save();if(bare)c.scale(1.9f,1.9f,getWidth()/2f,20*d);
+  if(bare)c.save();if(bare)c.scale(bareScale,bareScale,getWidth()/2f,20*d);
   int color=bare?0xffFFFFFF:!available()?0xff5C6B7C:selected?accent:0xffC2D0E0;
   if(selected&&!bare){
    p.setStyle(Paint.Style.FILL);
@@ -43,6 +43,8 @@ public class ToolIcon extends View {
    case TEMPLATES:{float q=7*d;c.drawRoundRect(new RectF(cx-q-2*d,cy-q-2*d,cx-1*d,cy-1*d),2*d,2*d,p);c.drawRoundRect(new RectF(cx+1*d,cy-q-2*d,cx+q+2*d,cy-1*d),2*d,2*d,p);c.drawRoundRect(new RectF(cx-q-2*d,cy+1*d,cx-1*d,cy+q+2*d),2*d,2*d,p);c.drawRoundRect(new RectF(cx+1*d,cy+1*d,cx+q+2*d,cy+q+2*d),2*d,2*d,p);break;}
    case ALPHA:{RectF a=new RectF(cx-r,cy-r,cx+r,cy+r);p.setColor(color);p.setStyle(Paint.Style.STROKE);c.drawRoundRect(a,3*d,3*d,p);p.setStyle(Paint.Style.FILL);p.setAlpha(110);c.drawCircle(cx,cy+2*d,6*d,p);p.setAlpha(255);break;}
    case CLIPS:{for(int q=0;q<3;q++){float x0=cx-11*d+q*8*d;c.drawRoundRect(new RectF(x0,cy-9*d,x0+6*d,cy+9*d),1.5f*d,1.5f*d,p);}c.drawLine(cx-11*d,cy,cx+11*d,cy,p);break;}
+   case KEYFRAME:{Path q=new Path();for(int i=0;i<10;i++){double ang=Math.PI*2*i/10-Math.PI/2;float rr=i%2==0?r:r*0.45f;float x=cx+(float)(Math.cos(ang)*rr),y=cy+(float)(Math.sin(ang)*rr);if(i==0)q.moveTo(x,y);else q.lineTo(x,y);}q.close();c.drawPath(q,p);break;}
+   case TRANSITION:{c.drawRoundRect(new RectF(cx-11*d,cy-7*d,cx-3*d,cy+7*d),2*d,2*d,p);c.drawRoundRect(new RectF(cx+3*d,cy-7*d,cx+11*d,cy+7*d),2*d,2*d,p);c.drawLine(cx-3*d,cy,cx+3*d,cy,p);c.drawLine(cx+3*d,cy,cx,cy-3*d,p);break;}
    case EXPORT:c.drawLine(cx-r,cy+2*d,cx-r,cy+r,p);c.drawLine(cx-r,cy+r,cx+r,cy+r,p);c.drawLine(cx+r,cy+r,cx+r,cy+2*d,p);c.drawLine(cx,cy+4*d,cx,cy-r,p);c.drawLine(cx,cy-r,cx-5*d,cy-r+5*d,p);c.drawLine(cx,cy-r,cx+5*d,cy-r+5*d,p);break;
   }
   if(bare){c.restore();return;}
