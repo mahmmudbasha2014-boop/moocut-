@@ -146,16 +146,47 @@ final class ProjectStore {
     return d;
   }
 
+  /**
+   * Write the project through a temporary file, keep the last good copy as .json.bak, then rename
+   * the temporary file into place. A kill or a full disk in the middle of a save then leaves the
+   * previous project intact instead of a half-written file that cannot be opened.
+   */
   static void save(Context context, Project p) {
+    File tmp = null;
     try {
       p.updatedAt = System.currentTimeMillis();
-      File f = new File(dir(context), p.id + ".json");
-      try (FileOutputStream out = new FileOutputStream(f)) {
+      File d = dir(context);
+      File f = new File(d, p.id + ".json");
+      tmp = new File(d, p.id + ".json.tmp");
+      try (FileOutputStream out = new FileOutputStream(tmp)) {
         out.write(p.toJson().toString().getBytes("UTF-8"));
         out.getFD().sync();
       }
+      if (f.isFile() && f.length() > 0) {
+        File bak = new File(d, p.id + ".json.bak");
+        if (bak.exists()) bak.delete();
+        f.renameTo(bak);
+      }
+      if (!tmp.renameTo(f)) throw new java.io.IOException("rename failed");
+      tmp = null;
     } catch (Exception ignored) {
       // A failed save must never break editing.
+    } finally {
+      if (tmp != null) tmp.delete();
+    }
+  }
+
+  /** Read one project file, or null when it is missing or damaged. */
+  private static Project read(File f) {
+    if (f == null || !f.isFile()) return null;
+    try (FileInputStream in = new FileInputStream(f)) {
+      ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+      byte[] b = new byte[8192];
+      int n;
+      while ((n = in.read(b)) > 0) buffer.write(b, 0, n);
+      return Project.fromJson(new JSONObject(new String(buffer.toByteArray(), "UTF-8")));
+    } catch (Exception ignored) {
+      return null;
     }
   }
 
@@ -165,21 +196,27 @@ final class ProjectStore {
     if (files == null) return out;
     for (File f : files) {
       if (!f.getName().endsWith(".json")) continue;
-      try (FileInputStream in = new FileInputStream(f)) {
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        byte[] b = new byte[8192];
-        int n;
-        while ((n = in.read(b)) > 0) buffer.write(b, 0, n);
-        out.add(Project.fromJson(new JSONObject(new String(buffer.toByteArray(), "UTF-8"))));
-      } catch (Exception ignored) {
+      Project p = read(f);
+      if (p == null) {
+        // A save that was cut short: fall back to the copy we kept before it.
+        File bak = new File(f.getParentFile(), f.getName() + ".bak");
+        p = read(bak);
+        if (p != null) {
+          f.delete();
+          bak.renameTo(f);
+        }
       }
+      if (p != null) out.add(p);
     }
     Collections.sort(out, (a, b) -> Long.compare(b.updatedAt, a.updatedAt));
     return out;
   }
 
   static void delete(Context context, String id) {
-    new File(dir(context), id + ".json").delete();
+    File d = dir(context);
+    new File(d, id + ".json").delete();
+    new File(d, id + ".json.bak").delete();
+    new File(d, id + ".json.tmp").delete();
   }
 
   private ProjectStore() {}

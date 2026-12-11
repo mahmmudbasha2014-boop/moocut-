@@ -883,7 +883,7 @@ public class MainActivity extends Activity {
   if(r.endMs-r.startMs>60000){status.setText("اختار جزء مدته دقيقة أو أقل لأول تجربة للكابشن.");return;}
   discardOutput();Uri input=source;transcribing=true;setReady(true);video.pause();previewing=false;status.setText("جاري توليد الكابشن على الموبايل… ممكن ياخد وقت. سيب الشاشة مفتوحة.");
   asrThread=new Thread(()->{try{
-   File model=LocalAsr.model(this);float[] audio=LocalAsr.decode(this,input,r.startMs,r.endMs);String raw=LocalAsr.transcribe(model.getAbsolutePath(),audio);java.util.List<CaptionOverlay.Cue> result=CaptionOverlay.parse(raw);
+   File model=LocalAsr.model(this);float[] audio=LocalAsr.decode(this,input,r.startMs,r.endMs);String raw=LocalAsr.transcribe(model.getAbsolutePath(),audio);java.util.List<CaptionOverlay.Cue> result=CaptionCues.tidy(CaptionOverlay.parse(raw));
    runOnUiThread(()->{transcribing=false;if(isDestroyed())return;setReady(true);cues=result;captionStart=r.startMs;captionEnd=r.endMs;StringBuilder t=new StringBuilder();for(CaptionOverlay.Cue c:cues){if(t.length()>0)t.append('\n');t.append(c.text);}captionReview.setText(t.toString());status.setText(cues.isEmpty()?"ملقيتش كلام واضح في الجزء ده.":"راجع الكابشن وصحّح الكلام قبل التصدير. نفس عدد السطور للحفاظ على التوقيت.");});
   }catch(Throwable ex){runOnUiThread(()->{transcribing=false;if(isDestroyed())return;setReady(true);status.setText("توليد الكابشن ماكملش. جرّب جزء أقصر وتأكد إن فيه صوت واضح.");});}},"offline-asr");asrThread.start();
  }
