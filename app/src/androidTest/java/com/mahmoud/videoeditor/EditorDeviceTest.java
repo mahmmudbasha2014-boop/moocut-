@@ -1806,9 +1806,14 @@ public class EditorDeviceTest {
    Thread.sleep(900);
    shot("ui_scenario_before_export.png");
    saveExport(s,out);
-   File pub=new File(app.getExternalFilesDir(null),"scenario_export.mp4");
-   if(pub.getParentFile()!=null)pub.getParentFile().mkdirs();
-   try(InputStream in=new FileInputStream(out);OutputStream o=new FileOutputStream(pub)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)o.write(buf,0,n);}
+   // through MediaStore so the file lands in /sdcard/Download, which CI can pull and a person can watch
+   android.content.ContentValues cv=new android.content.ContentValues();
+   cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,"scenario_export.mp4");
+   cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"video/mp4");
+   cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,"Download");
+   Uri pub=app.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
+   Assert.assertNotNull("could not create the public copy",pub);
+   try(InputStream in=new FileInputStream(out);OutputStream o=app.getContentResolver().openOutputStream(pub)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)o.write(buf,0,n);}
    Assert.assertEquals("both clips must be in the file (4 s + 3 s)",7000,durationOf(out),900);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    int w=Integer.parseInt(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
@@ -1816,7 +1821,11 @@ public class EditorDeviceTest {
    android.graphics.Bitmap mid=r.getFrameAtTime(2500000,MediaMetadataRetriever.OPTION_CLOSEST);
    android.graphics.Bitmap cap=r.getFrameAtTime(900000,MediaMetadataRetriever.OPTION_CLOSEST);
    r.release();
-   Assert.assertTrue("9:16 must give a taller frame, got "+w+"x"+h,h>w);
+   // a rotated file keeps its stored width/height, so read the rotation before judging the shape
+   String rotS=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+   int rot=rotS==null?0:Integer.parseInt(rotS);
+   int vw=(rot==90||rot==270)?h:w,vh=(rot==90||rot==270)?w:h;
+   Assert.assertTrue("9:16 must give a portrait frame, got "+w+"x"+h+" rotation "+rot,vh>vw);
    Assert.assertNotNull("could not decode the middle frame",mid);
    int px=mid.getPixel(mid.getWidth()/2,mid.getHeight()/2);
    int rr=(px>>16)&255,gg=(px>>8)&255,bl=px&255;
