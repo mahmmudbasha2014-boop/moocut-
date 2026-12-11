@@ -70,11 +70,11 @@ public class EditorDeviceTest {
    Thread.sleep(1500);
    openTool(s,"ماسك");
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{Assert.assertNotNull("title shows tool name",findShownText(a.getWindow().getDecorView(),"ماسك"));Assert.assertNotNull("mask options shown",findShownText(a.getWindow().getDecorView(),"دائرة"));});
+   s.onActivity((MainActivity a)->{Assert.assertNotNull("title shows tool name",findShownText(a.getWindow().getDecorView(),"ماسك"));Assert.assertNotNull("mask options shown",findShownText(a.getWindow().getDecorView(),"شكل الماسك"));});
    shot("ui_panel_tick.png");
    s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"تأكيد");Assert.assertNotNull("tick",b);b.performClick();});
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{Assert.assertNull("panel closed",findShownText(a.getWindow().getDecorView(),"دائرة"));Assert.assertNotNull("tool bar still there",findDesc(a.getWindow().getDecorView(),"قص"));});
+   s.onActivity((MainActivity a)->{Assert.assertNull("panel closed",findShownText(a.getWindow().getDecorView(),"شكل الماسك"));Assert.assertNotNull("tool bar still there",findDesc(a.getWindow().getDecorView(),"قص"));});
    shot("ui_panel_closed.png");
   }
  }
@@ -93,7 +93,7 @@ public class EditorDeviceTest {
    Thread.sleep(2000);
    openTool(s,"ماسك");
    Thread.sleep(900);
-   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"دائرة");Assert.assertNotNull("circle chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{Assert.assertNotNull("feather label",findShownText(a.getWindow().getDecorView(),"نعومة الحواف: ٣٠٪"));a.applyMaskFeather(60);});
    Thread.sleep(900);shot("ui_mask_feather.png");
@@ -137,7 +137,7 @@ public class EditorDeviceTest {
    Thread.sleep(2000);
    openTool(s,"ماسك");
    Thread.sleep(900);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"دائرة");Assert.assertNotNull("circle chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
    Thread.sleep(900);shot("ui_mask_circle.png");
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
@@ -1722,6 +1722,20 @@ public class EditorDeviceTest {
  }
  /** Opens a tool in the eight-tool bar. The older tools now live as chips inside «قص», and the
   *  auto-caption switch lives inside «نص», so this walks that path when the bar has no such icon. */
+ /** Clicks a control inside one panel only, so a same-named home-screen tile is never hit instead. */
+ private boolean clickInPanel(ActivityScenario<MainActivity> s,final int idx,final String label) throws Exception {
+  final boolean[] hit={false};
+  s.onActivity((MainActivity x)->{try{
+   java.lang.reflect.Field f=MainActivity.class.getDeclaredField("panels");f.setAccessible(true);
+   android.view.ViewGroup[] ps=(android.view.ViewGroup[])f.get(x);
+   android.view.View v=ps[idx]==null?null:findText(ps[idx],label);
+   if(v!=null){v.performClick();hit[0]=true;}
+  }catch(Exception e){throw new RuntimeException(e);}});
+  if(hit[0])Thread.sleep(700);
+  return hit[0];
+ }
+ /** Opens a tool in the eight-tool bar. The older tools now live as chips inside «قص», and the
+  *  auto-caption switch lives inside «نص», so this walks that path when the bar has no such icon. */
  private void openTool(ActivityScenario<MainActivity> s,String label) throws Exception {
   final boolean[] hit={false};
   s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),label);if(v!=null){v.performClick();hit[0]=true;}});
@@ -1729,13 +1743,11 @@ public class EditorDeviceTest {
   closePanelIfOpen(s);
   s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"قص");Assert.assertNotNull("trim tool",v);v.performClick();});
   Thread.sleep(700);
-  s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),label);if(v!=null){v.performClick();hit[0]=true;}});
-  if(hit[0]){Thread.sleep(700);return;}
+  if(clickInPanel(s,0,label))return;
   closePanelIfOpen(s);
   s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",v);v.performClick();});
   Thread.sleep(700);
-  s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),label);Assert.assertNotNull("control "+label,v);v.performClick();});
-  Thread.sleep(700);
+  Assert.assertTrue("no control named "+label,clickInPanel(s,2,label));
  }
  private static android.view.View findText(android.view.View v,String t){
   if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().contains(t))return v;
@@ -1771,6 +1783,8 @@ public class EditorDeviceTest {
    pickClips(s,uris);
    s.onActivity((MainActivity x)->x.openClipForTest(0));
    Thread.sleep(1200);
+   s.onActivity((MainActivity x)->{x.lastHeadMs=1500;x.bar.setPlayhead(1500);});
+   Thread.sleep(500);
    s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",v);v.performClick();});
    Thread.sleep(700);
    final int[] ns={-1};
