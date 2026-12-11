@@ -14,14 +14,16 @@ import org.robolectric.shadows.util.DataSource;
 
 /** Renders the real screens on the host so the layout can be looked at before a build goes out. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28, qualifiers = "w360dp-h780dp-xxhdpi")
+@Config(sdk = 28, qualifiers = "w393dp-h873dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class UIShotTest {
 
   private static void shot(View decor, String name) throws Exception {
-    decor.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
-    decor.layout(0, 0, 1080, 2340);
-    Bitmap out = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888);
+    android.util.DisplayMetrics dm = decor.getResources().getDisplayMetrics();
+    int w = dm.widthPixels, h = dm.heightPixels;
+    decor.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+    decor.layout(0, 0, w, h);
+    Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
     decor.draw(new Canvas(out));
     new java.io.File("/tmp/proj/visual").mkdirs();
     try (FileOutputStream f = new FileOutputStream("/tmp/proj/visual/" + name + ".png")) {

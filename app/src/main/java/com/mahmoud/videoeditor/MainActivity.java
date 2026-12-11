@@ -247,7 +247,7 @@ public class MainActivity extends Activity {
   // Edge-to-edge insets on Android 15.
   root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);root.addView(outer,new FrameLayout.LayoutParams(-1,-1));
-  status=text("ابدأ باختيار فيديو. الملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(3),dp(16),dp(3));status.setBackgroundColor(0xff0F151D);status.setMaxLines(2);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
+  status=text("ابدأ باختيار فيديو. الملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(5),dp(16),dp(5));status.setBackgroundColor(0xff0F151D);status.setMaxLines(2);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
   FrameLayout content=new FrameLayout(this);contentBox=content;outer.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout box;
   // ===== home =====
@@ -367,7 +367,7 @@ public class MainActivity extends Activity {
   ScrollView ps=new ScrollView(this);panelSheet.addView(ps,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(16));ps.addView(host);panels=new LinearLayout[13];for(int n=0;n<13;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
   // ===== bottom tool bar, pinned to the screen bottom =====
-  toolBarWrap=new LinearLayout(this);toolBarWrap.setOrientation(LinearLayout.VERTICAL);toolBarWrap.setBackgroundColor(0xff10141A);toolBarWrap.setVisibility(View.GONE);outer.addView(toolBarWrap,new LinearLayout.LayoutParams(-1,-2));
+  toolBarWrap=new LinearLayout(this);toolBarWrap.setOrientation(LinearLayout.VERTICAL);toolBarWrap.setBackgroundColor(0xff10141A);toolBarWrap.setPadding(0,0,0,dp(4));toolBarWrap.setVisibility(View.GONE);outer.addView(toolBarWrap,new LinearLayout.LayoutParams(-1,-2));
   {View hair=new View(this);hair.setBackgroundColor(0xff1E2733);toolBarWrap.addView(hair,new LinearLayout.LayoutParams(-1,dp(1)));}
   int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.CLIPS,12},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8}};
   String[] names={"قص","مقاطع","كابشن","نص","فلتر","ماسك"};
