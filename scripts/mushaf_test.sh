@@ -40,6 +40,12 @@ shot e5-page3
 adb shell input swipe 280 320 40 320 250; sleep 4
 shot e6-page4
 
+echo "### STEP 3b: thumbnail strip after turning pages and coming back"
+adb shell input swipe 40 320 280 320 250; sleep 4
+shot e6b-strip-back
+echo "empty slots in the strip: $(empties)"
+adb exec-out screencap -p > out/e6c-strip-only.png 2>/dev/null || true
+
 echo "### STEP 4: airplane mode, close, reopen"
 adb shell svc wifi disable || true
 adb shell svc data disable || true
@@ -56,9 +62,11 @@ sleep 2
 shot e8-more
 python3 scripts/ui.py tap "إعادة التحقق" || true
 adb exec-out screencap -p > out/e9-verify-instant.png 2>/dev/null || true
-sleep 1
+sleep 2
+adb exec-out screencap -p > out/e9b-verify-2s.png 2>/dev/null || true
 shot e10-verify-1s
-sleep 4
+sleep 3
+adb exec-out screencap -p > out/e11b-verify-5s.png 2>/dev/null || true
 shot e11-verify-5s
 
 echo "### STEP 6: failure path"
