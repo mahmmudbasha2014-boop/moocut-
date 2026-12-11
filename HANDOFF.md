@@ -202,3 +202,16 @@ was deleted.
 - Verified: device tests 52/52 (API 33), host tests 40 pass / 1 skipped, verify-apk install Success and cold
   launch ok, no crash lines. APK moocut-0.22.2.apk, sha256
   6d2d86bb29772396a9e5167d129c36e0db328e6dbe2cea1aa483bfe2989d19b3, cert 389aedd4.
+
+## 0.22.3 (11 Dec) — captions that fit the screen, project saves that survive a kill
+- `CaptionCues`: a speech-to-text line is often a whole sentence, and drawn as one caption it shrinks until
+  it cannot be read. A long line is now cut at word boundaries into chunks of at most 40 characters, preferring
+  a cut after punctuation (`. ! ? ؟ ، ؛ :`), and the cue's time is divided by how much of the line each chunk
+  covers. A cue shorter than 700 ms takes some of the silence after it, never overlapping the next cue. Invisible
+  bidi and zero-width marks and runs of spaces are cleaned out. Pure Java, 7 host tests (`CaptionCuesTest`).
+  The caption review screen keeps one line per caption, so the line count still matches the cues.
+- `ProjectStore.save` now writes `<id>.json.tmp`, syncs it, keeps the last good file as `<id>.json.bak`, then
+  renames the temporary file into place. A kill or a full disk in the middle of a save no longer leaves a
+  half-written project: `list()` falls back to the backup, repairs the live file and the project stays in
+  مشاريعي. `delete()` removes the backup and the temporary file too. 4 host tests (`ProjectStoreTest`).
+- Host tests 51 pass, 1 skipped, 0 fail (was 40 pass, 1 skipped).
