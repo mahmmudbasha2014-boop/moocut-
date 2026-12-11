@@ -87,6 +87,13 @@ public class ProjectStoreTest {
     assertEquals(100, back.adjS);
   }
 
+  @Test public void stickersSurviveASave() {
+    ProjectStore.Project p = project("p7", "ملصقات");
+    p.stickersJson = "[{\"s\":1,\"c\":-14793,\"p\":2,\"z\":0.2,\"a\":1000,\"b\":5000}]";
+    ProjectStore.save(ctx(), p);
+    assertEquals(p.stickersJson, ProjectStore.list(ctx()).get(0).stickersJson);
+  }
+
   @Test public void deleteRemovesTheBackupToo() {
     ProjectStore.save(ctx(), project("p4", "أول"));
     ProjectStore.save(ctx(), project("p4", "تاني"));

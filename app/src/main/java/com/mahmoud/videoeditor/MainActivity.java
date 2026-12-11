@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
  private String[] fontFiles,fontLabels;
  private boolean combining; private Uri source; private long duration; long totalDurationMs(){return duration;} String statusText(){return status.getText().toString();} boolean isCombining(){return combining;} private Transformer transformer; private File output;
  private boolean exporting=false,previewing=false,saving=false; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
- ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
+ ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
  private void loadStrip(final Uri u,final long dur){final int n=10;new Thread(()->{MediaMetadataRetriever r=new MediaMetadataRetriever();android.graphics.Bitmap[] t=new android.graphics.Bitmap[n];try{r.setDataSource(this,u);for(int i=0;i<n;i++){if(isDestroyed()||source!=u)return;android.graphics.Bitmap f=r.getFrameAtTime(dur*1000L*i/n,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(f!=null){int h=120,w=Math.max(1,f.getWidth()*h/Math.max(1,f.getHeight()));t[i]=android.graphics.Bitmap.createScaledBitmap(f,w,h,true);}}}catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}runOnUiThread(()->{if(!isDestroyed()&&source==u)bar.setThumbs(t);});},"strip").start();}
  long lastHeadMs=0; private MediaMetadataRetriever frameRet; private Uri frameRetUri;
@@ -445,14 +445,23 @@ public class MainActivity extends Activity {
   clipsBox=new LinearLayout(this);clipsBox.setOrientation(LinearLayout.VERTICAL);box.addView(clipsBox);
   box.addView(text("اضغط على المقطع عشان تفتحه وتقصّه. ▲ و▼ بيرتّبوا، ✕ بيشيل المقطع خالص.",12,0xff94a3b8));
  box=panels[13];
-  box.addView(text("ملصقات جاهزة ترسم فوق الفيديو وتظهر في الملف المُصدَّر. اضغط على الملصق عشان يتحط على الجزء المحدد.",12,0xff94a3b8));
+  box.addView(text("ملصقات مرسومة جوّه التطبيق، بتظهر في الملف المُصدَّر. اضغط على الشكل عشان يتحط على الجزء المحدد.",12,0xff94a3b8));
   {LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);box.addView(grid);
-   String[] glyphs={"★","❤","✔","⚡","✦","▲","؟","!"};
+   int[] colors={0xFFFFD54F,0xFFFF6B81,0xFF7DD3FC,0xFF6EE7B7,0xFFFFE082,0xFFE9D5FF,0xFF00D8F0,0xFFFF8A65};
    for(int r=0;r<2;r++){LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);
-    for(int c=0;c<4;c++){final String g=glyphs[r*4+c];TextView b=text(g,26,0xffEAF2F8);b.setGravity(Gravity.CENTER);b.setBackground(roundBg(0xff1B2531));
-     b.setOnClickListener(v->addSticker(g));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(54),1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));line.addView(b,lp);}
+    for(int c=0;c<4;c++){final int shape=r*4+c;StickerChip chip=new StickerChip(this,shape,colors[shape]);chip.setBackground(roundBg(0xff1B2531));
+     chip.setOnClickListener(v->addSticker(shape));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));line.addView(chip,lp);}
     grid.addView(line);}}
-  box.addView(text("الملصقات دلوقتي حروف كبيرة بنفس محرك الكابشن، فبتظهر في التصدير فورًا. الأشكال المرسومة (قلوب وسهام) هتتضاف بعد كده.",12,0xff94a3b8));
+  {LinearLayout posRow=new LinearLayout(this);posRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(posRow);
+   String[] posNames={"فوق","وسط","تحت"};
+   for(int n=0;n<3;n++){final int p=n;TextView chip=text(posNames[n],12,n==stickerPos?0xff00D8F0:0xffC2D0E0);chip.setGravity(Gravity.CENTER);chip.setBackground(roundBg(n==stickerPos?0xff0E2A33:0xff1B2531));
+    chip.setOnClickListener(v->{stickerPos=p;for(int q=0;q<posRow.getChildCount();q++){TextView t=(TextView)posRow.getChildAt(q);t.setTextColor(q==p?0xff00D8F0:0xffC2D0E0);t.setBackground(roundBg(q==p?0xff0E2A33:0xff1B2531));}});
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(32),1);lp.setMargins(dp(3),dp(6),dp(3),dp(2));posRow.addView(chip,lp);}}
+  stickerCount=text("",12,0xff67e8f9);box.addView(stickerCount);
+  TextView clear=text("امسح كل الملصقات",13,0xffff8a80);clear.setPadding(dp(4),dp(6),dp(4),dp(6));
+  clear.setOnClickListener(v->{stickers.clear();discardOutput();updateStickerCount();status.setText("اتشالت كل الملصقات.");});box.addView(clear);
+  box.addView(text("الملصق بيقعد على الجزء المحدد من التايم لاين. الشكل والمكان بيتحفظوا مع المشروع.",12,0xff94a3b8));
+  updateStickerCount();
  box=panels[14];
   box.addView(text("تأثيرات الفيديو (أبيض وأسود، سيبيا، عكس الألوان، وانتقالات بين المقاطع) هتتبني في المرحلة اللي بعد التايم لاين. مش هحطلك أزرار مش شغالة.",12,0xff94a3b8));
   TextView toFilters=text("لحد ما تجهز: الفلاتر الحالية في لوحة «فلاتر».",13,0xff00D8F0);toFilters.setPadding(dp(4),dp(10),dp(4),dp(10));toFilters.setOnClickListener(v->showPanel(3));box.addView(toFilters);
@@ -624,23 +633,39 @@ public class MainActivity extends Activity {
   if(clips.size()>1||anyClipVolume())p.clipsJson=clipsJson();
   p.splits.addAll(splits);p.holes.addAll(holes);p.order.addAll(order);
   for(CaptionOverlay.Cue c:cues){p.cues.add(new long[]{c.startMs,c.endMs});p.cueText.add(c.text);}
-  p.opacityPct=opacityPct;p.featherPct=featherPct;p.filterPos=filter.getSelectedItemPosition();p.adjB=adjB;p.adjC=adjC;p.adjS=adjS;p.maskPos=maskSpin.getSelectedItemPosition();
+  p.opacityPct=opacityPct;p.featherPct=featherPct;p.filterPos=filter.getSelectedItemPosition();p.adjB=adjB;p.adjC=adjC;p.adjS=adjS;p.stickersJson=stickersJson();p.maskPos=maskSpin.getSelectedItemPosition();
   p.speedPos=speedSpin.getSelectedItemPosition();p.volPos=volSpin.getSelectedItemPosition();
   p.ratioPos=ratioSpin.getSelectedItemPosition();p.rotPos=rotSpin.getSelectedItemPosition();p.qualPos=qualSpin.getSelectedItemPosition();p.fpsPos=fpsSpin==null?0:fpsSpin.getSelectedItemPosition();p.qualLevel=qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition();
   p.titleText=titleText.getText().toString();p.titleStart=titleStart.getText().toString();p.titleEnd=titleEnd.getText().toString();
   p.titleSize=titleSize.getSelectedItemPosition();p.titleColor=titleColor.getSelectedItemPosition();p.titlePos=titlePosition.getSelectedItemPosition();p.titleBg=titleBackground.isChecked();
   return p;
  }
- /** A sticker is a big glyph drawn by the same overlay engine as captions, so it exports like any caption. */
- void addSticker(String glyph){
+ /** Put one of the drawn stickers on the selected part of the timeline. */
+ void addSticker(int shape){
   TrimRange r=range();
   if(r==null||source==null){status.setText("افتح فيديو الأول، وبعدها حط الملصق.");return;}
-  if(captionStart<0){captionStart=r.startMs;captionEnd=r.endMs;}
-  long s=Math.max(0,r.startMs-captionStart),e=Math.max(s+800,r.endMs-captionStart);
-  cues.add(new CaptionOverlay.Cue(s,e,glyph));
-  discardOutput();refreshCaptionPreview();updateTitleSpan();
-  status.setText("الملصق «"+glyph+"» اتحط على الجزء المحدد، وهيظهر في الملف المُصدَّر.");
+  int[] colors={0xFFFFD54F,0xFFFF6B81,0xFF7DD3FC,0xFF6EE7B7,0xFFFFE082,0xFFE9D5FF,0xFF00D8F0,0xFFFF8A65};
+  stickers.add(new StickerOverlay(shape,colors[Math.max(0,Math.min(colors.length-1,shape))],stickerPos,stickerSize,r.startMs,r.endMs));
+  discardOutput();updateStickerCount();
+  status.setText("اتحط ملصق «"+StickerShape.NAMES[shape]+"» على الجزء المحدد، وهيظهر في الملف المُصدَّر.");
  }
+ private String stickersJson(){
+  org.json.JSONArray arr=new org.json.JSONArray();
+  for(StickerOverlay st:stickers){try{arr.put(new org.json.JSONObject().put("s",st.shape()).put("c",st.color()).put("p",st.position()).put("z",(double)st.sizeFraction()).put("a",st.startMs()).put("b",st.endMs()));}catch(Exception ignored){}}
+  return arr.toString();
+ }
+ private void restoreStickers(String json){
+  stickers.clear();
+  if(json!=null&&!json.isEmpty()){
+   try{org.json.JSONArray arr=new org.json.JSONArray(json);
+    for(int i=0;i<arr.length();i++){org.json.JSONObject o=arr.getJSONObject(i);
+     stickers.add(new StickerOverlay(o.optInt("s"),o.optInt("c",0xFFFFD54F),o.optInt("p"),(float)o.optDouble("z",0.18),o.optLong("a"),o.optLong("b")));}
+   }catch(Exception ignored){}
+  }
+  updateStickerCount();
+ }
+ private void updateStickerCount(){if(stickerCount!=null)stickerCount.setText(stickers.isEmpty()?"مفيش ملصقات على المشروع.":"ملصقات على المشروع: "+stickers.size());}
+ private TextView stickerCount;
  /** Arabic-Indic digits for the adjust labels. */
  private String arabicNumber(int n){String v=String.valueOf(Math.abs(n));StringBuilder b=new StringBuilder();if(n<0)b.append('\u066B');for(char c:v.toCharArray())b.append((char)('\u0660'+(c-'0')));return b.toString();}
  private void scheduleSave(){if(handler==null)return;handler.removeCallbacks(saveTask);handler.postDelayed(saveTask,800);}
@@ -766,7 +791,7 @@ public class MainActivity extends Activity {
    opacityPct=Math.max(0,Math.min(100,p.opacityPct));
    if(opacityBar!=null)opacityBar.setProgress(opacityPct);
    if(opacityLabel!=null)opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");
-   filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
+   filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
    ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
@@ -897,6 +922,7 @@ public class MainActivity extends Activity {
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<Clips.Seg> sgs=projectSegs();for(int q=0;q<sgs.size();q++){cum+=(long)(sgs.get(q).lengthMs()*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
    if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
+   for(StickerOverlay st:stickers)overlays.add(st);
    if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(),capFace,capStyle));
    if(titleRange!=null){int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0,-0.76f};
     CaptionOverlay.Style style=new CaptionOverlay.Style(sizes[titleSize.getSelectedItemPosition()],colors[titleColor.getSelectedItemPosition()],titleBackground.isChecked(),places[titlePosition.getSelectedItemPosition()]);
