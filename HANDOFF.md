@@ -265,3 +265,8 @@ redesign step. Nothing was removed: every tool still opens its panel, and the sa
   checked against size and sha256.
 - Two device tests needed updating for the new home: the card-tap test now taps the home tools grid, and the
   cutout test clicks the switch itself instead of a heading with the same words (`findSwitch`).
+
+- Drive link replaced 11 Dec 17:38: the first file (11OyoLxb36YP7EmxQ0BqCi15b69GQGlmb) was deleted from the account
+  and returned 404. The same signed APK is now at 1BIAh9jWiPjp5Rw6mFIcRga6ZLUfU7c4D with a backup copy at
+  1DWm75k7Rb-VNDiBSaomcTiUi1v8QBC20, both anyone-with-link and both re-checked cookie-less (size, sha256, version).
+  Check the link before every delivery.
