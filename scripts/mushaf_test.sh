@@ -9,78 +9,51 @@ shot() {
   python3 scripts/ui.py texts || true
 }
 empties() { python3 scripts/ui.py count "فارغة" || echo 0; }
-waitpages() {
-  for i in $(seq 1 30); do
-    e=$(empties); echo "  wait t=$((i*5))s empty=$e"
-    if [ "$e" = "0" ]; then echo "  PAGES READY"; return 0; fi
-    sleep 5
-  done
-  echo "  PAGES NOT READY"; return 1
-}
 
-echo "### STEP 0/1: clean install, first launch, page download"
+echo "### clean install and first launch"
 adb uninstall $P >/dev/null 2>&1 || true
 adb install -r app.apk
 adb shell pm clear $P >/dev/null 2>&1 || true
 adb logcat -c || true
 adb shell am start -W -n $P/.MainActivity
+for i in $(seq 1 24); do
+  sleep 5
+  e=$(empties); echo "t=$((i*5))s empty=$e"
+  [ "$i" = "2" ] && shot d1-10s
+  [ "$e" = "0" ] && { echo "PAGES READY"; break; }
+done
+shot d2-after-wait
+
+echo "### storage after download"
+adb root >/dev/null 2>&1 || true
 sleep 3
-shot s1-launch-3s
-sleep 5
-shot s2-launch-8s
-waitpages
-shot s3-after-download
+adb shell du -a /data/data/$P 2>/dev/null | sort -n | tail -15 > out/files.txt || true
+adb shell ls -la /data/data/$P/files 2>/dev/null >> out/files.txt || true
+cat out/files.txt || true
+adb shell run-as $P ls -R /data/data/$P/files 2>/dev/null | head -40 >> out/files.txt || true
 
-echo "### STEP 2: page turns"
-adb shell input swipe 900 1000 200 1000 300; sleep 3
-adb shell input swipe 900 1000 200 1000 300; sleep 3
-shot s4-page-forward
-adb shell input swipe 200 1000 900 1000 300; sleep 3
-shot s5-page-back
-
-echo "### STEP 3: airplane mode and relaunch"
-adb shell svc wifi disable || true
-adb shell svc data disable || true
+echo "### restart after the download"
 adb shell am force-stop $P; sleep 2
 adb shell am start -W -n $P/.MainActivity; sleep 8
-shot s6-offline-relaunch
-adb shell svc wifi enable || true
-adb shell svc data enable || true
-sleep 6
+shot d3-after-restart
+adb shell input tap 40 556
+sleep 4
+shot d4-tap-first-page
+adb shell input swipe 900 1000 200 1000 300; sleep 3
+shot d5-swipe
 
-echo "### STEP 4: more menu, verify files"
+echo "### verify files message, captured immediately"
 python3 scripts/ui.py tap "المزيد" || true
-sleep 3
-shot s7-more-menu
-python3 scripts/ui.py tap "إعادة التحقق" || true
-sleep 1
-shot s8-verify-immediate
-sleep 5
-shot s9-verify-result
-
-echo "### STEP 5: failure path - network cut in the middle"
-adb shell pm clear $P >/dev/null 2>&1 || true
-adb shell am start -W -n $P/.MainActivity
 sleep 2
-adb shell svc wifi disable || true
-adb shell svc data disable || true
-sleep 3
-shot s10-cut-early
-sleep 20
-shot s11-cut-23s
-sleep 15
-shot s12-cut-38s
-adb shell svc wifi enable || true
-adb shell svc data enable || true
-sleep 8
-shot s13-network-back
-python3 scripts/ui.py tap "إعادة المحاولة" || python3 scripts/ui.py tap "تنزيل" || python3 scripts/ui.py tap "حاول" || true
-sleep 20
-shot s14-retry-20s
-waitpages
-shot s15-after-retry
+shot d6-more
+python3 scripts/ui.py tap "إعادة التحقق" || true
+adb exec-out screencap -p > out/d7-verify-instant.png 2>/dev/null || true
+sleep 1
+shot d8-verify-1s
+sleep 4
+shot d9-verify-5s
 
 echo "### LOGS"
 adb logcat -d -v time > out/logcat.txt 2>/dev/null || true
-adb shell dumpsys activity top > out/activity-top.txt 2>/dev/null || true
+grep -a "instinct.mushaf" out/logcat.txt | tail -80 > out/applog.txt 2>/dev/null || true
 ls -l out
