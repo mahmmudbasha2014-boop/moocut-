@@ -68,13 +68,13 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"ماسك");Assert.assertNotNull("mask tool",b);b.performClick();});
+   openTool(s,"ماسك");
    Thread.sleep(700);
    s.onActivity((MainActivity a)->{Assert.assertNotNull("title shows tool name",findShownText(a.getWindow().getDecorView(),"ماسك"));Assert.assertNotNull("mask options shown",findShownText(a.getWindow().getDecorView(),"دائرة"));});
    shot("ui_panel_tick.png");
    s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"تأكيد");Assert.assertNotNull("tick",b);b.performClick();});
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{Assert.assertNull("panel closed",findShownText(a.getWindow().getDecorView(),"دائرة"));Assert.assertNotNull("tool bar still there",findDesc(a.getWindow().getDecorView(),"ماسك"));});
+   s.onActivity((MainActivity a)->{Assert.assertNull("panel closed",findShownText(a.getWindow().getDecorView(),"دائرة"));Assert.assertNotNull("tool bar still there",findDesc(a.getWindow().getDecorView(),"قص"));});
    shot("ui_panel_closed.png");
   }
  }
@@ -91,7 +91,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"ماسك");Assert.assertNotNull("mask tool",b);b.performClick();});
+   openTool(s,"ماسك");
    Thread.sleep(900);
    s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"دائرة");Assert.assertNotNull("circle chip",c);c.performClick();});
    Thread.sleep(600);
@@ -135,7 +135,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"ماسك");Assert.assertNotNull("mask tool",b);b.performClick();});
+   openTool(s,"ماسك");
    Thread.sleep(900);
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"دائرة");Assert.assertNotNull("circle chip",c);c.performClick();});
    Thread.sleep(900);shot("ui_mask_circle.png");
@@ -228,7 +228,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"أبعاد");Assert.assertNotNull("frame tool",t);t.performClick();});
+   openTool(s,"نسبة");
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"٩:١٦");Assert.assertNotNull("9:16 chip",c);c.performClick();});
    Thread.sleep(600);
@@ -296,7 +296,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"أبعاد");Assert.assertNotNull("frame tool",t);t.performClick();});
+   openTool(s,"نسبة");
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"٩٠°");Assert.assertNotNull("rotate 90 chip",c);c.performClick();});
    Thread.sleep(600);
@@ -412,7 +412,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"قوالب");Assert.assertNotNull("templates tool",t);t.performClick();});
+   openTool(s,"قوالب");
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"قالب ريلز");Assert.assertNotNull("reels template card on screen",c);c.performClick();});
    Thread.sleep(700);
@@ -499,7 +499,7 @@ public class EditorDeviceTest {
     java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("captionReview");rf.setAccessible(true);((android.widget.EditText)rf.get(a)).setText("اختبار الكابشن");
    }catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(400);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"كابشن");Assert.assertNotNull("caption tool",t);t.performClick();});
+   openTool(s,"كابشن");
    Thread.sleep(600);shot("ui_caption_cue.png");
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
@@ -990,7 +990,7 @@ public class EditorDeviceTest {
   Thread.sleep(1500);
  }
  private void openClipsTool(ActivityScenario<MainActivity> s) throws Exception {
-  s.onActivity((MainActivity x)->{android.view.View b=findDesc(x.getWindow().getDecorView(),"مقاطع");Assert.assertNotNull("clips tool in the bottom bar",b);b.performClick();});
+  openTool(s,"مقاطع");
   Thread.sleep(1200);
  }
  /** Exports through the real buttons and saves the result to a file this test can inspect. */
@@ -1160,7 +1160,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"إزالة خلفية");Assert.assertNotNull("background tool",t);t.performClick();});
+   openTool(s,"خلفية");
    Thread.sleep(500);
    s.onActivity((MainActivity a)->{android.view.View sw=findSwitch(a.getWindow().getDecorView(),"شيل الشخص");Assert.assertNotNull("person switch",sw);sw.performClick();});
    Thread.sleep(400);
@@ -1205,7 +1205,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"إزالة خلفية");Assert.assertNotNull("background tool",t);t.performClick();});
+   openTool(s,"خلفية");
    Thread.sleep(500);
    s.onActivity((MainActivity a)->{android.view.View sw=findText(a.getWindow().getDecorView(),"شيل لون الخلفية");Assert.assertNotNull("background switch",sw);sw.performClick();});
    Thread.sleep(400);
@@ -1249,7 +1249,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"سرعة");Assert.assertNotNull("speed tool",t);t.performClick();});
+   openTool(s,"سرعة");
    Thread.sleep(500);
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(500);
@@ -1306,7 +1306,7 @@ public class EditorDeviceTest {
    Thread.sleep(700);
    final long[] removed={-1};
    s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];});
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"سرعة");Assert.assertNotNull("speed tool",t);t.performClick();});
+   openTool(s,"سرعة");
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(600);
@@ -1451,7 +1451,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"شفافية");Assert.assertNotNull("opacity tool",b);b.performClick();});
+   openTool(s,"شفافية");
    Thread.sleep(900);
    s.onActivity((MainActivity a)->{
     android.view.View bar=shownSeekBar(a.getWindow().getDecorView());
@@ -1534,7 +1534,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"فلتر");Assert.assertNotNull("filter tool",b);b.performClick();});
+   openTool(s,"فلاتر");
    Thread.sleep(900);
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"أبيض وأسود");Assert.assertNotNull("black-and-white chip",c);c.performClick();});
    Thread.sleep(900);
@@ -1636,7 +1636,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"فلتر");Assert.assertNotNull(b);b.performClick();});
+   openTool(s,"فلاتر");
    Thread.sleep(1200);
    // real swipe gestures inside the sheet, bottom-up, like a finger would
    final int[] geo=new int[4];
@@ -1700,12 +1700,8 @@ public class EditorDeviceTest {
    Assert.assertTrue("timeline ("+m[0]+") overlaps the tool bar ("+m[1]+")",m[0]<=m[1]);
    Assert.assertTrue("tool bar runs off screen: bottom "+m[2]+" > screen "+m[3],m[2]<=m[3]);
    // each tool panel, opened by a real click on the real bottom-bar icon
-   String[][] panels={{"كابشن","ui_captions.png"},{"فلتر","ui_filters.png"},{"نص","ui_text.png"},{"ماسك","ui_mask.png"}};
-   for(String[] p:panels){
-    final String d=p[0];
-    s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),d);Assert.assertNotNull("tool icon "+d,b);b.performClick();});
-    Thread.sleep(1200);shot(p[1]);
-   }
+   String[][] panels={{"نص","ui_text.png"},{"فلاتر","ui_filters.png"},{"تأثيرات","ui_effects.png"},{"ملصقات","ui_stickers.png"},{"ماسك","ui_mask.png"}};
+   for(String[] p:panels){openTool(s,p[0]);Thread.sleep(1200);shot(p[1]);}
   }
  }
  private void shot(String name) throws Exception {
@@ -1717,6 +1713,29 @@ public class EditorDeviceTest {
   if(v instanceof android.widget.CompoundButton&&((android.widget.CompoundButton)v).getText()!=null&&((android.widget.CompoundButton)v).getText().toString().contains(t))return v;
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findSwitch(g.getChildAt(i),t);if(r!=null)return r;}}
   return null;
+ }
+ /** Closes whichever panel is open, so the tool bar can be used again. */
+ private void closePanelIfOpen(ActivityScenario<MainActivity> s) throws Exception {
+  final boolean[] open={false};
+  s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),"تأكيد");open[0]=v!=null&&v.isShown();if(open[0])v.performClick();});
+  if(open[0])Thread.sleep(500);
+ }
+ /** Opens a tool in the eight-tool bar. The older tools now live as chips inside «قص», and the
+  *  auto-caption switch lives inside «نص», so this walks that path when the bar has no such icon. */
+ private void openTool(ActivityScenario<MainActivity> s,String label) throws Exception {
+  final boolean[] hit={false};
+  s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),label);if(v!=null){v.performClick();hit[0]=true;}});
+  if(hit[0]){Thread.sleep(700);return;}
+  closePanelIfOpen(s);
+  s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"قص");Assert.assertNotNull("trim tool",v);v.performClick();});
+  Thread.sleep(700);
+  s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),label);if(v!=null){v.performClick();hit[0]=true;}});
+  if(hit[0]){Thread.sleep(700);return;}
+  closePanelIfOpen(s);
+  s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",v);v.performClick();});
+  Thread.sleep(700);
+  s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),label);Assert.assertNotNull("control "+label,v);v.performClick();});
+  Thread.sleep(700);
  }
  private static android.view.View findText(android.view.View v,String t){
   if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().contains(t))return v;
