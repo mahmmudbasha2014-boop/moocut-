@@ -1,4 +1,10 @@
 # Android editor handoff (Mahmoud, Redmi Note 11, Android 13)
+
+> **UI direction, decided 11 Dec 2026 (Mahmoud, relayed by main): «الواجهة زي ما هيا».** The seven-build
+> redesign plan and its mockups are cancelled. The app keeps the look it has now. Work goes into what is inside
+> that look: captions, save safety, export, tools that are still missing, performance. A visual change is allowed
+> only as a clear fix for a real problem (text that cannot be read, a control that cannot be seen), never as a
+> redesign. Do not rebuild the new-UI plan.
 State at 2026-11-24 ~11:42 Cairo. Project dir was /tmp/android-foundation (ephemeral). Source ZIP excludes build output and tooling.
 - 0.3: delivered to user, installed+opened (user msg 2026-11-23 22:48). Private Drive file 1c14iTrugmanH29vkfR9xcut25wM_N__p. Recovery artifact: keep.
 - 0.4 candidate (manual title overlay): built, tested on host, NOT delivered. Folded into 0.5 source.
@@ -222,3 +228,12 @@ was deleted.
   4e8e47af3fa775b9b6c83ed9e753789102514e33f8af08c1c38b2f2ce344952b, cert 389aedd4 (same key as every
   shipped build). Private Drive file 1cgoNnlQ1i4AHGODkH5AEmqfbc2Kyd0dH, anyone with the link, direct download
   re-fetched without cookies and checked against the size and sha256.
+
+## Decision 11 Dec — keep the current UI (no redesign)
+Mahmoud answered the editor mockup with «الواجهة زي ما هيا» and screenshots of the app he runs (0.22.0). The
+seven-build redesign plan and every mockup are dropped. The editor, home and tabs keep their current layout.
+Allowed from now on: functional work inside the existing layout, and a visual change only when it fixes a
+concrete defect (unreadable text, a control that cannot be seen). Nothing in 0.22.3 is dimmed as «قريبًا»:
+all thirteen toolbar tools open a working panel. What is genuinely missing is deeper: silence removal
+(«حذف السكتات», asked for 4 Dec), keyframes, clip-to-clip transitions, caption templates/fonts inside the
+editor, and export performance. Those are the next increments, one per daily build.
