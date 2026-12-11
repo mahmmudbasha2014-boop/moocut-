@@ -1818,11 +1818,11 @@ public class EditorDeviceTest {
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    int w=Integer.parseInt(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
    int h=Integer.parseInt(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+   String rotS=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
    android.graphics.Bitmap mid=r.getFrameAtTime(2500000,MediaMetadataRetriever.OPTION_CLOSEST);
    android.graphics.Bitmap cap=r.getFrameAtTime(900000,MediaMetadataRetriever.OPTION_CLOSEST);
    r.release();
    // a rotated file keeps its stored width/height, so read the rotation before judging the shape
-   String rotS=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
    int rot=rotS==null?0:Integer.parseInt(rotS);
    int vw=(rot==90||rot==270)?h:w,vh=(rot==90||rot==270)?w:h;
    Assert.assertTrue("9:16 must give a portrait frame, got "+w+"x"+h+" rotation "+rot,vh>vw);
