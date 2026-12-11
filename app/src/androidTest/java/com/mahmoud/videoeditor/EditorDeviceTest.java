@@ -1832,8 +1832,10 @@ public class EditorDeviceTest {
    Assert.assertTrue("the black-and-white filter must flatten colour, got "+rr+"/"+gg+"/"+bl,
      Math.abs(rr-gg)<28&&Math.abs(gg-bl)<28);
    Assert.assertNotNull("could not decode the caption frame",cap);
-   int bright=brightCount(cap);
-   Assert.assertTrue("the Arabic caption must show in the frame (bright pixels "+bright+")",bright>40);
+   // the cue sits at 0.3-1.8 s and the middle frame has no caption, so the white text must add bright pixels
+   int withCap=brightCount(cap),noCap=brightCount(mid);
+   Assert.assertTrue("the Arabic caption must show in the frame (bright "+withCap+" with it, "+noCap+" without)",
+     withCap>noCap+5);
    Assert.assertTrue("the exported file is too small: "+out.length(),out.length()>20000);
   }
  }
