@@ -9,51 +9,87 @@ shot() {
   python3 scripts/ui.py texts || true
 }
 empties() { python3 scripts/ui.py count "فارغة" || echo 0; }
+has() { python3 scripts/ui.py has "$1" >/dev/null 2>&1 && echo yes || echo no; }
 
-echo "### clean install and first launch"
+echo "### STEP 1: uninstall 2.6.0 first, then install 2.6.1"
 adb uninstall $P >/dev/null 2>&1 || true
+adb shell pm list packages $P || true
 adb install -r app.apk
-adb shell pm clear $P >/dev/null 2>&1 || true
+adb shell dumpsys package $P | grep -E "versionName|versionCode" | head -2
 adb logcat -c || true
+
+echo "### STEP 2: first launch, wait for a real 100%"
 adb shell am start -W -n $P/.MainActivity
-for i in $(seq 1 24); do
+ok=no
+for i in $(seq 1 36); do
   sleep 5
-  e=$(empties); echo "t=$((i*5))s empty=$e"
-  [ "$i" = "2" ] && shot d1-10s
-  [ "$e" = "0" ] && { echo "PAGES READY"; break; }
+  e=$(empties); p=$(has "١٠٠٪"); s=$(has "تنزيل صفحات المصحف")
+  echo "t=$((i*5))s empty=$e pct100=$p sheet=$s"
+  [ "$i" = "2" ] && shot e1-10s
+  [ "$i" = "6" ] && shot e2-30s
+  if [ "$s" = "no" ] && [ "$e" = "0" ]; then ok=yes; echo "READY at $((i*5))s"; break; fi
 done
-shot d2-after-wait
+shot e3-after-download
+echo "RESULT download: ready=$ok empty=$(empties)"
 
-echo "### storage after download"
-adb root >/dev/null 2>&1 || true
-sleep 3
-adb shell du -a /data/data/$P 2>/dev/null | sort -n | tail -15 > out/files.txt || true
-adb shell ls -la /data/data/$P/files 2>/dev/null >> out/files.txt || true
-cat out/files.txt || true
-adb shell run-as $P ls -R /data/data/$P/files 2>/dev/null | head -40 >> out/files.txt || true
+echo "### STEP 3: turn three pages"
+adb shell input swipe 900 1000 200 1000 300; sleep 4
+shot e4-page2
+adb shell input swipe 900 1000 200 1000 300; sleep 4
+shot e5-page3
+adb shell input swipe 900 1000 200 1000 300; sleep 4
+shot e6-page4
 
-echo "### restart after the download"
-adb shell am force-stop $P; sleep 2
-adb shell am start -W -n $P/.MainActivity; sleep 8
-shot d3-after-restart
-adb shell input tap 40 556
-sleep 4
-shot d4-tap-first-page
-adb shell input swipe 900 1000 200 1000 300; sleep 3
-shot d5-swipe
+echo "### STEP 4: airplane mode, close, reopen"
+adb shell svc wifi disable || true
+adb shell svc data disable || true
+adb shell am force-stop $P; sleep 3
+adb shell am start -W -n $P/.MainActivity; sleep 10
+shot e7-offline-reopen
+adb shell svc wifi enable || true
+adb shell svc data enable || true
+sleep 8
 
-echo "### verify files message, captured immediately"
+echo "### STEP 5: verify files message"
 python3 scripts/ui.py tap "المزيد" || true
 sleep 2
-shot d6-more
+shot e8-more
 python3 scripts/ui.py tap "إعادة التحقق" || true
-adb exec-out screencap -p > out/d7-verify-instant.png 2>/dev/null || true
+adb exec-out screencap -p > out/e9-verify-instant.png 2>/dev/null || true
 sleep 1
-shot d8-verify-1s
+shot e10-verify-1s
 sleep 4
-shot d9-verify-5s
+shot e11-verify-5s
+
+echo "### STEP 6: failure path"
+adb shell pm clear $P >/dev/null 2>&1 || true
+adb shell am start -W -n $P/.MainActivity
+sleep 3
+adb shell svc wifi disable || true
+adb shell svc data disable || true
+sleep 20
+shot e12-cut
+adb shell svc wifi enable || true
+adb shell svc data enable || true
+sleep 10
+shot e13-network-back
+python3 scripts/ui.py tap "إعادة المحاولة" || true
+sleep 30
+shot e14-after-retry
+for i in $(seq 1 12); do sleep 5; e=$(empties); [ "$e" = "0" ] && { echo "READY after retry at $((i*5))s"; break; }; done
+shot e15-final
+
+echo "### STEP 7: diagnostics if the pages are still empty"
+if [ "$(empties)" != "0" ]; then
+  python3 scripts/ui.py tap "المزيد" || true
+  sleep 2
+  shot e16-more-again
+  python3 scripts/ui.py tap "تشخيص" || true
+  sleep 3
+  shot e17-diagnostics
+fi
 
 echo "### LOGS"
 adb logcat -d -v time > out/logcat.txt 2>/dev/null || true
-grep -a "instinct.mushaf" out/logcat.txt | tail -80 > out/applog.txt 2>/dev/null || true
+grep -a "instinct.mushaf" out/logcat.txt | tail -120 > out/applog.txt 2>/dev/null || true
 ls -l out
