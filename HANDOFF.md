@@ -270,3 +270,15 @@ redesign step. Nothing was removed: every tool still opens its panel, and the sa
   and returned 404. The same signed APK is now at 1BIAh9jWiPjp5Rw6mFIcRga6ZLUfU7c4D with a backup copy at
   1DWm75k7Rb-VNDiBSaomcTiUi1v8QBC20, both anyone-with-link and both re-checked cookie-less (size, sha256, version).
   Check the link before every delivery.
+
+## 11 Dec 18:07 — full stop on builds, rebuild on a CapCut-style UI from scratch
+Mahmoud: «معتش تبعتلي حاجة اثبتها لحد ما توصل لحل. عايزك تعيد بنايته من أول وجديد على واجهة capcut». Main's order:
+no APK goes to him until he says so; the daily 6 PM build slot and every wake that sent a build are cancelled (both
+wakes deleted). The work is a rebuild on a CapCut-like UI, not more polish on the current look: home (projects +
+new project), editor (player on top, timeline below, bottom tool bar split into قص / صوت / نص / ملصقات / فلاتر /
+خلفية / نسبة أبعاد), and the export screen. First delivery is screen mockups only (1080x2400), no code before
+approval; after that, phases that are functionally complete, not just visually.
+- Mockups delivered 18:10: `/downloads/moocut-capcut-1-home.png` .. `-5-export.png`, sources in `/tmp/mock3`
+  (s1-home.html .. s5-export.html + style.css, rendered with headless Chrome at 360x800 CSS px, scale 3 =
+  1080x2400). moocut identity only: cyan on near-black, Noto Kufi Arabic, no CapCut name, logo or assets.
+- Nothing was coded for the new UI; 0.23.0 stays the last built APK and is not being sent anywhere.
