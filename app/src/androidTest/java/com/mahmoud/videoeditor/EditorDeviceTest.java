@@ -605,9 +605,7 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    MainActivity.lastPickIntent=null;
-   s.onActivity((MainActivity a)->{findTag(a.getWindow().getDecorView(),"home-tab-2").performClick();});
-   Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"tool-card");Assert.assertNotNull(c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"home-tool-card");Assert.assertNotNull("home tools grid",c);c.performClick();});
    Thread.sleep(500);
    Assert.assertNotNull("tool card tap did not request a video",MainActivity.lastPickIntent);
    Assert.assertEquals("tap opens the in-app gallery",GalleryActivity.class.getName(),MainActivity.lastPickIntent.getComponent().getClassName());
@@ -1164,10 +1162,10 @@ public class EditorDeviceTest {
    Thread.sleep(2500);
    s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"إزالة خلفية");Assert.assertNotNull("background tool",t);t.performClick();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View sw=findText(a.getWindow().getDecorView(),"شيل الشخص");Assert.assertNotNull("person switch",sw);sw.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View sw=findSwitch(a.getWindow().getDecorView(),"شيل الشخص");Assert.assertNotNull("person switch",sw);sw.performClick();});
    Thread.sleep(400);
    final boolean[] on={false};
-   s.onActivity((MainActivity a)->{android.view.View sw=findText(a.getWindow().getDecorView(),"شيل الشخص");on[0]=sw instanceof android.widget.CompoundButton&&((android.widget.CompoundButton)sw).isChecked();});
+   s.onActivity((MainActivity a)->{android.view.View sw=findSwitch(a.getWindow().getDecorView(),"شيل الشخص");on[0]=sw instanceof android.widget.CompoundButton&&((android.widget.CompoundButton)sw).isChecked();});
    Assert.assertTrue("person cutout switch did not turn on",on[0]);
    shot("ui_cutout.png");
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
@@ -1713,6 +1711,12 @@ public class EditorDeviceTest {
  private void shot(String name) throws Exception {
   try(java.io.InputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("screencap -p /sdcard/Download/"+name))){while(in.read()>=0){}}
   Thread.sleep(700);
+ }
+ /** A check box or switch whose own label contains this text, so a heading with the same words is not clicked. */
+ private static android.view.View findSwitch(android.view.View v,String t){
+  if(v instanceof android.widget.CompoundButton&&((android.widget.CompoundButton)v).getText()!=null&&((android.widget.CompoundButton)v).getText().toString().contains(t))return v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++){android.view.View r=findSwitch(g.getChildAt(i),t);if(r!=null)return r;}}
+  return null;
  }
  private static android.view.View findText(android.view.View v,String t){
   if(v instanceof android.widget.TextView&&((android.widget.TextView)v).getText().toString().contains(t))return v;
