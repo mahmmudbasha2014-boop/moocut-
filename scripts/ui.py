@@ -46,6 +46,8 @@ def main():
         n = find(dump(), sys.argv[2])
         if n: tap(n); print("TAPPED:", sys.argv[2])
         else: print("NOT FOUND:", sys.argv[2]); sys.exit(2)
+    elif cmd == "count":
+        print(sum(1 for n in nodes(dump()) if sys.argv[2] in (n["text"] or "")))
     elif cmd == "has":
         n = find(dump(), sys.argv[2])
         print("HAS:" if n else "MISSING:", sys.argv[2])
