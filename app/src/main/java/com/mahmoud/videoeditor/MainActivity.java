@@ -365,14 +365,14 @@ public class MainActivity extends Activity {
    panelOk=new TextView(this);panelOk.setText("\u2713");panelOk.setTextColor(0xff00D8F0);panelOk.setTextSize(22);panelOk.setGravity(Gravity.CENTER);panelOk.setContentDescription("تأكيد");panelOk.setOnClickListener(v->showPanel(-1));hr.addView(panelOk,new LinearLayout.LayoutParams(dp(44),dp(36)));
    panelSheet.addView(hr,new LinearLayout.LayoutParams(-1,dp(36)));}
   ScrollView ps=new ScrollView(this);panelSheet.addView(ps,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(16));ps.addView(host);panels=new LinearLayout[13];for(int n=0;n<13;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
+  LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(16));ps.addView(host);panels=new LinearLayout[15];for(int n=0;n<15;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
   // ===== bottom tool bar, pinned to the screen bottom =====
   toolBarWrap=new LinearLayout(this);toolBarWrap.setOrientation(LinearLayout.VERTICAL);toolBarWrap.setBackgroundColor(0xff10141A);toolBarWrap.setPadding(0,0,0,dp(4));toolBarWrap.setVisibility(View.GONE);outer.addView(toolBarWrap,new LinearLayout.LayoutParams(-1,-2));
   {View hair=new View(this);hair.setBackgroundColor(0xff1E2733);toolBarWrap.addView(hair,new LinearLayout.LayoutParams(-1,dp(1)));}
-  int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.CLIPS,12},{ToolIcon.CAPTIONS,1},{ToolIcon.TEXT,2},{ToolIcon.FILTER,3},{ToolIcon.MASK,8}};
-  String[] names={"قص","مقاطع","كابشن","نص","فلتر","ماسك"};
-  int[][] specs2={{ToolIcon.ALPHA,9},{ToolIcon.BG,10},{ToolIcon.SPEED,5},{ToolIcon.AUDIO,7},{ToolIcon.FRAME,6},{ToolIcon.TEMPLATES,11},{ToolIcon.KEYFRAME,-1},{ToolIcon.TRANSITION,-1}};
-  String[] names2={"شفافية","إزالة خلفية","سرعة","صوت","أبعاد","قوالب","كيمفريم","انتقال"};
+  int[][] specs={{ToolIcon.TRIM,0},{ToolIcon.AUDIO,7},{ToolIcon.TEXT,2},{ToolIcon.STICKERS,13}};
+  String[] names={"قص","صوت","نص","ملصقات"};
+  int[][] specs2={{ToolIcon.EFFECTS,14},{ToolIcon.FILTER,3},{ToolIcon.FRAME,6},{ToolIcon.BG,10}};
+  String[] names2={"تأثيرات","فلاتر","نسبة","خلفية"};
   java.util.ArrayList<ToolIcon> allToolBtns=new java.util.ArrayList<>();
   for(int row=0;row<2;row++){
    HorizontalScrollView toolScroll=new HorizontalScrollView(this);toolScroll.setHorizontalScrollBarEnabled(false);toolBarWrap.addView(toolScroll,new LinearLayout.LayoutParams(-1,-2));
@@ -444,7 +444,23 @@ public class MainActivity extends Activity {
   clipsTotal=text("",13,0xff67e8f9);box.addView(clipsTotal);
   clipsBox=new LinearLayout(this);clipsBox.setOrientation(LinearLayout.VERTICAL);box.addView(clipsBox);
   box.addView(text("اضغط على المقطع عشان تفتحه وتقصّه. ▲ و▼ بيرتّبوا، ✕ بيشيل المقطع خالص.",12,0xff94a3b8));
+ box=panels[13];
+  box.addView(text("ملصقات جاهزة ترسم فوق الفيديو وتظهر في الملف المُصدَّر. اضغط على الملصق عشان يتحط على الجزء المحدد.",12,0xff94a3b8));
+  {LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);box.addView(grid);
+   String[] glyphs={"★","❤","✔","⚡","✦","▲","؟","!"};
+   for(int r=0;r<2;r++){LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);
+    for(int c=0;c<4;c++){final String g=glyphs[r*4+c];TextView b=text(g,26,0xffEAF2F8);b.setGravity(Gravity.CENTER);b.setBackground(roundBg(0xff1B2531));
+     b.setOnClickListener(v->addSticker(g));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(54),1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));line.addView(b,lp);}
+    grid.addView(line);}}
+  box.addView(text("الملصقات دلوقتي حروف كبيرة بنفس محرك الكابشن، فبتظهر في التصدير فورًا. الأشكال المرسومة (قلوب وسهام) هتتضاف بعد كده.",12,0xff94a3b8));
+ box=panels[14];
+  box.addView(text("تأثيرات الفيديو (أبيض وأسود، سيبيا، عكس الألوان، وانتقالات بين المقاطع) هتتبني في المرحلة اللي بعد التايم لاين. مش هحطلك أزرار مش شغالة.",12,0xff94a3b8));
+  TextView toFilters=text("لحد ما تجهز: الفلاتر الحالية في لوحة «فلاتر».",13,0xff00D8F0);toFilters.setPadding(dp(4),dp(10),dp(4),dp(10));toFilters.setOnClickListener(v->showPanel(3));box.addView(toFilters);
  box=panels[0];
+  {LinearLayout links=new LinearLayout(this);links.setOrientation(LinearLayout.HORIZONTAL);box.addView(links);
+   int[] targets={12,8,9,5,11};String[] labels={"مقاطع","ماسك","شفافية","سرعة","قوالب"};
+   for(int n=0;n<targets.length;n++){final int target=targets[n];TextView chip=text(labels[n],12,0xffC2D0E0);chip.setGravity(Gravity.CENTER);chip.setBackground(roundBg(0xff1B2531));chip.setPadding(0,dp(6),0,dp(6));
+    chip.setOnClickListener(v->showPanel(target));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(34),1);lp.setMargins(dp(3),dp(2),dp(3),dp(6));links.addView(chip,lp);}}
   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);box.addView(row);
   LinearLayout splitRow=new LinearLayout(this);splitRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(splitRow);Button splitBtn=new Button(this);splitBtn.setAllCaps(false);styleBtn(splitBtn,true);splitBtn.setText("✂  قسّم هنا");splitBtn.setOnClickListener(v->splitHere());Button delSeg=new Button(this);delSeg.setAllCaps(false);styleBtn(delSeg,false);delSeg.setText("احذف الجزء ده");delSeg.setOnClickListener(v->deleteSegment());{LinearLayout.LayoutParams sp1=new LinearLayout.LayoutParams(0,dp(48),1);sp1.setMargins(dp(4),0,dp(4),dp(4));splitRow.addView(splitBtn,sp1);splitRow.addView(delSeg,new LinearLayout.LayoutParams(sp1));}splitUndo=text("",14,0xff67e8f9);splitUndo.setOnClickListener(v->{if(!splits.isEmpty()){splits.remove(splits.size()-1);refreshSegment();status.setText("اتشال آخر قسم.");}});box.addView(splitUndo);
   LinearLayout moveRow=new LinearLayout(this);moveRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(moveRow);Button mvA=new Button(this);mvA.setAllCaps(false);styleBtn(mvA,false);mvA.setText("قدّم الجزء ▶");mvA.setOnClickListener(v->moveClip(-1));Button mvB=new Button(this);mvB.setAllCaps(false);styleBtn(mvB,false);mvB.setText("◀ أخّر الجزء");mvB.setOnClickListener(v->moveClip(1));{LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,dp(44),1);mp.setMargins(dp(4),0,dp(4),dp(4));moveRow.addView(mvA,mp);moveRow.addView(mvB,new LinearLayout.LayoutParams(mp));}clipInfo=text("",13,0xff94a3b8);box.addView(clipInfo);
@@ -489,6 +505,7 @@ public class MainActivity extends Activity {
   box.addView(text("الكابشن بيظهر على الفيديو في المعاينة بنفس النمط والخط. تظليل الكلمة الحالية تقديري (بيتوزع على وقت السطر).",13,0xff94a3b8));
  {Button modelToggle=button("إعداد ملف الكابشن (مرة واحدة)",box);modelToggle.setOnClickListener(v->modelBox.setVisibility(modelBox.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));}
  box=panels[2];
+  {TextView cap=text("كابشن تلقائي (على الموبايل)",13,0xff00D8F0);cap.setPadding(dp(4),dp(8),dp(4),dp(8));cap.setOnClickListener(v->showPanel(1));box.addView(cap);}
   titleText=new EditText(this);titleText.setTextColor(Color.WHITE);titleText.setTextSize(18);titleText.setHint("اكتب العنوان هنا (يظهر في التصدير فقط)");titleText.setHintTextColor(0xff94a3b8);titleText.setMaxLines(3);titleText.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(180)});box.addView(titleText);
   box.addView(text("التوقيت بالثواني من بداية الجزء المقصوص. النهاية فاضية = لآخر الجزء.",13,0xff94a3b8));
   LinearLayout titleRow=new LinearLayout(this);titleRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(titleRow);titleStart=field("بداية العنوان",titleRow);titleEnd=field("نهاية العنوان",titleRow);titleStart.setText("0");
@@ -596,6 +613,16 @@ public class MainActivity extends Activity {
   p.titleText=titleText.getText().toString();p.titleStart=titleStart.getText().toString();p.titleEnd=titleEnd.getText().toString();
   p.titleSize=titleSize.getSelectedItemPosition();p.titleColor=titleColor.getSelectedItemPosition();p.titlePos=titlePosition.getSelectedItemPosition();p.titleBg=titleBackground.isChecked();
   return p;
+ }
+ /** A sticker is a big glyph drawn by the same overlay engine as captions, so it exports like any caption. */
+ void addSticker(String glyph){
+  TrimRange r=range();
+  if(r==null||source==null){status.setText("افتح فيديو الأول، وبعدها حط الملصق.");return;}
+  if(captionStart<0){captionStart=r.startMs;captionEnd=r.endMs;}
+  long s=Math.max(0,r.startMs-captionStart),e=Math.max(s+800,r.endMs-captionStart);
+  cues.add(new CaptionOverlay.Cue(s,e,glyph));
+  discardOutput();refreshCaptionPreview();updateTitleSpan();
+  status.setText("الملصق «"+glyph+"» اتحط على الجزء المحدد، وهيظهر في الملف المُصدَّر.");
  }
  private void scheduleSave(){if(handler==null)return;handler.removeCallbacks(saveTask);handler.postDelayed(saveTask,800);}
  void saveProject(){ProjectStore.Project p=snap();if(p==null)return;ProjectStore.save(this,p);if(homeScreen.getVisibility()==View.VISIBLE)renderProjects();}
