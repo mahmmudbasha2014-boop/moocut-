@@ -33,11 +33,11 @@ shot e3-after-download
 echo "RESULT download: ready=$ok empty=$(empties)"
 
 echo "### STEP 3: turn three pages"
-adb shell input swipe 900 1000 200 1000 300; sleep 4
+adb shell input swipe 280 320 40 320 250; sleep 4
 shot e4-page2
-adb shell input swipe 900 1000 200 1000 300; sleep 4
+adb shell input swipe 280 320 40 320 250; sleep 4
 shot e5-page3
-adb shell input swipe 900 1000 200 1000 300; sleep 4
+adb shell input swipe 280 320 40 320 250; sleep 4
 shot e6-page4
 
 echo "### STEP 4: airplane mode, close, reopen"
