@@ -1094,7 +1094,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"فلتر");Assert.assertNotNull("filter tool",t);t.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"تأثيرات");Assert.assertNotNull("effects tool",t);t.performClick();});
    Thread.sleep(500);
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"بين الأجزاء + البداية والنهاية");Assert.assertNotNull("fade chip",c);c.performClick();});
    Thread.sleep(400);

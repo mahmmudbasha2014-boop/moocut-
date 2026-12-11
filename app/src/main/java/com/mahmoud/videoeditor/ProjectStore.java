@@ -30,6 +30,8 @@ final class ProjectStore {
     int featherPct = 30;
     int filterPos = 0;
     int adjB = 0, adjC = 0, adjS = 100;
+    int fitPos = 0;
+    int transitionPos = 0, transitionMs = 500;
     int maskPos = 0;
     int speedPos = 1;
     int volPos = 2;
@@ -78,6 +80,9 @@ final class ProjectStore {
       o.put("adjB", adjB);
       o.put("adjC", adjC);
       o.put("adjS", adjS);
+      o.put("fitPos", fitPos);
+      o.put("transitionPos", transitionPos);
+      o.put("transitionMs", transitionMs);
       o.put("maskPos", maskPos);
       o.put("speedPos", speedPos);
       o.put("volPos", volPos);
@@ -129,6 +134,9 @@ final class ProjectStore {
       p.adjB = o.optInt("adjB", 0);
       p.adjC = o.optInt("adjC", 0);
       p.adjS = o.optInt("adjS", 100);
+      p.fitPos = o.optInt("fitPos", 0);
+      p.transitionPos = o.optInt("transitionPos", 0);
+      p.transitionMs = o.optInt("transitionMs", 500);
       p.maskPos = o.optInt("maskPos");
       p.speedPos = o.optInt("speedPos", 1);
       p.volPos = o.optInt("volPos", 2);

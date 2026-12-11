@@ -12,7 +12,12 @@ public final class FadeOverlay extends BitmapOverlay {
   private final long halfUs;
   private Bitmap bitmap;
 
-  public FadeOverlay(long[] boundariesUs, long halfUs) { this.boundariesUs = boundariesUs; this.halfUs = Math.max(1, halfUs); }
+  private final int color;
+
+  public FadeOverlay(long[] boundariesUs, long halfUs) { this(boundariesUs, halfUs, Color.BLACK); }
+
+  /** color is the frame the transition dips to: black for a classic dip, white for a flash. */
+  public FadeOverlay(long[] boundariesUs, long halfUs, int color) { this.boundariesUs = boundariesUs; this.halfUs = Math.max(1, halfUs); this.color = color; }
 
   /** Opacity 0..1 at timeUs: 1 at a boundary, falling linearly to 0 at halfUs away. */
   public static float alpha(long timeUs, long[] boundariesUs, long halfUs) {
@@ -26,12 +31,12 @@ public final class FadeOverlay extends BitmapOverlay {
 
   @Override public void configure(Size size) {
     bitmap = Bitmap.createBitmap(Math.max(16, size.getWidth()), Math.max(16, size.getHeight()), Bitmap.Config.ARGB_8888);
-    bitmap.eraseColor(Color.BLACK);
+    bitmap.eraseColor(color);
     super.configure(size);
   }
 
   @Override public Bitmap getBitmap(long presentationTimeUs) {
-    if (bitmap == null) { bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888); bitmap.eraseColor(Color.BLACK); }
+    if (bitmap == null) { bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888); bitmap.eraseColor(color); }
     return bitmap;
   }
 

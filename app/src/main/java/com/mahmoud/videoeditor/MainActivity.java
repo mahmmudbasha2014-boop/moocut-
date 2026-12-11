@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
  private String[] fontFiles,fontLabels;
  private boolean combining; private Uri source; private long duration; long totalDurationMs(){return duration;} String statusText(){return status.getText().toString();} boolean isCombining(){return combining;} private Transformer transformer; private File output;
  private boolean exporting=false,previewing=false,saving=false; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
- ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
+ ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private int fitPos=0; private Spinner fitSpin; private int transitionPos=0; private int transitionMs=500; private Spinner transitionSpin; private TextView transitionLabel; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
  private void loadStrip(final Uri u,final long dur){final int n=10;new Thread(()->{MediaMetadataRetriever r=new MediaMetadataRetriever();android.graphics.Bitmap[] t=new android.graphics.Bitmap[n];try{r.setDataSource(this,u);for(int i=0;i<n;i++){if(isDestroyed()||source!=u)return;android.graphics.Bitmap f=r.getFrameAtTime(dur*1000L*i/n,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(f!=null){int h=120,w=Math.max(1,f.getWidth()*h/Math.max(1,f.getHeight()));t[i]=android.graphics.Bitmap.createScaledBitmap(f,w,h,true);}}}catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}runOnUiThread(()->{if(!isDestroyed()&&source==u)bar.setThumbs(t);});},"strip").start();}
  long lastHeadMs=0; private MediaMetadataRetriever frameRet; private Uri frameRetUri;
@@ -417,6 +417,9 @@ public class MainActivity extends Activity {
   bgPerson=new android.widget.Switch(this);bgPerson.setText("شيل الشخص (ذكاء اصطناعي على الموبايل)");bgPerson.setTextColor(0xffcbd5e1);bgPerson.setTextSize(15);bgPerson.setChecked(false);bgPerson.setPadding(0,dp(4),0,dp(4));bgPerson.setOnCheckedChangeListener((b,on)->{discardOutput();bgInfo();});box.addView(bgPerson);
   bgSwitch=new android.widget.Switch(this);bgSwitch.setText("شيل لون الخلفية");bgSwitch.setTextColor(0xffcbd5e1);bgSwitch.setTextSize(15);bgSwitch.setChecked(false);bgSwitch.setPadding(0,dp(4),0,dp(4));bgSwitch.setOnCheckedChangeListener((b,on)->{discardOutput();bgInfo();});box.addView(bgSwitch);
   bgColorSpin=setting(panels[10],"لون الخلفية",new String[]{"أخضر","أزرق","أبيض","أسود"});bgColorSpin.setSelection(0);
+  fitSpin=setting(panels[10],"حشو الفيديو",new String[]{"ملء الإطار (قص الحواف)","احتفاظ بالأبعاد (شرايط)"});fitSpin.setSelection(0);
+  fitSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){fitPos=pos;if(!exporting&&!saving)discardOutput();}});
+  panels[10].addView(text("«ملء الإطار» بيملا الشاشة ويقص الزيادة، و«احتفاظ بالأبعاد» بيسيب الفيديو كامل ويحط شرايط حواليه. بيظهر في الملف المُصدَّر.",12,0xff94a3b8));
   bgTolLabel=text("قوة الإزالة: ٣٥٪",15,0xffcbd5e1);box.addView(bgTolLabel);
   bgTolBar=new SeekBar(this);bgTolBar.setMax(100);bgTolBar.setProgress(35);box.addView(bgTolBar,new LinearLayout.LayoutParams(-1,dp(40)));
   bgTolBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
@@ -463,8 +466,17 @@ public class MainActivity extends Activity {
   box.addView(text("الملصق بيقعد على الجزء المحدد من التايم لاين. الشكل والمكان بيتحفظوا مع المشروع.",12,0xff94a3b8));
   updateStickerCount();
  box=panels[14];
-  box.addView(text("تأثيرات الفيديو (أبيض وأسود، سيبيا، عكس الألوان، وانتقالات بين المقاطع) هتتبني في المرحلة اللي بعد التايم لاين. مش هحطلك أزرار مش شغالة.",12,0xff94a3b8));
-  TextView toFilters=text("لحد ما تجهز: الفلاتر الحالية في لوحة «فلاتر».",13,0xff00D8F0);toFilters.setPadding(dp(4),dp(10),dp(4),dp(10));toFilters.setOnClickListener(v->showPanel(3));box.addView(toFilters);
+  box.addView(text("انتقال بين المقاطع: الفيديو بيدوب في لون عند كل نقطة قطع، وبعدها يطلع تاني. بيظهر في الملف المُصدَّر.",12,0xff94a3b8));
+  fadeSpin=pickRow(panels[14],new String[]{"بدون","بين الأجزاء","بين الأجزاء + البداية والنهاية"},null,null,()->{if(!exporting&&!saving)discardOutput();});
+  transitionSpin=setting(panels[14],"لون الانتقال",new String[]{"أسود","أبيض"});transitionSpin.setSelection(0);
+  transitionSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){transitionPos=pos;if(!exporting&&!saving)discardOutput();}});
+  transitionLabel=text("مدة الانتقال: ٠٫٥ ثانية",13,0xffcbd5e1);box.addView(transitionLabel);
+  android.widget.SeekBar tb=new android.widget.SeekBar(this);tb.setMax(8);tb.setProgress(5);box.addView(tb,new LinearLayout.LayoutParams(-1,dp(34)));
+  tb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){transitionMs=Math.max(1,v)*100;if(transitionLabel!=null)transitionLabel.setText("مدة الانتقال: "+arabicNumber(Math.max(1,v))+"٠٠ مللي ثانية");if(fromUser&&!exporting&&!saving)discardOutput();}
+   public void onStartTrackingTouch(android.widget.SeekBar sb){}
+   public void onStopTrackingTouch(android.widget.SeekBar sb){}});
+  box.addView(text("المدة من ١٠٠ لـ٨٠٠ مللي ثانية. الانتقال بيحصل عند حدود الأجزاء، ولو مفيش تقسيم مش هيبان.",12,0xff94a3b8));
  box=panels[0];
   {LinearLayout links=new LinearLayout(this);links.setOrientation(LinearLayout.HORIZONTAL);box.addView(links);
    int[] targets={12,8,9,5,11};String[] labels={"مقاطع","ماسك","شفافية","سرعة","قوالب"};
@@ -484,9 +496,6 @@ public class MainActivity extends Activity {
   { String[] tn=new String[TEMPLATES.length];for(int n=0;n<tn.length;n++)tn[n]=(String)TEMPLATES[n][0];tplPick=pickRow(box,tn,null,null,()->{});
     tplApply=new Runnable(){public void run(){}}; }
   for(int n=0;n<TEMPLATES.length;n++){final int tn=n;tplChips[n].setBackground(roundBg(0xff334155));tplChips[n].setOnClickListener(v->applyTemplate(tn));}
-  box.addView(text("انتقال (تلاشي للأسود)",14,0xffcbd5e1));
-  fadeSpin=pickRow(box,new String[]{"بدون","بين الأجزاء","بين الأجزاء + البداية والنهاية"},null,null,()->{if(!exporting&&!saving)discardOutput();});
-  box.addView(text("بيظهر في الملف المُصدَّر بس (نص ثانية قبل وبعد كل نقطة). الانتقال بين الأجزاء محتاج تقسيم الفيديو الأول.",13,0xff94a3b8));
   box.addView(text("فلاتر (أنماط الألوان)",14,0xffcbd5e1));
   { String[] fn=new String[FILTERS.length];for(int n=0;n<fn.length;n++)fn[n]=(String)FILTERS[n][0];filter=pickRow(box,fn,null,null,()->{applyFilterPreview();if(!exporting&&!saving)discardOutput();}); }
   box.addView(text("الفلتر بيظهر في المعاينة تقريبًا، وبيتطبّق بدقة في الملف المُصدَّر (720p).",13,0xff94a3b8));
@@ -633,7 +642,7 @@ public class MainActivity extends Activity {
   if(clips.size()>1||anyClipVolume())p.clipsJson=clipsJson();
   p.splits.addAll(splits);p.holes.addAll(holes);p.order.addAll(order);
   for(CaptionOverlay.Cue c:cues){p.cues.add(new long[]{c.startMs,c.endMs});p.cueText.add(c.text);}
-  p.opacityPct=opacityPct;p.featherPct=featherPct;p.filterPos=filter.getSelectedItemPosition();p.adjB=adjB;p.adjC=adjC;p.adjS=adjS;p.stickersJson=stickersJson();p.maskPos=maskSpin.getSelectedItemPosition();
+  p.opacityPct=opacityPct;p.featherPct=featherPct;p.filterPos=filter.getSelectedItemPosition();p.adjB=adjB;p.adjC=adjC;p.adjS=adjS;p.fitPos=fitPos;p.transitionPos=transitionPos;p.transitionMs=transitionMs;p.stickersJson=stickersJson();p.maskPos=maskSpin.getSelectedItemPosition();
   p.speedPos=speedSpin.getSelectedItemPosition();p.volPos=volSpin.getSelectedItemPosition();
   p.ratioPos=ratioSpin.getSelectedItemPosition();p.rotPos=rotSpin.getSelectedItemPosition();p.qualPos=qualSpin.getSelectedItemPosition();p.fpsPos=fpsSpin==null?0:fpsSpin.getSelectedItemPosition();p.qualLevel=qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition();
   p.titleText=titleText.getText().toString();p.titleStart=titleStart.getText().toString();p.titleEnd=titleEnd.getText().toString();
@@ -791,7 +800,7 @@ public class MainActivity extends Activity {
    opacityPct=Math.max(0,Math.min(100,p.opacityPct));
    if(opacityBar!=null)opacityBar.setProgress(opacityPct);
    if(opacityLabel!=null)opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");
-   filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
+   filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;fitPos=p.fitPos;if(fitSpin!=null)fitSpin.setSelection(fitPos);transitionPos=p.transitionPos;transitionMs=p.transitionMs;if(transitionSpin!=null)transitionSpin.setSelection(transitionPos);restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
    ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
@@ -882,7 +891,7 @@ public class MainActivity extends Activity {
    lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);status.setText("جاري تجهيز الفيديو… سيب الشاشة مفتوحة لحد ما يخلص.");
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
    int rot=rotSpin.getSelectedItemPosition();if(rot>0)effects.add(new androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees(rot*90f).build());
-   float[] ratios={0,9f/16f,1f,16f/9f};int ri=ratioSpin.getSelectedItemPosition();if(ri>0)effects.add(androidx.media3.effect.Presentation.createForAspectRatio(ratios[ri],androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
+   float[] ratios={0,9f/16f,1f,16f/9f};int ri=ratioSpin.getSelectedItemPosition();int fitMode=fitPos==1?androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT:androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP;if(ri>0)effects.add(androidx.media3.effect.Presentation.createForAspectRatio(ratios[ri],fitMode));
    int fpsTarget=new int[]{0,24,25,30}[Math.max(0,Math.min(3,fpsSpin==null?0:fpsSpin.getSelectedItemPosition()))];
    exportFps=fpsTarget;
    int[] heights={480,720,1080};effects.add(androidx.media3.effect.Presentation.createForHeight(heights[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
@@ -920,7 +929,7 @@ public class MainActivity extends Activity {
    java.util.List<androidx.media3.effect.TextureOverlay> overlays=new java.util.ArrayList<>();
    if(cutout!=null)overlays.add(cutout);
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<Clips.Seg> sgs=projectSegs();for(int q=0;q<sgs.size();q++){cum+=(long)(sgs.get(q).lengthMs()*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
-     if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,500000L));}}}
+     if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,Math.max(1,transitionMs)*1000L/2,transitionPos==1?0xFFFFFFFF:0xFF000000));}}}
    if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
    for(StickerOverlay st:stickers)overlays.add(st);
    if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(),capFace,capStyle));
