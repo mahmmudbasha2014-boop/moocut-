@@ -27,6 +27,7 @@ jobs:
           api-level: 30
           arch: x86_64
           target: google_apis
+          profile: pixel_5
           disable-animations: true
           script: bash scripts/mushaf_test.sh
       - uses: actions/upload-artifact@v4
