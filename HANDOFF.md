@@ -215,3 +215,10 @@ was deleted.
   half-written project: `list()` falls back to the backup, repairs the live file and the project stays in
   مشاريعي. `delete()` removes the backup and the temporary file too. 4 host tests (`ProjectStoreTest`).
 - Host tests 51 pass, 1 skipped, 0 fail (was 40 pass, 1 skipped).
+- Verified build: CI run 48735282256, 52/52 device tests on the API 33 emulator, host step BUILD SUCCESSFUL;
+  verify-apk run 48735401568 install Success, versionName 0.22.3 versionCode 41, cold launch ok in 1.33 s,
+  no crash lines. Screenshot `/downloads/moocut223-installed.png` (API 30 emulator, not a phone).
+- APK: moocut-0.22.3.apk, 25,199,337 bytes, sha256
+  4e8e47af3fa775b9b6c83ed9e753789102514e33f8af08c1c38b2f2ce344952b, cert 389aedd4 (same key as every
+  shipped build). Private Drive file 1cgoNnlQ1i4AHGODkH5AEmqfbc2Kyd0dH, anyone with the link, direct download
+  re-fetched without cookies and checked against the size and sha256.
