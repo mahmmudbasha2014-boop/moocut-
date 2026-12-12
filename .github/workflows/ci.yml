@@ -20,8 +20,18 @@ jobs:
           mkdir -p visual /tmp/android-foundation/visual
       - name: Unit tests and debug APK
         run: |
-          ./gradlew -Pci testDebugUnitTest assembleDebug assembleDebugAndroidTest --no-daemon || \
-          ./gradlew -Pci testDebugUnitTest assembleDebug assembleDebugAndroidTest --no-daemon
+          # Maven Central sometimes answers 429 under load; retry with backoff instead of burning a whole run
+          for attempt in 1 2 3; do
+            if ./gradlew -Pci testDebugUnitTest assembleDebug assembleDebugAndroidTest --no-daemon; then
+              echo "gradle finished on attempt $attempt"
+              exit 0
+            fi
+            wait_s=$((2 ** (attempt - 1)))
+            echo "gradle failed on attempt $attempt, retrying in ${wait_s}s"
+            sleep "$wait_s"
+          done
+          echo "gradle still failing after 3 attempts"
+          exit 1
       - uses: actions/upload-artifact@v4
         with: { name: moocut-debug-apk, path: app/build/outputs/apk/debug/*.apk }
       - uses: actions/upload-artifact@v4
