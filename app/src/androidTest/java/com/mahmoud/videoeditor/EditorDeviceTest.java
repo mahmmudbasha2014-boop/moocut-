@@ -1842,45 +1842,55 @@ public class EditorDeviceTest {
 
  /** Times what a person feels: opening the editor, and switching between the eight panels.
   *  Each switch is measured from the click to two frames later, so a repaint that never
-  *  reaches the screen cannot look fast. The numbers go to /sdcard/Download/panel_perf.txt. */
+  *  reaches the screen cannot look fast. The numbers go to /sdcard/Download/panel_perf.txt
+  *  even when a step fails, so a failure still leaves the measurements behind. */
  @Test public void panelSwitchTimings() throws Exception {
   final File in=stage("h264_aac.mp4");
-  StringBuilder sb=new StringBuilder();
+  final StringBuilder sb=new StringBuilder();
   sb.append("device ").append(android.os.Build.MODEL).append("\n");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
-   Thread.sleep(2000);
-   final long t0=System.nanoTime();
-   s.onActivity((MainActivity a)->a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in))));
-   long open=-1;
-   for(int i=0;i<120&&open<0;i++){
-    Thread.sleep(50);
-    final boolean[] ready={false};
-    s.onActivity((MainActivity a)->{ready[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص")!=null;});
-    if(ready[0])open=(System.nanoTime()-t0)/1000000;
+  try{
+   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+    Thread.sleep(2000);
+    final long t0=System.nanoTime();
+    s.onActivity((MainActivity a)->a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in))));
+    long open=-1;
+    for(int i=0;i<120&&open<0;i++){
+     Thread.sleep(50);
+     final boolean[] ready={false};
+     s.onActivity((MainActivity a)->{ready[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص")!=null;});
+     if(ready[0])open=(System.nanoTime()-t0)/1000000;
+    }
+    sb.append("open_editor_ms=").append(open).append("\n");
+    Thread.sleep(2000);
+    // start from no panel open, otherwise tapping «قص» would split instead of opening the panel
+    s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"تأكيد");if(v!=null)v.performClick();});
+    Thread.sleep(500);
+    String[] tools={"قص","صوت","نص","ملصقات","تأثيرات","فلاتر","نسبة","خلفية"};
+    for(String tl:tools){
+     final String label=tl;
+     final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+     final long a0=System.nanoTime();
+     s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),label);Assert.assertNotNull("tool "+label,v);v.performClick();v.postOnAnimation(()->v.postOnAnimation(latch::countDown));});
+     if(!latch.await(3,TimeUnit.SECONDS))sb.append("panel_").append(label).append("_ms=TIMEOUT\n");
+     else sb.append("panel_").append(label).append("_ms=").append((System.nanoTime()-a0)/1000000).append("\n");
+     final java.util.concurrent.CountDownLatch close=new java.util.concurrent.CountDownLatch(1);
+     final long c0=System.nanoTime();
+     final boolean[] hadTick={false};
+     s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"تأكيد");hadTick[0]=v!=null;if(v!=null){v.performClick();v.postOnAnimation(()->v.postOnAnimation(close::countDown));}});
+     if(!hadTick[0])sb.append("close_").append(label).append("_ms=NO_TICK\n");
+     else if(close.await(3,TimeUnit.SECONDS))sb.append("close_").append(label).append("_ms=").append((System.nanoTime()-c0)/1000000).append("\n");
+     else sb.append("close_").append(label).append("_ms=TIMEOUT\n");
+    }
    }
-   sb.append("open_editor_ms=").append(open).append("\n");
-   Thread.sleep(2000);
-   String[] tools={"قص","صوت","نص","ملصقات","تأثيرات","فلاتر","نسبة","خلفية"};
-   for(String tl:tools){
-    final String label=tl;
-    final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
-    final long a0=System.nanoTime();
-    s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),label);Assert.assertNotNull("tool "+label,v);v.performClick();v.postOnAnimation(()->v.postOnAnimation(latch::countDown));});
-    if(!latch.await(3,TimeUnit.SECONDS))sb.append("panel_").append(label).append("_ms=TIMEOUT\n");
-    else sb.append("panel_").append(label).append("_ms=").append((System.nanoTime()-a0)/1000000).append("\n");
-    final java.util.concurrent.CountDownLatch close=new java.util.concurrent.CountDownLatch(1);
-    final long c0=System.nanoTime();
-    s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),"تأكيد");Assert.assertNotNull("close tick",v);v.performClick();v.postOnAnimation(()->v.postOnAnimation(close::countDown));});
-    if(close.await(3,TimeUnit.SECONDS))sb.append("close_").append(label).append("_ms=").append((System.nanoTime()-c0)/1000000).append("\n");
-   }
+  }finally{
+   android.content.ContentValues cv=new android.content.ContentValues();
+   cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,"panel_perf.txt");
+   cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"text/plain");
+   cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,"Download");
+   android.net.Uri u=InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
+   try(OutputStream o=InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().openOutputStream(u)){o.write(sb.toString().getBytes("UTF-8"));}
+   android.util.Log.i("moocut-perf",sb.toString());
   }
-  android.content.ContentValues cv=new android.content.ContentValues();
-  cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,"panel_perf.txt");
-  cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"text/plain");
-  cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,"Download");
-  android.net.Uri u=InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
-  try(OutputStream o=InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().openOutputStream(u)){o.write(sb.toString().getBytes("UTF-8"));}
-  android.util.Log.i("moocut-perf",sb.toString());
  }
 
 }
