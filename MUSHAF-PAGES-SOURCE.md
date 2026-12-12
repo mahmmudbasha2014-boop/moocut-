@@ -18,9 +18,18 @@ download anything until they were re-uploaded.
 Part order is the ASCII order of the ids, which is also the order the dex lists them in (dex string ids must
 stay sorted, and the old ids were listed ascending, so the new ones are assigned ascending too).
 
-- Whole pack: 91,534,832 bytes, sha256 `7724673a29f2ae2cf324a789d2bedab50953cda0b4f7f7125ec6af29cafcacbe`
-  (the pack was rebuilt with different zip timestamps so its sha sorts correctly inside the dex string table:
-  the sha string sits between `7` and `8` there, so it must start with `7`).
+- Whole pack: **91,580,144 bytes** (identical to the app's `PACK_BYTES` constant), sha256
+  `7c496709439899eba42f0acfa9dafd38666c76f6a3d7ed632809af56e2422f59` (starts with `7` because the sha
+  string occupies the dex string slot that sorts between `7` and `8`).
+- Pack layout (this is what `PagePack.unpackTo` requires, read from the 2.6.2 dex):
+  - `manifest.txt` at the zip root: exactly 604 lines, `pNNN.webp <sha256 hex of that page's bytes>`, space-separated.
+  - `pages/p001.webp` … `pages/p604.webp`, stored (no compression). No directory entry is needed.
+  - The app checks `manifest.size() == 604`, then for i in 1..604 opens `pages/` + `PageStore.name(i)`,
+    hashes the bytes it reads and compares with the manifest value; any mismatch throws `bad page N`.
+- The pack sha is also verified: `PagePack.download` compares the whole `pack.zip` sha256 with a literal in
+  `download()` (const-string, not the `PACK_SHA256` field), so the literal is what must be patched.
+- Part order in the app is the order of `PagePack.<clinit>`'s `filled-new-array` for `PART_IDS`
+  (originally 1bdu5, 1ZKtA, 1kRBV, 1ghyj — i.e. NOT the alphabetical order of the ids).
 - Sharing: anyone-with-link reader. The app uses `https://drive.usercontent.google.com/download?id=<id>&export=download&confirm=t`
   with no token, so public read access is required.
 - Layout inside the zip: `pages/p001.webp` … `pages/p604.webp` (604 files, 91,470,698 bytes uncompressed).
