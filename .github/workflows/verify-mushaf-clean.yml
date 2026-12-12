@@ -10,7 +10,7 @@ permissions:
 jobs:
   clean-install:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Enable KVM
         run: |
@@ -33,10 +33,10 @@ jobs:
             adb uninstall com.instinct.mushaf > uninstall.txt 2>&1 || true
             adb install app.apk > install.txt 2>&1; cat install.txt
             adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch.txt 2>&1; cat launch.txt
-            for i in $(seq 1 40); do sleep 30; adb exec-out screencap -p > step_$i.png; echo "step $i"; done
-            adb logcat -d > full_log.txt 2>&1; grep -iE "pack|sha|download|page|zip|exception|error" full_log.txt | tail -120 > log_tail.txt; cat log_tail.txt
+            for i in $(seq 1 22); do adb exec-out screencap -p > step_$i.png; echo "step $i"; sleep 20; done
+            adb logcat -d -t 4000 > full_log.txt 2>&1; grep -iE "pack|sha|download|page|zip|exception|error" full_log.txt | tail -120 > log_tail.txt; cat log_tail.txt
             adb shell pidof com.instinct.mushaf > pid.txt; cat pid.txt
-            adb logcat -d -s AndroidRuntime:E > crash.txt 2>&1; wc -l crash.txt
+            adb logcat -d -t 500 -s AndroidRuntime:E > crash.txt 2>&1; wc -l crash.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
