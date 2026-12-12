@@ -47,6 +47,17 @@ public class MainActivity extends Activity {
  /** While a handle is dragged the frame is decoded at most every 140 ms, and only the newest
   *  position is decoded, so a fast drag cannot queue up work that then stalls the UI. */
  private long lastThumbAt=0; private long pendingThumbMs=-1; private boolean thumbPosted=false;
+ /** A drag also seeks the preview player; that seek is coalesced the same way, so a fast drag
+  *  does not push a dozen seeks into the player while the handle is still moving. */
+ private long lastSeekAt=0; private long pendingSeekMs=-1; private boolean seekPosted=false;
+ private void seekPreviewThrottled(long ms){
+  long now=android.os.SystemClock.uptimeMillis();
+  if(now-lastSeekAt>=140){lastSeekAt=now;video.seekTo((int)ms);return;}
+  pendingSeekMs=ms;
+  if(seekPosted)return;
+  seekPosted=true;
+  handler.postDelayed(()->{seekPosted=false;long m=pendingSeekMs;pendingSeekMs=-1;if(m>=0&&!previewing){lastSeekAt=android.os.SystemClock.uptimeMillis();video.seekTo((int)m);}},Math.max(16,140-(now-lastSeekAt)));
+ }
  private void showFrameThrottled(long ms){
   long now=android.os.SystemClock.uptimeMillis();
   if(now-lastThumbAt>=140){lastThumbAt=now;showFrame(ms);return;}
@@ -572,8 +583,8 @@ public class MainActivity extends Activity {
   cancel.setOnClickListener(v->cancelExport());setReady(false);
  showPanel(0);
   status.setText("ابدأ باختيار فيديو. الملف الأصلي مش هيتغير.");
-  bar.setScrubListener(ms->{lastHeadMs=ms;refreshSegment();refreshCaptionPreview();if(source==null||exporting)return;video.pause();previewing=false;video.seekTo((int)ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
-  bar.setListener((s0,e0,movedStart,fin)->{syncing=true;start.setText(seconds(s0));end.setText(seconds(e0));syncing=false;updateTrimInfo();video.seekTo((int)(movedStart?s0:Math.max(s0,e0-300)));bar.setPlayhead(movedStart?s0:e0);if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));timecode.setText(clock(movedStart?s0:e0)+" / "+clock(duration));}if(fin)commitTrim();});
+  bar.setScrubListener(ms->{lastHeadMs=ms;refreshSegment();refreshCaptionPreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
+  bar.setListener((s0,e0,movedStart,fin)->{syncing=true;start.setText(seconds(s0));end.setText(seconds(e0));syncing=false;updateTrimInfo();seekPreviewThrottled(movedStart?s0:Math.max(s0,e0-300));bar.setPlayhead(movedStart?s0:e0);if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));timecode.setText(clock(movedStart?s0:e0)+" / "+clock(duration));}if(fin)commitTrim();});
   Button notices=button("الخطوط والمكتبات وتراخيصها",box);notices.setOnClickListener(v->showLicenses());
   android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){if(!exporting&&!saving)discardOutput();}public void afterTextChanged(android.text.Editable e){}};
   android.text.TextWatcher spanW=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence a,int b,int c,int d){}public void onTextChanged(CharSequence a,int b,int c,int d){}public void afterTextChanged(android.text.Editable e){updateTitleSpan();}};titleText.addTextChangedListener(spanW);titleStart.addTextChangedListener(spanW);titleEnd.addTextChangedListener(spanW);start.addTextChangedListener(spanW);end.addTextChangedListener(spanW);
@@ -1021,7 +1032,7 @@ public class MainActivity extends Activity {
   }catch(Exception e){lastExportError="pass2 "+e;cancelExport();status.setText("تعذر تطبيق السرعة. جرّب من غير كابشن.");}
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
- private void discardOutput(){save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}
+ private void discardOutput(){if(save.getVisibility()!=View.GONE)save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}
  private void cancelExport(){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}boolean wasCombining=combining;combining=false;if(transformer!=null)transformer.cancel();transformer=null;exporting=false;handler.removeCallbacks(progressTick);discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(source!=null);status.setText(wasCombining?"تم إلغاء فتح المقاطع. مفيش مشروع جديد اتفتح.":"تم إلغاء التصدير. الفيديو الأصلي زي ما هو.");}
  private void showLicenses(){
   try{String[] files=getAssets().list("licenses");java.util.Arrays.sort(files);new AlertDialog.Builder(this).setTitle("تراخيص الخطوط والمكتبات").setItems(files,(dialog,which)->{try(InputStream in=getAssets().open("licenses/"+files[which])){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);TextView t=new TextView(this);t.setPadding(dp(16),dp(16),dp(16),dp(16));t.setText(new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));t.setTextIsSelectable(true);ScrollView sc=new ScrollView(this);sc.addView(t);new AlertDialog.Builder(this).setTitle(files[which]).setView(sc).setPositiveButton("إغلاق",null).show();}catch(Exception e){status.setText("تعذر فتح الترخيص.");}}).setNegativeButton("إغلاق",null).show();}catch(Exception ignored){}
