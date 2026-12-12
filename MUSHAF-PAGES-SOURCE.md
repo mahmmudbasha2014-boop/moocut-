@@ -19,7 +19,10 @@ download anything until they were re-uploaded.
 - Sharing: anyone-with-link reader. The app uses `https://drive.usercontent.google.com/download?id=<id>&export=download&confirm=t`
   with no token, so public read access is required.
 - Layout inside the zip: `pages/p001.webp` … `pages/p604.webp` (604 files, 91,470,698 bytes uncompressed).
-- Backup copy of the same pack: a release asset in this repo (see the release tagged `mushaf-pages-pack`).
+- Backup copy of the same pack: release `mushaf-pages-pack` in this repo, asset id `871374582`
+  (`mushaf-pages-pack.zip`, 91,534,832 bytes, same sha256, re-downloaded and checked Dec 12).
+  It is a draft release, so downloading it needs the repo token. The mushaf-apk repo refuses writes
+  with this token (403 Resource not accessible), which is why the backup lives here.
 
 ## How the 2.6.2 APK was patched on Dec 12 (text fix + page source)
 
