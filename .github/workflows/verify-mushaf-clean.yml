@@ -33,16 +33,8 @@ jobs:
             adb uninstall com.instinct.mushaf > uninstall.txt 2>&1 || true
             adb install app.apk > install.txt 2>&1; cat install.txt
             adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch.txt 2>&1; cat launch.txt
-            for i in $(seq 1 16); do
-              sleep 30
-              adb exec-out screencap -p > step_$i.png
-              size=$(stat -c%s step_$i.png)
-              echo "step $i screenshot $size bytes"
-            done
-            adb shell run-as com.instinct.mushaf ls -l files 2>/dev/null | head -20 > files.txt; cat files.txt
-            adb shell run-as com.instinct.mushaf ls files/pages 2>/dev/null | wc -l > pagecount.txt; cat pagecount.txt
-            adb logcat -d > full_log.txt 2>&1
-            grep -iE "pack sha|mismatch|download|zip|Exception" full_log.txt | tail -60 > log_tail.txt; cat log_tail.txt
+            for i in $(seq 1 40); do sleep 30; adb exec-out screencap -p > step_$i.png; echo "step $i"; done
+            adb logcat -d > full_log.txt 2>&1; grep -iE "pack|sha|download|page|zip|exception|error" full_log.txt | tail -120 > log_tail.txt; cat log_tail.txt
             adb shell pidof com.instinct.mushaf > pid.txt; cat pid.txt
             adb logcat -d -s AndroidRuntime:E > crash.txt 2>&1; wc -l crash.txt
       - uses: actions/upload-artifact@v4
@@ -53,8 +45,6 @@ jobs:
             install.txt
             launch.txt
             step_*.png
-            files.txt
-            pagecount.txt
             log_tail.txt
             pid.txt
             crash.txt
