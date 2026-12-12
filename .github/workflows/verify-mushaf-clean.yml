@@ -42,7 +42,7 @@ jobs:
             adb shell input swipe 600 900 120 900 300; sleep 3; adb exec-out screencap -p > turn_2.png
             adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb pull /sdcard/ui.xml ui_reader.xml > /dev/null; python3 tools/ci_find_node.py ui_reader.xml 'بحث' 0 0.85 1.0 > coord_tab.txt; cat coord_tab.txt
             CO2=$(cat coord_tab.txt); case "$CO2" in NONE) echo "tab not found";; *) adb shell input tap $(echo "$CO2" | cut -d' ' -f1) $(echo "$CO2" | cut -d' ' -f2);; esac; sleep 4; adb exec-out screencap -p > search_1.png
-            adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb pull /sdcard/ui.xml ui_search.xml > /dev/null; python3 tools/ci_find_node.py ui_search.xml 'علّم' 0 0.78 0.90 > coord_chip.txt; cat coord_chip.txt
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb pull /sdcard/ui.xml ui_search.xml > /dev/null; python3 tools/ci_find_node.py ui_search.xml 'علّم' 0 0.93 0.98 > coord_chip.txt; cat coord_chip.txt
             CO=$(cat coord_chip.txt); case "$CO" in NONE) echo "chip not found";; *) adb shell input tap $(echo "$CO" | cut -d' ' -f1) $(echo "$CO" | cut -d' ' -f2);; esac; sleep 5; adb exec-out screencap -p > search_2.png
             adb shell input keyevent 66; sleep 4; adb exec-out screencap -p > search_3.png
             adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb pull /sdcard/ui.xml ui_results.xml > /dev/null
