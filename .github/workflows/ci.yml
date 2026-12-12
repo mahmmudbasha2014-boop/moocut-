@@ -1,5 +1,6 @@
 name: ci
-on: [push, workflow_dispatch]
+# Emulator runs are expensive: start them on demand from Actions or the API, not on every push.
+on: [workflow_dispatch]
 jobs:
   build-test:
     runs-on: ubuntu-latest
