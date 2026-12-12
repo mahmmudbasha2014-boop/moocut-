@@ -24,7 +24,9 @@ public class MainActivity extends Activity {
   String v="0.12.0";
   try{ String n=getPackageManager().getPackageInfo(getPackageName(),0).versionName; if(n!=null) v=n; }catch(Exception ignored){}
   StringBuilder b=new StringBuilder();
-  for(char c: v.toCharArray()){ if(c>='0'&&c<='9') b.append((char)('\u0660'+(c-'0'))); else if(c=='.') b.append('\u066B'); else b.append(c); }
+  // Arabic-Indic digits with a plain dot: the Arabic decimal separator (U+066B) renders as nothing
+  // in the app font, which turned 0.24.0 into "٠٢٤٠٠" on the home screen.
+  for(char c: v.toCharArray()){ if(c>='0'&&c<='9') b.append((char)('\u0660'+(c-'0'))); else b.append(c); }
   return b.toString();
  }
  private final Handler handler=new Handler(Looper.getMainLooper());
@@ -281,7 +283,7 @@ public class MainActivity extends Activity {
   homeLogo=new ImageView(this);homeLogo.setImageResource(R.drawable.logo_home);homeLogo.setAdjustViewBounds(true);hdr.addView(homeLogo,new LinearLayout.LayoutParams(dp(40),dp(40)));
   LinearLayout ht=new LinearLayout(this);ht.setOrientation(LinearLayout.VERTICAL);ht.setPadding(dp(10),0,dp(10),0);
   homeHead=text("moocut",20,Color.WHITE);homeHead.setTypeface(Typeface.DEFAULT_BOLD);homeHead.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);ht.addView(homeHead,new LinearLayout.LayoutParams(-1,-2));
-  homeSub=text("محرر فيديو عربي • "+arabicVersion(),11,0xff7C8CA0);homeSub.setGravity(Gravity.START);homeHead.setGravity(Gravity.START);homeSub.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);ht.addView(homeSub,new LinearLayout.LayoutParams(-1,-2));
+  homeSub=text("الإصدار "+arabicVersion(),11,0xff7C8CA0);homeSub.setGravity(Gravity.START);homeHead.setGravity(Gravity.START);homeSub.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);ht.addView(homeSub,new LinearLayout.LayoutParams(-1,-2));
   hdr.addView(ht,new LinearLayout.LayoutParams(0,-2,1));
   Button hdrAdd=flatBtn("＋",20,"مشروع جديد");roundBgBtn(hdrAdd,0xff1B2129);hdrAdd.setTextColor(0xff2DD4E8);hdrAdd.setOnClickListener(v->pickVideo());
   hdr.addView(hdrAdd,new LinearLayout.LayoutParams(dp(38),dp(38)));
