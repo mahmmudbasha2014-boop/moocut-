@@ -584,7 +584,14 @@ public class MainActivity extends Activity {
  showPanel(0);
   status.setText("ابدأ باختيار فيديو. الملف الأصلي مش هيتغير.");
   bar.setScrubListener(ms->{lastHeadMs=ms;refreshSegment();refreshCaptionPreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
-  bar.setListener((s0,e0,movedStart,fin)->{syncing=true;start.setText(seconds(s0));end.setText(seconds(e0));syncing=false;updateTrimInfo();seekPreviewThrottled(movedStart?s0:Math.max(s0,e0-300));bar.setPlayhead(movedStart?s0:e0);if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));timecode.setText(clock(movedStart?s0:e0)+" / "+clock(duration));}if(fin)commitTrim();});
+  bar.setListener((s0,e0,movedStart,fin)->{
+   // the two time fields are only written when the drag ends: writing them on every move fired
+   // several text watchers per frame, each one parsing the range again
+   if(fin){syncing=true;start.setText(seconds(s0));end.setText(seconds(e0));syncing=false;}
+   if(trimInfo!=null)trimInfo.setText("الجزء المختار: من "+seconds(s0)+" إلى "+seconds(e0)+" ثانية ("+seconds(e0-s0)+" ثانية)");
+   seekPreviewThrottled(movedStart?s0:Math.max(s0,e0-300));bar.setPlayhead(movedStart?s0:e0);
+   if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));timecode.setText(clock(movedStart?s0:e0)+" / "+clock(duration));}
+   if(fin)commitTrim();});
   Button notices=button("الخطوط والمكتبات وتراخيصها",box);notices.setOnClickListener(v->showLicenses());
   android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){if(!exporting&&!saving)discardOutput();}public void afterTextChanged(android.text.Editable e){}};
   android.text.TextWatcher spanW=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence a,int b,int c,int d){}public void onTextChanged(CharSequence a,int b,int c,int d){}public void afterTextChanged(android.text.Editable e){updateTitleSpan();}};titleText.addTextChangedListener(spanW);titleStart.addTextChangedListener(spanW);titleEnd.addTextChangedListener(spanW);start.addTextChangedListener(spanW);end.addTextChangedListener(spanW);
