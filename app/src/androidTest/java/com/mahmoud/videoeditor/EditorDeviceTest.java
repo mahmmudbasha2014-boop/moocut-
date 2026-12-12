@@ -1893,4 +1893,87 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Counts real dropped frames while a person drags the timeline, scrolls a panel and plays the
+  *  preview. A frame gap over 32 ms is a visible stutter on a 60 Hz screen. */
+ @Test public void jankDuringDragScrollAndPlayback() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final StringBuilder sb=new StringBuilder();
+  try{
+   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+    Thread.sleep(1500);
+    s.onActivity((MainActivity a)->a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in))));
+    final android.view.View[] ready={null};
+    for(int i=0;i<60&&ready[0]==null;i++){Thread.sleep(100);s.onActivity((MainActivity a)->{ready[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+    Assert.assertNotNull("editor did not open",ready[0]);
+    Thread.sleep(2500);
+    // 1) drag the trim handle across the timeline
+    final int[] geo=new int[4];
+    s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+    Frames f1=startFrames(s);
+    float px=geo[0]+geo[2]*0.5f,py=geo[1]+geo[3]/2f;
+    long t1=android.os.SystemClock.uptimeMillis();
+    android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
+    for(int i=1;i<=24;i++){android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,t1+i*16,android.view.MotionEvent.ACTION_MOVE,px-140f*i/24f,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
+    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+25*16,android.view.MotionEvent.ACTION_UP,px-140f,py,0);up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
+    Thread.sleep(400);
+    sb.append(stopFrames(s,f1,"drag_timeline"));
+    // 2) scroll a long panel (effects)
+    openTool(s,"تأثيرات");
+    Thread.sleep(600);
+    final int[] pg=new int[4];
+    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("panelSheet");f.setAccessible(true);android.view.View v=(android.view.View)f.get(a);int[] loc=new int[2];v.getLocationOnScreen(loc);pg[0]=loc[0];pg[1]=loc[1];pg[2]=v.getWidth();pg[3]=v.getHeight();}catch(Exception e){throw new RuntimeException(e);}});
+    Frames f2=startFrames(s);
+    float sx=pg[0]+pg[2]*0.5f,sy=pg[1]+pg[3]*0.75f;
+    long t2=android.os.SystemClock.uptimeMillis();
+    android.view.MotionEvent d2=android.view.MotionEvent.obtain(t2,t2,android.view.MotionEvent.ACTION_DOWN,sx,sy,0);d2.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(d2,true);d2.recycle();
+    for(int i=1;i<=20;i++){android.view.MotionEvent m=android.view.MotionEvent.obtain(t2,t2+i*16,android.view.MotionEvent.ACTION_MOVE,sx,sy-120f*i/20f,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
+    android.view.MotionEvent u2=android.view.MotionEvent.obtain(t2,t2+21*16,android.view.MotionEvent.ACTION_UP,sx,sy-120f,0);u2.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(u2,true);u2.recycle();
+    Thread.sleep(400);
+    sb.append(stopFrames(s,f2,"scroll_effects"));
+    // 3) play the preview for two seconds
+    s.onActivity((MainActivity a)->{android.view.View v=findDesc(a.getWindow().getDecorView(),"تأكيد");if(v!=null)v.performClick();});
+    Thread.sleep(500);
+    Frames f3=startFrames(s);
+    s.onActivity((MainActivity a)->{android.view.View p=findText(a.getWindow().getDecorView(),"▶");if(p!=null)p.performClick();});
+    Thread.sleep(2000);
+    s.onActivity((MainActivity a)->{android.view.View p=findText(a.getWindow().getDecorView(),"⏸");if(p!=null)p.performClick();});
+    Thread.sleep(300);
+    sb.append(stopFrames(s,f3,"play_preview"));
+   }
+  }finally{
+   android.content.ContentValues cv=new android.content.ContentValues();
+   cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,"feel_perf.txt");
+   cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"text/plain");
+   cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,"Download");
+   android.net.Uri u=InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
+   try(OutputStream o=InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().openOutputStream(u)){o.write(sb.toString().getBytes("UTF-8"));}
+   android.util.Log.i("moocut-jank",sb.toString());
+  }
+ }
+ private static final class Frames{final java.util.ArrayList<Long> ts=new java.util.ArrayList<>();volatile boolean on=false;}
+ private Frames startFrames(ActivityScenario<MainActivity> s) throws Exception {
+  final Frames f=new Frames();
+  s.onActivity((MainActivity a)->{
+   f.on=true;f.ts.clear();
+   android.view.Choreographer.getInstance().postFrameCallback(new android.view.Choreographer.FrameCallback(){
+    public void doFrame(long ns){if(!f.on)return;f.ts.add(ns);android.view.Choreographer.getInstance().postFrameCallback(this);}
+   });
+  });
+  Thread.sleep(120);
+  return f;
+ }
+ private String stopFrames(ActivityScenario<MainActivity> s,final Frames f,final String name) throws Exception {
+  s.onActivity((MainActivity a)->{f.on=false;});
+  Thread.sleep(80);
+  final String[] out={""};
+  s.onActivity((MainActivity a)->{
+   java.util.ArrayList<Long> ts=new java.util.ArrayList<>(f.ts);
+   long max=0;int over32=0,over48=0;
+   for(int i=1;i<ts.size();i++){long d=(ts.get(i)-ts.get(i-1))/1000000;if(d>max)max=d;if(d>32)over32++;if(d>48)over48++;}
+   out[0]=name+"_frames="+ts.size()+"_max_gap_ms="+max+"_over32="+over32+"_over48="+over48+"\n";
+  });
+  return out[0];
+ }
+
 }
