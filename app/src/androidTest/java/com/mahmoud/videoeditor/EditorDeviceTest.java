@@ -1917,7 +1917,7 @@ public class EditorDeviceTest {
      Thread.sleep(350);
      String line=stopFrames(s,fd,"drag_timeline_"+round);
      sb.append(line);
-     int mg=Integer.parseInt(line.replaceAll(".*_max_gap_ms=(\\d+).*","$1"));
+     int mg=Integer.parseInt(line.trim().replaceAll(".*_max_gap_ms=(\\d+).*","$1"));
      dragMax.add(mg);
     }
     java.util.Collections.sort(dragMax);
