@@ -1906,18 +1906,22 @@ public class EditorDeviceTest {
     for(int i=0;i<60&&ready[0]==null;i++){Thread.sleep(100);s.onActivity((MainActivity a)->{ready[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
     Assert.assertNotNull("editor did not open",ready[0]);
     Thread.sleep(2500);
-    // 1) drag the trim handle across the timeline
+    // 1) drag the trim handle across the timeline, three times: one run on a shared emulator is too noisy
     final int[] geo=new int[4];
     s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
     android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-    Frames f1=startFrames(s);
-    float px=geo[0]+geo[2]*0.5f,py=geo[1]+geo[3]/2f;
-    long t1=android.os.SystemClock.uptimeMillis();
-    android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
-    for(int i=1;i<=24;i++){android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,t1+i*16,android.view.MotionEvent.ACTION_MOVE,px-140f*i/24f,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
-    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+25*16,android.view.MotionEvent.ACTION_UP,px-140f,py,0);up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
-    Thread.sleep(400);
-    sb.append(stopFrames(s,f1,"drag_timeline"));
+    java.util.ArrayList<Integer> dragMax=new java.util.ArrayList<>();
+    for(int round=1;round<=3;round++){
+     Frames fd=startFrames(s);
+     injectDrag(ua,geo[0]+geo[2]*0.5f,geo[1]+geo[3]/2f,-140f);
+     Thread.sleep(350);
+     String line=stopFrames(s,fd,"drag_timeline_"+round);
+     sb.append(line);
+     int mg=Integer.parseInt(line.replaceAll(".*_max_gap_ms=(\\d+).*","$1"));
+     dragMax.add(mg);
+    }
+    java.util.Collections.sort(dragMax);
+    sb.append("drag_timeline_median_max_gap_ms=").append(dragMax.get(1)).append("\n");
     // 2) scroll a long panel (effects)
     openTool(s,"تأثيرات");
     Thread.sleep(600);
@@ -1950,6 +1954,18 @@ public class EditorDeviceTest {
    try(OutputStream o=InstrumentationRegistry.getInstrumentation().getTargetContext().getContentResolver().openOutputStream(u)){o.write(sb.toString().getBytes("UTF-8"));}
    android.util.Log.i("moocut-jank",sb.toString());
   }
+ }
+ /** One horizontal drag of `dx` pixels, injected as real touch events. */
+ private void injectDrag(android.app.UiAutomation ua,float px,float py,float dx) throws Exception {
+  long t0=android.os.SystemClock.uptimeMillis();
+  android.view.MotionEvent dn=android.view.MotionEvent.obtain(t0,t0,android.view.MotionEvent.ACTION_DOWN,px,py,0);
+  dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
+  for(int i=1;i<=24;i++){
+   android.view.MotionEvent m=android.view.MotionEvent.obtain(t0,t0+i*16,android.view.MotionEvent.ACTION_MOVE,px+dx*i/24f,py,0);
+   m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();
+  }
+  android.view.MotionEvent up=android.view.MotionEvent.obtain(t0,t0+25*16,android.view.MotionEvent.ACTION_UP,px+dx,py,0);
+  up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
  }
  private static final class Frames{final java.util.ArrayList<Long> ts=new java.util.ArrayList<>();volatile boolean on=false;}
  private Frames startFrames(ActivityScenario<MainActivity> s) throws Exception {
