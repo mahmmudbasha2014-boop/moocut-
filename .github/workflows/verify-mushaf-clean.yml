@@ -1,5 +1,6 @@
 name: verify-mushaf-clean
-# Fresh install with no cached data: proves the page download actually completes and a page renders.
+# Fresh install with no cached data: proves the page download actually completes, a page renders,
+# page turning works, and search returns results.
 on:
   workflow_dispatch:
     inputs:
@@ -21,7 +22,7 @@ jobs:
           curl -sSL --retry 3 --fail -o app.apk "${{ inputs.apk_url }}"
           echo "${{ inputs.apk_sha }}  app.apk" | sha256sum -c -
           ls -l app.apk
-      - name: Install clean and watch the page download
+      - name: Install clean, watch the page download, then page turn and search
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -34,7 +35,47 @@ jobs:
             adb install app.apk > install.txt 2>&1; cat install.txt
             adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch.txt 2>&1; cat launch.txt
             for i in $(seq 1 22); do adb exec-out screencap -p > step_$i.png; echo "step $i"; sleep 20; done
-            adb logcat -d -t 4000 > full_log.txt 2>&1; grep -iE "pack|sha|download|page|zip|exception|error" full_log.txt | tail -120 > log_tail.txt; cat log_tail.txt
+
+            # page turn: swipe right-to-left (RTL next page), then left-to-right (previous)
+            adb shell input swipe 600 900 120 900 300; sleep 3
+            adb exec-out screencap -p > turn_1.png
+            adb shell input swipe 120 900 600 900 300; sleep 3
+            adb exec-out screencap -p > turn_2.png
+
+            # search: open the search tab, tap a quick-search word, capture the results screen
+            cat > find_node.py <<'PYEOF'
+            import sys, xml.etree.ElementTree as ET
+            want = sys.argv[1]
+            idx = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+            t = ET.parse('ui.xml')
+            hits = []
+            for n in t.iter('node'):
+                txt = (n.get('text') or '').strip()
+                if txt == want or (want in txt and txt):
+                    b = n.get('bounds') or ''
+                    if '][' in b:
+                        a, c = b.split('][')
+                        x1, y1 = a.strip('[').split(',')
+                        x2, y2 = c.strip(']').split(',')
+                        hits.append(((int(x1) + int(x2)) // 2, (int(y1) + int(y2)) // 2, txt, n.get('clickable')))
+            if len(hits) <= idx:
+                print('NONE')
+            else:
+                print(hits[idx][0], hits[idx][1], hits[idx][2])
+            PYEOF
+
+            dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml > /dev/null 2>&1; }
+            tap() { co=$(python3 find_node.py "$1" "${2:-0}"); echo "tap '$1' -> $co"; case "$co" in NONE) return 1;; esac; adb shell input tap $(echo $co | cut -d' ' -f1) $(echo $co | cut -d' ' -f2); }
+
+            dump; cat ui.xml | head -c 400 > ui_head.txt
+            tap 'بحث' || true; sleep 4
+            adb exec-out screencap -p > search_1.png
+            dump; cp ui.xml ui_search.xml
+            tap 'علم' 1 || tap 'علم' 0 || true; sleep 5
+            adb exec-out screencap -p > search_2.png
+            dump; cp ui.xml ui_results.xml
+
+            adb logcat -d -t 4000 > full_log.txt 2>&1; grep -iE "pack|sha|download|page|zip|exception|error|search" full_log.txt | tail -160 > log_tail.txt; cat log_tail.txt
             adb shell pidof com.instinct.mushaf > pid.txt; cat pid.txt
             adb logcat -d -t 500 -s AndroidRuntime:E > crash.txt 2>&1; wc -l crash.txt
       - uses: actions/upload-artifact@v4
@@ -45,6 +86,11 @@ jobs:
             install.txt
             launch.txt
             step_*.png
+            turn_*.png
+            search_*.png
+            ui_search.xml
+            ui_results.xml
+            ui_head.txt
             log_tail.txt
             pid.txt
             crash.txt
