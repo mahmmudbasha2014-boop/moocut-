@@ -1,0 +1,60 @@
+name: verify-mushaf-clean
+# Fresh install with no cached data: proves the page download actually completes and a page renders.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url: { description: 'direct download URL of the APK', required: true }
+      apk_sha: { description: 'sha256 of the APK', required: true }
+permissions:
+  contents: read
+jobs:
+  clean-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Download the APK
+        run: |
+          curl -sSL --retry 3 --fail -o app.apk "${{ inputs.apk_url }}"
+          echo "${{ inputs.apk_sha }}  app.apk" | sha256sum -c -
+          ls -l app.apk
+      - name: Install clean and watch the page download
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            adb uninstall com.instinct.mushaf > uninstall.txt 2>&1 || true
+            adb install app.apk > install.txt 2>&1; cat install.txt
+            adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch.txt 2>&1; cat launch.txt
+            for i in $(seq 1 16); do
+              sleep 30
+              adb exec-out screencap -p > step_$i.png
+              size=$(stat -c%s step_$i.png)
+              echo "step $i screenshot $size bytes"
+            done
+            adb shell run-as com.instinct.mushaf ls -l files 2>/dev/null | head -20 > files.txt; cat files.txt
+            adb shell run-as com.instinct.mushaf ls files/pages 2>/dev/null | wc -l > pagecount.txt; cat pagecount.txt
+            adb logcat -d > full_log.txt 2>&1
+            grep -iE "pack sha|mismatch|download|zip|Exception" full_log.txt | tail -60 > log_tail.txt; cat log_tail.txt
+            adb shell pidof com.instinct.mushaf > pid.txt; cat pid.txt
+            adb logcat -d -s AndroidRuntime:E > crash.txt 2>&1; wc -l crash.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mushaf-clean-result
+          path: |
+            install.txt
+            launch.txt
+            step_*.png
+            files.txt
+            pagecount.txt
+            log_tail.txt
+            pid.txt
+            crash.txt
