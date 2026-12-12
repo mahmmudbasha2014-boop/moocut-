@@ -10,12 +10,17 @@ download anything until they were re-uploaded.
 
 | part | Drive file id | bytes |
 |------|---------------|-------|
-| 0 | 1f_1QFJXvNzNWob5fIdIchoPsxd5RAs21 | 22,883,708 |
-| 1 | 1UpSI-YNc904k76Hzrn_5P_qzajfzGyI4 | 22,883,708 |
+| 0 | 1UpSI-YNc904k76Hzrn_5P_qzajfzGyI4 | 22,883,708 |
+| 1 | 1XW6WRT5ZJ6-dv7_fhGWdP2tqKUW6MoGj | 22,883,708 |
 | 2 | 1Zdb2FTct0O5zd26tod6juUyiNxmTpP5S | 22,883,708 |
-| 3 | 1XW6WRT5ZJ6-dv7_fhGWdP2tqKUW6MoGj | 22,883,708 |
+| 3 | 1f_1QFJXvNzNWob5fIdIchoPsxd5RAs21 | 22,883,708 |
 
-- Whole pack: 91,534,832 bytes, sha256 `efa70c065813425640895e06ae4cb7c4a223b8e98c9e0e1c5c39720d973e83b3`
+Part order is the ASCII order of the ids, which is also the order the dex lists them in (dex string ids must
+stay sorted, and the old ids were listed ascending, so the new ones are assigned ascending too).
+
+- Whole pack: 91,534,832 bytes, sha256 `7724673a29f2ae2cf324a789d2bedab50953cda0b4f7f7125ec6af29cafcacbe`
+  (the pack was rebuilt with different zip timestamps so its sha sorts correctly inside the dex string table:
+  the sha string sits between `7` and `8` there, so it must start with `7`).
 - Sharing: anyone-with-link reader. The app uses `https://drive.usercontent.google.com/download?id=<id>&export=download&confirm=t`
   with no token, so public read access is required.
 - Layout inside the zip: `pages/p001.webp` … `pages/p604.webp` (604 files, 91,470,698 bytes uncompressed).
