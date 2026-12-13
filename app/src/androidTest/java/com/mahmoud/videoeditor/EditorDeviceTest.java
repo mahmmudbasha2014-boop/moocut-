@@ -1992,4 +1992,35 @@ public class EditorDeviceTest {
   return out[0];
  }
 
+ /** «حذف السكتات» end to end: scan a real clip's audio, export, and measure the shorter file. */
+ @Test public void silenceCutsShortenTheExportedFile() throws Exception {
+  Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  File in=stage("silence_gaps.mp4");
+  long original=durationOf(in);
+  Assert.assertEquals("fixture length",10000,original,500);
+  java.util.List<long[]> cuts=AudioScan.cuts(app,Uri.fromFile(in),0,original,1);
+  Assert.assertFalse("the fixture must contain pauses",cuts.isEmpty());
+  long expected=0;for(long[] c:cuts)expected+=c[1]-c[0];
+  Assert.assertTrue("expected at least 1.5 s of pauses, found "+expected,expected>=1500);
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity(a->a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in))));
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity(a->exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص"));}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   openTool(s,"قص");
+   Thread.sleep(800);
+   s.onActivity(a->{android.view.View b=findButton(a.getWindow().getDecorView(),"احذف السكتات");Assert.assertNotNull("silence button",b);b.performClick();});
+   final long[] removed={-1};
+   for(int i=0;i<60&&removed[0]<=0;i++){Thread.sleep(500);s.onActivity(a->removed[0]=a.holes.isEmpty()?-1:Segments.total(a.holes));}
+   Assert.assertTrue("«احذف السكتات» added no deleted parts",removed[0]>0);
+   File out=new File(app.getCacheDir(),"silence_out.mp4");out.delete();
+   saveExport(s,out);
+   long exported=durationOf(out);
+   Assert.assertTrue("export should be shorter: "+exported+" ms vs "+original+" ms (cut "+removed[0]+" ms)",exported<=original-removed[0]/2);
+   Assert.assertTrue("export dropped too much: "+exported+" ms vs "+original+" ms",exported>=original-removed[0]-800);
+   Assert.assertTrue("export kept the audio track",hasAudio(out));
+  }
+ }
 }
