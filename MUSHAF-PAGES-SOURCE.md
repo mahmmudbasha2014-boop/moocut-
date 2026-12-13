@@ -53,10 +53,10 @@ original key (cert `fa3b7c6a…`, alias `mushaf`, keystore `mushaf-keystore.jks`
 
 ## Shipped patch build (13 Dec 2026)
 
-- APK: `mushaf-2.6.2-fix9.apk`, 5,975,767 bytes,
-  sha256 `b6b155159de69a7e352b8f090381e21e5a8e7c85741f1fb927f927ba1f32d5b9`,
+- APK: `mushaf-2.6.3.apk` (versionCode 47 / versionName 2.6.3), 5,975,767 bytes,
+  sha256 `e8402d77c65e3bb6828616442f7269e37dac68b59884efbd47c6b2d1694bb124`,
   cert fa3b7c6a, versionCode 46 / 2.6.2.
-  Drive (anyone with the link): `1Na0MTl8BC8j26V--HUQkMKGS0Bnqs7wF`.
+  Drive (anyone with the link): `1SPsLz7HWGUP57h5w_-M6XtaRaxZWfNyQ`.
 - Verified on a clean emulator install (CI `verify-mushaf-clean`): download 100%, 604 pages unpacked and
   hash-checked, page 1 rendered with margins, page turn to 2 rendered, and a search for «علم» returned
   verse results (surah / ayah / page) on screen.
@@ -81,3 +81,20 @@ The 2.6.2 dex has no source, so the retry was added by smali round-trip
 - Toolchain: `baksmali.jar`, `smali.jar`, `dexlib2`, `util`, `guava`, `jcommander`, `antlr-runtime`
   in /tmp/smali-tools (from Maven Central). Do not flush iptables on the emulator: it wipes the
   routing chains (oem_out / fw_OUTPUT / st_OUTPUT / bw_OUTPUT) and kills networking for good.
+
+## 2.6.3 / 47 (final)
+
+- versionCode 46 -> 47 and versionName 2.6.2 -> 2.6.3 patched straight into the binary
+  AndroidManifest (same-length edits: the int attribute value and the string-pool entry), then zipalign + sign.
+- Failure screen fixed: on a failed download the progress bar goes back to 0 and the percent label becomes
+  «فشل» in red (0xFFEF4444) instead of showing «١٠٠٪» next to the failure. Success still shows 100%.
+- Retry now covers every failure, not just exceptions: `finish(listener, ok, msg)` was split into
+  `finishOnce` plus a wrapper that records `failed` / `pendingMsg` instead of telling the UI, and the
+  `download` wrapper re-runs `downloadOnce` up to 3 times (2 s then 4 s) before it finally calls
+  `finishOnce(listener, false, pendingMsg)`. Per-part fetches keep their own 3 attempts (2 s, 5 s).
+- Emulator evidence: clean install, download 100 %, 604 pages unpacked and hash-checked, page rendered,
+  page turn rendered, search for «علم» returned 5 verse results. One earlier run hit a genuine sha mismatch
+  and showed the new failure screen (bar 0, «فشل» red, retry button).
+- NOT proven on the emulator: the automatic retry firing. The dead-system-proxy probe turned out unreliable
+  (the app kept downloading with the proxy set for the whole run), so the retry is reviewed code, not
+  observed behaviour. Do not claim it was seen working.
