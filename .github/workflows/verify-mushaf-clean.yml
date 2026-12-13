@@ -38,10 +38,14 @@ jobs:
             adb uninstall com.instinct.mushaf > uninstall.txt 2>&1 || true
             adb install app.apk > install.txt 2>&1; cat install.txt
             adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch.txt 2>&1; cat launch.txt
-            adb shell "iptables -A OUTPUT -p tcp --dport 443 -j REJECT" > netblock.txt 2>&1; cat netblock.txt
+            adb shell iptables -L OUTPUT -n > ipt_before.txt 2>&1; cat ipt_before.txt
+            adb shell iptables -A OUTPUT -p tcp --dport 443 -j REJECT > netblock.txt 2>&1; cat netblock.txt
             sleep 9
-            adb shell "iptables -D OUTPUT -p tcp --dport 443 -j REJECT" >> netblock.txt 2>&1; cat netblock.txt
+            adb shell iptables -F OUTPUT >> netblock.txt 2>&1; cat netblock.txt
+            adb shell iptables -L OUTPUT -n > ipt_after.txt 2>&1; cat ipt_after.txt
             for i in $(seq 1 16); do adb exec-out screencap -p > step_$i.png; echo "step $i"; sleep 20; done
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb pull /sdcard/ui.xml ui_after_loop.xml > /dev/null; python3 tools/ci_find_node.py ui_after_loop.xml 'إعادة المحاولة' 0 0 1 > coord_retry.txt; cat coord_retry.txt
+            CR=$(cat coord_retry.txt); case "$CR" in NONE) echo "no retry button";; *) adb shell input tap $(echo "$CR" | cut -d' ' -f1) $(echo "$CR" | cut -d' ' -f2);; esac; sleep 25; adb exec-out screencap -p > retry_1.png
             adb shell input swipe 120 900 600 900 300; sleep 3; adb exec-out screencap -p > turn_1.png
             adb shell input swipe 600 900 120 900 300; sleep 3; adb exec-out screencap -p > turn_2.png
             adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb pull /sdcard/ui.xml ui_reader.xml > /dev/null; python3 tools/ci_find_node.py ui_reader.xml 'بحث' 0 0.85 1.0 > coord_tab.txt; cat coord_tab.txt
@@ -82,6 +86,11 @@ jobs:
             ime_list.txt
             root.txt
             netblock.txt
+            ipt_before.txt
+            ipt_after.txt
+            ui_after_loop.xml
+            coord_retry.txt
+            retry_1.png
             ui_reader.xml
             ui_results.xml
             ui_final.xml
