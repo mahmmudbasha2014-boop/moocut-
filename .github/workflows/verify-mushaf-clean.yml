@@ -34,9 +34,13 @@ jobs:
           profile: pixel_5
           disable-animations: true
           script: |
+            adb root > root.txt 2>&1; sleep 3; adb wait-for-device
             adb uninstall com.instinct.mushaf > uninstall.txt 2>&1 || true
             adb install app.apk > install.txt 2>&1; cat install.txt
             adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch.txt 2>&1; cat launch.txt
+            adb shell "iptables -A OUTPUT -p tcp --dport 443 -j REJECT" > netblock.txt 2>&1; cat netblock.txt
+            sleep 8
+            adb shell "iptables -D OUTPUT -p tcp --dport 443 -j REJECT" >> netblock.txt 2>&1; cat netblock.txt
             for i in $(seq 1 16); do adb exec-out screencap -p > step_$i.png; echo "step $i"; sleep 20; done
             adb shell input swipe 120 900 600 900 300; sleep 3; adb exec-out screencap -p > turn_1.png
             adb shell input swipe 600 900 120 900 300; sleep 3; adb exec-out screencap -p > turn_2.png
@@ -76,6 +80,8 @@ jobs:
             adbkb_ime.txt
             adbkb_send.txt
             ime_list.txt
+            root.txt
+            netblock.txt
             ui_reader.xml
             ui_results.xml
             ui_final.xml
