@@ -53,10 +53,10 @@ original key (cert `fa3b7c6a…`, alias `mushaf`, keystore `mushaf-keystore.jks`
 
 ## Shipped patch build (13 Dec 2026)
 
-- APK: `mushaf-2.6.2-fix7.apk`, 5,897,943 bytes,
-  sha256 `8c5823337f8ce04b3c9ca078460a6d5edcf60f97e44fc3d45abf68df1daa604a`,
+- APK: `mushaf-2.6.2-fix9.apk`, 5,975,767 bytes,
+  sha256 `b6b155159de69a7e352b8f090381e21e5a8e7c85741f1fb927f927ba1f32d5b9`,
   cert fa3b7c6a, versionCode 46 / 2.6.2.
-  Drive (anyone with the link): `1440huBs1K7ANwRvflMvo1jE65YhbfV0E`.
+  Drive (anyone with the link): `1Na0MTl8BC8j26V--HUQkMKGS0Bnqs7wF`.
 - Verified on a clean emulator install (CI `verify-mushaf-clean`): download 100%, 604 pages unpacked and
   hash-checked, page 1 rendered with margins, page turn to 2 rendered, and a search for «علم» returned
   verse results (surah / ayah / page) on screen.
@@ -65,3 +65,19 @@ original key (cert `fa3b7c6a…`, alias `mushaf`, keystore `mushaf-keystore.jks`
 - Superseded builds were moved to Drive trash so only this one is offered.
 - Known risk: the page download depends on Drive and fails transiently now and then (1 in ~8 automated runs);
   the app shows «التنزيل فشل» with a retry button and retrying works.
+
+## Automatic retry (fix9)
+
+The 2.6.2 dex has no source, so the retry was added by smali round-trip
+(baksmali 2.5.2 -> edit `com/instinct/mushaf/PagePack.smali` -> smali -> new classes.dex -> re-sign):
+
+- `fetch` became `fetchOnce` plus a wrapper that retries any `Exception` 3 times in total,
+  sleeping 2 s then 5 s between attempts.
+- `download` became `downloadOnce` plus a wrapper that retries the whole download once more
+  after 10 s (covers join / sha / unpack failures too).
+- Verified on the emulator with a dead system HTTP proxy: with the proxy left on the download fails
+  and the app shows «إعادة المحاولة» (control), with the proxy cleared after 9 s the app recovers by
+  itself, renders pages and search still returns results (no retry tap needed).
+- Toolchain: `baksmali.jar`, `smali.jar`, `dexlib2`, `util`, `guava`, `jcommander`, `antlr-runtime`
+  in /tmp/smali-tools (from Maven Central). Do not flush iptables on the emulator: it wipes the
+  routing chains (oem_out / fw_OUTPUT / st_OUTPUT / bw_OUTPUT) and kills networking for good.
