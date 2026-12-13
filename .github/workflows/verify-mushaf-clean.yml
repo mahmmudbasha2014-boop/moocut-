@@ -41,6 +41,7 @@ jobs:
             adb install app.apk > install.txt 2>&1; cat install.txt
             adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch.txt 2>&1; cat launch.txt
             adb logcat -d -t 900 > launch_log.txt 2>&1; grep -iE "mushaf|AndroidRuntime|FATAL|VerifyError" launch_log.txt | tail -40
+            S=$(date +%s); for i in $(seq 1 45); do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; T=$(adb shell cat /sdcard/u.xml | grep -c 'إعادة المحاولة'); echo "$(( $(date +%s) - S ))s retrybtn=$T"; if [ "$T" != "0" ]; then break; fi; sleep 2; done > fail_watch.txt 2>&1; cat fail_watch.txt
             if [ "${{ inputs.probe_mode }}" = "block" ]; then adb shell settings put global http_proxy 127.0.0.1:9 > netblock.txt 2>&1; elif [ "${{ inputs.probe_mode }}" = "auto" ]; then adb shell settings put global http_proxy 127.0.0.1:9 > netblock.txt 2>&1; sleep 9; adb shell settings put global http_proxy :0 >> netblock.txt 2>&1; else echo "no probe" > netblock.txt; fi; cat netblock.txt
             adb shell settings get global http_proxy > netblock_after.txt 2>&1; cat netblock_after.txt
             for i in $(seq 1 ${{ inputs.steps }}); do adb exec-out screencap -p > step_$i.png; echo "step $i"; sleep ${{ inputs.gap }}; done
@@ -100,5 +101,6 @@ jobs:
             log_tail.txt
             full_log.txt
             launch_log.txt
+            fail_watch.txt
             pid.txt
             crash.txt
