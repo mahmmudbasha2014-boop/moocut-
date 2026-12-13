@@ -2023,7 +2023,7 @@ public class EditorDeviceTest {
    Assert.assertTrue("export kept the audio track",hasAudio(out));
    String numbers="original="+original+"ms cut="+removed[0]+"ms exported="+exported+"ms expected_cut="+expected+"ms";
    android.util.Log.i("SilenceCutsNumbers",numbers);
-   try{java.io.File d=app.getExternalFilesDir(null);if(d!=null){java.io.FileWriter w=new java.io.FileWriter(new java.io.File(d,"silence_numbers.txt"));w.write(numbers);w.close();}}catch(Exception ignored){}
+   try(java.io.InputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("sh -c 'echo "+numbers+" > /sdcard/Download/silence_numbers.txt'"))){while(in.read()>=0){}}catch(Exception ignored){}
   }
  }
 }
