@@ -97,5 +97,6 @@ jobs:
             coord_chip.txt
             coord_tab.txt
             log_tail.txt
+            full_log.txt
             pid.txt
             crash.txt
