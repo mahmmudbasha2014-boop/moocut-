@@ -55,6 +55,7 @@ jobs:
           ram-size: 3072M
           script: |
             ./gradlew -Pci connectedDebugAndroidTest --no-daemon || echo FAILED > /tmp/inst_failed
+            adb logcat -d -t 20000 | grep -i SilenceCutsNumbers | tail -2 > silence_numbers.txt 2>&1; cat silence_numbers.txt
             adb shell wm size >> /tmp/device.txt 2>&1; adb shell wm density >> /tmp/device.txt 2>&1; cat /tmp/device.txt
             adb pull /sdcard/Download/home.png home.png || true
             adb pull /sdcard/Download/ui_home.png ui_home.png || true
