@@ -204,9 +204,42 @@ public class MainActivity extends Activity {
  void undoTrim(){if(undoSt.isEmpty())return;redoSt.push(committed);committed=undoSt.pop();applyTrim(committed);updateHistoryButtons();}
  void redoTrim(){if(redoSt.isEmpty())return;undoSt.push(committed);committed=redoSt.pop();applyTrim(committed);updateHistoryButtons();}
  private void updateHistoryButtons(){if(undoBtn!=null){undoBtn.setEnabled(!undoSt.isEmpty());undoBtn.setAlpha(undoSt.isEmpty()?0.35f:1f);}if(redoBtn!=null){redoBtn.setEnabled(!redoSt.isEmpty());redoBtn.setAlpha(redoSt.isEmpty()?0.35f:1f);}}
- final java.util.ArrayList<long[]> holes=new java.util.ArrayList<>(); private long holeStart=-1; private Button holeBtn,holeUndo; private TextView holeInfo;
+ final java.util.ArrayList<long[]> holes=new java.util.ArrayList<>(); private long holeStart=-1; private Button holeBtn,holeUndo; private TextView holeInfo; Spinner silenceSpin; Button silenceBtn; TextView silenceInfo;
  private void updateHoleUi(){if(bar!=null)bar.setHoles(holes);if(holeBtn==null)return;holeBtn.setText(holeStart>=0?"انتهي الحذف هنا ("+clock(holeStart)+")":"احذف جزء من الوسط: ابدأ من هنا");holeUndo.setVisibility(holes.isEmpty()&&holeStart<0?View.GONE:View.VISIBLE);holeUndo.setText(holeStart>=0?"إلغاء الحذف":"رجّع آخر حذف");long rem=0;for(long[] h:holes)rem+=h[1]-h[0];holeInfo.setText(holes.isEmpty()?"الأجزاء المحذوفة بتتخطّاها المعاينة وبتتشال من التصدير.":"محذوف "+holes.size()+" جزء ("+seconds(rem)+" ثانية). المعاينة بتتخطّاه والتصدير بيشيله.");}
  private void holeClick(){if(duration<=0)return;if(holeStart<0){holeStart=lastHeadMs;updateHoleUi();status.setText("حرّك المؤشر لنهاية الجزء المحذوف واضغط تاني.");return;}long a=Math.min(holeStart,lastHeadMs),b=Math.max(holeStart,lastHeadMs);holeStart=-1;if(b-a<100){status.setText("الجزء المحذوف لازم يكون ٠٫١ ثانية على الأقل.");updateHoleUi();return;}holes.add(new long[]{a,b});discardOutput();updateHoleUi();updateTitleSpan();status.setText("اتحدد حذف من "+clock(a)+" لـ "+clock(b)+". المعاينة بتتخطّاه والتصدير بيشيله.");}
+ /** «حذف السكتات»: measure the open clip's audio, then add the pauses to the deleted parts. */
+ void runSilenceCuts(){
+  if(duration<=0||source==null){status.setText("افتح فيديو الأول.");return;}
+  if(exporting||saving){status.setText("استنى التصدير يخلص الأول.");return;}
+  final long a=bar.startMs(),b=bar.endMs();
+  if(b-a<1000){status.setText("المقطع المفتوح قصير أوي — لازم ثانية على الأقل.");return;}
+  final Uri u=source;
+  final int sens=silenceSpin==null?1:silenceSpin.getSelectedItemPosition();
+  if(silenceBtn!=null)silenceBtn.setEnabled(false);
+  status.setText("بسمع الصوت وبحدد السكتات…");
+  new Thread(()->{
+   try{
+    final java.util.List<long[]> cuts=AudioScan.cuts(this,u,a,b,sens);
+    runOnUiThread(()->{
+     if(silenceBtn!=null)silenceBtn.setEnabled(true);
+     if(isFinishing())return;
+     if(cuts.isEmpty()){status.setText("مفيش سكتات أطول من ٠٫٤ ثانية في الجزء المفتوح.");return;}
+     long gone=0;for(long[] c:cuts)gone+=c[1]-c[0];
+     java.util.List<long[]> merged=Segments.merge(holes,cuts);
+     holes.clear();holes.addAll(merged);
+     discardOutput();updateHoleUi();updateTitleSpan();
+     String msg="اتشال "+arabicNumber(cuts.size())+" سكتة ("+seconds(gone)+" ثانية). المعاينة بتتخطّاها والتصدير بيشيلها.";
+     status.setText(msg);
+     if(silenceInfo!=null)silenceInfo.setText(msg+" «رجّع آخر حذف» تحت لو غيرت رأيك.");
+    });
+   }catch(final Exception e){
+    runOnUiThread(()->{
+     if(silenceBtn!=null)silenceBtn.setEnabled(true);
+     status.setText("مقدرتش أقرا صوت المقطع: "+(e.getMessage()==null?"خطأ غير معروف":e.getMessage()));
+    });
+   }
+  },"silence-cuts").start();
+ }
  private void holeUndoClick(){if(holeStart>=0)holeStart=-1;else if(!holes.isEmpty())holes.remove(holes.size()-1);discardOutput();updateHoleUi();updateTitleSpan();}
  private void updateTitleSpan(){if(bar==null||titleText==null)return;try{if(holes.isEmpty()&&titleText.getText().toString().trim().length()>0&&duration>0){TrimRange t=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(bar.endMs()-bar.startMs()):titleEnd.getText().toString(),Math.max(1,bar.endMs()-bar.startMs()));bar.setTitleSpan(bar.startMs()+t.startMs,bar.startMs()+t.endMs);}else bar.setTitleSpan(-1,-1);}catch(Exception e){bar.setTitleSpan(-1,-1);}}
  private int previewHeight(float frac){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(340),(int)(h*frac)));}
@@ -512,6 +545,9 @@ public class MainActivity extends Activity {
   LinearLayout splitRow=new LinearLayout(this);splitRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(splitRow);Button splitBtn=new Button(this);splitBtn.setAllCaps(false);styleBtn(splitBtn,true);splitBtn.setText("✂  قسّم هنا");splitBtn.setOnClickListener(v->splitHere());Button delSeg=new Button(this);delSeg.setAllCaps(false);styleBtn(delSeg,false);delSeg.setText("احذف الجزء ده");delSeg.setOnClickListener(v->deleteSegment());{LinearLayout.LayoutParams sp1=new LinearLayout.LayoutParams(0,dp(48),1);sp1.setMargins(dp(4),0,dp(4),dp(4));splitRow.addView(splitBtn,sp1);splitRow.addView(delSeg,new LinearLayout.LayoutParams(sp1));}splitUndo=text("",14,0xff67e8f9);splitUndo.setOnClickListener(v->{if(!splits.isEmpty()){splits.remove(splits.size()-1);refreshSegment();status.setText("اتشال آخر قسم.");}});box.addView(splitUndo);
   LinearLayout moveRow=new LinearLayout(this);moveRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(moveRow);Button mvA=new Button(this);mvA.setAllCaps(false);styleBtn(mvA,false);mvA.setText("قدّم الجزء ▶");mvA.setOnClickListener(v->moveClip(-1));Button mvB=new Button(this);mvB.setAllCaps(false);styleBtn(mvB,false);mvB.setText("◀ أخّر الجزء");mvB.setOnClickListener(v->moveClip(1));{LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,dp(44),1);mp.setMargins(dp(4),0,dp(4),dp(4));moveRow.addView(mvA,mp);moveRow.addView(mvB,new LinearLayout.LayoutParams(mp));}clipInfo=text("",13,0xff94a3b8);box.addView(clipInfo);
   LinearLayout setRow=new LinearLayout(this);setRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(setRow);holeBtn=button("",box);holeBtn.setOnClickListener(v->holeClick());holeUndo=button("",box);holeUndo.getLayoutParams().height=dp(40);holeUndo.setOnClickListener(v->holeUndoClick());holeBtn.getLayoutParams().height=dp(44);holeInfo=text("",13,0xff94a3b8);box.addView(holeInfo);updateHoleUi();
+  silenceSpin=setting(box,"حذف السكتات — الحساسية",new String[]{"منخفضة","متوسطة","عالية"});silenceSpin.setSelection(1);
+  silenceBtn=button("احذف السكتات",box);silenceBtn.setOnClickListener(v->runSilenceCuts());
+  silenceInfo=text("بيدوّر على الوقفات الأطول من ٠٫٤ ثانية في المقطع المفتوح ويشيلها. المعاينة بتتخطّاها والتصدير بيشيلها.",13,0xff94a3b8);box.addView(silenceInfo);
   Button setS=new Button(this);setS.setAllCaps(false);styleBtn(setS,false);setS.setText("قص البداية هنا");setS.setOnClickListener(v->{if(duration>0)start.setText(seconds(Math.min(lastHeadMs,Math.max(0,bar.endMs()-100))));commitTrim();updateTrimInfo();status.setText("تم: الفيديو هيبدأ من ثانية "+start.getText()+".");});
   Button setE=new Button(this);setE.setAllCaps(false);styleBtn(setE,false);setE.setText("قص النهاية هنا");setE.setOnClickListener(v->{if(duration>0)end.setText(seconds(Math.max(lastHeadMs,bar.startMs()+100)));commitTrim();updateTrimInfo();status.setText("تم: الفيديو هينتهي عند ثانية "+end.getText()+".");});
   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(44),1);bp.setMargins(dp(4),0,dp(4),dp(4));setRow.addView(setS,bp);setRow.addView(setE,new LinearLayout.LayoutParams(bp));

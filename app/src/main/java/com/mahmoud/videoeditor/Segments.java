@@ -15,5 +15,21 @@ public final class Segments {
  }
  /** If positionMs lies inside a hole, returns the hole end, else positionMs. */
  public static long skip(long positionMs,List<long[]> holes){long p=positionMs;boolean moved=true;while(moved){moved=false;for(long[] h:holes)if(p>=h[0]&&p<h[1]){p=h[1];moved=true;}}return p;}
+ /** Union of two hole lists: sorted, overlapping and touching runs joined, empty runs dropped. */
+ public static List<long[]> merge(List<long[]> a,List<long[]> b){
+  List<long[]> all=new ArrayList<>();
+  if(a!=null)for(long[] h:a)if(h!=null)all.add(h);
+  if(b!=null)for(long[] h:b)if(h!=null)all.add(h);
+  Collections.sort(all,(x,y)->Long.compare(x[0],y[0]));
+  List<long[]> out=new ArrayList<>();
+  for(long[] h:all){
+   if(h[1]<=h[0])continue;
+   if(!out.isEmpty()&&h[0]<=out.get(out.size()-1)[1]){
+    long[] last=out.get(out.size()-1);
+    if(h[1]>last[1])last[1]=h[1];
+   }else out.add(new long[]{h[0],h[1]});
+  }
+  return out;
+ }
  public static long total(List<long[]> segs){long t=0;for(long[] s:segs)t+=s[1]-s[0];return t;}
 }
