@@ -58,7 +58,7 @@ jobs:
             adb shell wm size >> /tmp/device.txt 2>&1; adb shell wm density >> /tmp/device.txt 2>&1; cat /tmp/device.txt
             adb pull /sdcard/Download/home.png home.png || true
             adb pull /sdcard/Download/ui_home.png ui_home.png || true
-            adb pull /sdcard/Download/silence_numbers.txt silence_numbers.txt || true; cat silence_numbers.txt 2>/dev/null || true
+            adb exec-out run-as com.mahmoud.videoeditor cat files/silence_numbers.txt > silence_numbers.txt 2>/dev/null || true; cat silence_numbers.txt 2>/dev/null || true
             adb pull /sdcard/Download/ui_home_grid.png ui_home_grid.png || true
             adb pull /sdcard/Download/ui_tab_templates.png ui_tab_templates.png || true
             adb pull /sdcard/Download/ui_tab_tools.png ui_tab_tools.png || true
