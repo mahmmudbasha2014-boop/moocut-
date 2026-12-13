@@ -12,10 +12,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Download both builds
         run: |
-          curl -sL -o v1.apk "https://drive.usercontent.google.com/download?id=1Samzl-eDZ7Hnxg5UYAXmbYZSUb069ZE0&export=download&confirm=t"
+          curl -sL -o v1.apk "https://drive.usercontent.google.com/download?id=1evTvVJIKXA9mSkYoY3ucI_WyUcJmcb2i&export=download&confirm=t"
           curl -sL -o v11.apk "https://drive.usercontent.google.com/download?id=1kxDSQRaGAbVS8dlSpSN0GNkBtUfxhP-5&export=download&confirm=t"
           ls -l v1.apk v11.apk
           sha256sum v1.apk v11.apk | tee sha.txt
+          echo "953f75afc89d04f71bb29b8b5aa7139d3b5e6597a2ce47abc757c78c8730d030  v1.apk" | sha256sum -c -
+          echo "50a7781a4c0ec772a441cba319f093c70f986af9b79dd8fa1ad549ca7f6d7509  v11.apk" | sha256sum -c -
       - name: Install 1.0 then 1.1 over it
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -26,7 +28,8 @@ jobs:
           script: |
             set +e
             echo "=== install 1.0 ===" | tee result.txt
-            adb install -r v1.apk 2>&1 | tee -a result.txt
+            adb uninstall com.mediaoffice.dashboard 2>&1 | tee -a result.txt
+            adb install v1.apk 2>&1 | tee -a result.txt
             adb shell am start -n com.mediaoffice.dashboard/.MainActivity
             sleep 15
             adb exec-out screencap -p > screen-1-home.png

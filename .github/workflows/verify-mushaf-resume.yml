@@ -39,17 +39,17 @@ jobs:
             adb exec-out screencap -p > before_kill.png
             adb shell am force-stop com.instinct.mushaf
             sleep 2
-            adb shell du -b /data/data/com.instinct.mushaf/files > before.txt 2>&1; cat before.txt
-            adb shell du -b /data/data/com.instinct.mushaf/cache >> before.txt 2>&1; cat before.txt
+            adb shell "find /data/data/com.instinct.mushaf -type f -exec ls -l {} \;" > before.txt 2>&1; cat before.txt
+            adb shell "find /data/data/com.instinct.mushaf/cache -type f -exec ls -l {} \;" >> before.txt 2>&1; cat before.txt
             adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch2.txt 2>&1; cat launch2.txt
             sleep 6
-            adb shell du -b /data/data/com.instinct.mushaf/files > after6s.txt 2>&1; cat after6s.txt
+            adb shell "find /data/data/com.instinct.mushaf -type f -exec ls -l {} \;" > after6s.txt 2>&1; cat after6s.txt
             adb exec-out screencap -p > after_6s.png
             sleep 40
-            adb shell du -b /data/data/com.instinct.mushaf/files > after46s.txt 2>&1; cat after46s.txt
+            adb shell "find /data/data/com.instinct.mushaf -type f -exec ls -l {} \;" > after46s.txt 2>&1; cat after46s.txt
             adb exec-out screencap -p > after_46s.png
             sleep 90
-            adb shell du -b /data/data/com.instinct.mushaf/files > final.txt 2>&1; cat final.txt
+            adb shell "find /data/data/com.instinct.mushaf -type f -exec ls -l {} \;" > final.txt 2>&1; cat final.txt
             adb exec-out screencap -p > final.png
             adb shell pidof com.instinct.mushaf > pid.txt 2>&1; cat pid.txt
             adb logcat -d -t 2000 > full_log.txt 2>&1
