@@ -2021,6 +2021,9 @@ public class EditorDeviceTest {
    Assert.assertTrue("export should be shorter: "+exported+" ms vs "+original+" ms (cut "+removed[0]+" ms)",exported<=original-removed[0]/2);
    Assert.assertTrue("export dropped too much: "+exported+" ms vs "+original+" ms",exported>=original-removed[0]-800);
    Assert.assertTrue("export kept the audio track",hasAudio(out));
+   String numbers="original="+original+"ms cut="+removed[0]+"ms exported="+exported+"ms expected_cut="+expected+"ms";
+   android.util.Log.i("SilenceCutsNumbers",numbers);
+   try{java.io.File d=app.getExternalFilesDir(null);if(d!=null){java.io.FileWriter w=new java.io.FileWriter(new java.io.File(d,"silence_numbers.txt"));w.write(numbers);w.close();}}catch(Exception ignored){}
   }
  }
 }
