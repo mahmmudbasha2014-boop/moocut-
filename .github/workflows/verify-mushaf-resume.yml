@@ -35,7 +35,7 @@ jobs:
             adb install app.apk > install.txt 2>&1; cat install.txt
             adb root > root.txt 2>&1; sleep 3; adb wait-for-device
             adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch1.txt 2>&1; cat launch1.txt
-            sleep ${{ inputs.first_ms }}
+            sleep $(( ${{ inputs.first_ms }} / 1000 ))
             adb exec-out screencap -p > before_kill.png
             adb shell am force-stop com.instinct.mushaf
             sleep 2
