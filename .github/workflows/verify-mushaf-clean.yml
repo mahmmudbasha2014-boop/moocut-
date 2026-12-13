@@ -8,6 +8,7 @@ on:
     inputs:
       apk_url: { description: 'direct download URL of the APK', required: true }
       apk_sha: { description: 'sha256 of the APK', required: true }
+      probe_mode: { description: 'auto = block 9s then clear (tests auto retry); block = leave the dead proxy on (control: must fail)' , required: false, default: 'auto' }
 permissions:
   contents: read
 jobs:
@@ -37,11 +38,10 @@ jobs:
             adb uninstall com.instinct.mushaf > uninstall.txt 2>&1 || true
             adb install app.apk > install.txt 2>&1; cat install.txt
             adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch.txt 2>&1; cat launch.txt
-            adb shell settings put global http_proxy 127.0.0.1:9 > netblock.txt 2>&1; cat netblock.txt
-            sleep 9
-            adb shell settings put global http_proxy :0 >> netblock.txt 2>&1; cat netblock.txt
+            if [ "${{ inputs.probe_mode }}" = "block" ]; then adb shell settings put global http_proxy 127.0.0.1:9 > netblock.txt 2>&1; else adb shell settings put global http_proxy 127.0.0.1:9 > netblock.txt 2>&1; sleep 9; adb shell settings put global http_proxy :0 >> netblock.txt 2>&1; fi; cat netblock.txt
             adb shell settings get global http_proxy > netblock_after.txt 2>&1; cat netblock_after.txt
             for i in $(seq 1 16); do adb exec-out screencap -p > step_$i.png; echo "step $i"; sleep 20; done
+            adb shell settings put global http_proxy :0 > proxy_cleared.txt 2>&1; adb shell settings get global http_proxy >> proxy_cleared.txt 2>&1; cat proxy_cleared.txt
             adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb pull /sdcard/ui.xml ui_after_loop.xml > /dev/null; python3 tools/ci_find_node.py ui_after_loop.xml 'إعادة المحاولة' 0 0 1 > coord_retry.txt; cat coord_retry.txt
             CR=$(cat coord_retry.txt); case "$CR" in NONE) echo "no retry button";; *) adb shell input tap $(echo "$CR" | cut -d' ' -f1) $(echo "$CR" | cut -d' ' -f2);; esac; sleep 25; adb exec-out screencap -p > retry_1.png
             adb shell input swipe 120 900 600 900 300; sleep 3; adb exec-out screencap -p > turn_1.png
@@ -85,6 +85,7 @@ jobs:
             root.txt
             netblock.txt
             netblock_after.txt
+            proxy_cleared.txt
             ui_after_loop.xml
             coord_retry.txt
             retry_1.png
