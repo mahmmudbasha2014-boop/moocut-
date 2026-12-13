@@ -1,0 +1,57 @@
+name: verify-mediahouse-update
+on:
+  workflow_dispatch:
+jobs:
+  update-path:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download both builds
+        run: |
+          curl -sL -o v1.apk "https://drive.usercontent.google.com/download?id=1Samzl-eDZ7Hnxg5UYAXmbYZSUb069ZE0&export=download&confirm=t"
+          curl -sL -o v11.apk "https://drive.usercontent.google.com/download?id=1kxDSQRaGAbVS8dlSpSN0GNkBtUfxhP-5&export=download&confirm=t"
+          ls -l v1.apk v11.apk
+          sha256sum v1.apk v11.apk | tee sha.txt
+      - name: Install 1.0 then 1.1 over it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            set +e
+            echo "=== install 1.0 ===" | tee result.txt
+            adb install -r v1.apk 2>&1 | tee -a result.txt
+            adb shell am start -n com.mediaoffice.dashboard/.MainActivity
+            sleep 15
+            adb exec-out screencap -p > screen-1-home.png
+            adb shell dumpsys package com.mediaoffice.dashboard | grep -E "versionCode|versionName" | head -4 | tee -a result.txt
+            adb shell am force-stop com.mediaoffice.dashboard
+            echo "=== install 1.1 over 1.0 (no uninstall) ===" | tee -a result.txt
+            adb install -r v11.apk 2>&1 | tee -a result.txt
+            echo "install_exit=$?" | tee -a result.txt
+            adb shell dumpsys package com.mediaoffice.dashboard | grep -E "versionCode|versionName" | head -4 | tee -a result.txt
+            adb shell am start -n com.mediaoffice.dashboard/.MainActivity
+            sleep 15
+            adb exec-out screencap -p > screen-11-home.png
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+            adb shell cat /sdcard/ui.xml > ui-after.txt 2>/dev/null
+            grep -o 'text="[^"]*الإعدادات[^"]*"[^>]*bounds="[^"]*"' ui-after.txt | head -3 | tee -a result.txt
+            B=$(grep -o 'text="الإعدادات"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ui-after.txt | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\1 \2 \3 \4/')
+            if [ -n "$B" ]; then set -- $B; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 6; adb exec-out screencap -p > screen-11-settings.png; fi
+            adb logcat -d -t 300 | grep -i "mediaoffice\|FATAL" | tail -20 >> result.txt
+            echo "=== done ===" | tee -a result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mediahouse-update-evidence
+          path: |
+            result.txt
+            sha.txt
+            ui-after.txt
+            screen-*.png
