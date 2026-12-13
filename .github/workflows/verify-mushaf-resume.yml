@@ -1,0 +1,73 @@
+name: verify-mushaf-resume
+# Proves the pack download resumes: start it, kill the app mid-download, relaunch, and compare the
+# bytes already on disk with the bytes after the relaunch.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url: { description: 'direct download URL of the APK', required: true }
+      apk_sha: { description: 'sha256 of the APK', required: true }
+      first_ms: { description: 'how long to let the first run download', required: false, default: '18000' }
+permissions:
+  contents: read
+jobs:
+  resume:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Download the APK
+        run: |
+          curl -sSL --retry 3 --fail -o app.apk "${{ inputs.apk_url }}"
+          echo "${{ inputs.apk_sha }}  app.apk" | sha256sum -c -
+      - name: Resume check
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            adb uninstall com.instinct.mushaf > uninstall.txt 2>&1 || true
+            adb install app.apk > install.txt 2>&1; cat install.txt
+            adb root > root.txt 2>&1; sleep 3; adb wait-for-device
+            adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch1.txt 2>&1; cat launch1.txt
+            sleep ${{ inputs.first_ms }}
+            adb exec-out screencap -p > before_kill.png
+            adb shell am force-stop com.instinct.mushaf
+            sleep 2
+            adb shell du -b /data/data/com.instinct.mushaf/files > before.txt 2>&1; cat before.txt
+            adb shell du -b /data/data/com.instinct.mushaf/cache >> before.txt 2>&1; cat before.txt
+            adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch2.txt 2>&1; cat launch2.txt
+            sleep 6
+            adb shell du -b /data/data/com.instinct.mushaf/files > after6s.txt 2>&1; cat after6s.txt
+            adb exec-out screencap -p > after_6s.png
+            sleep 40
+            adb shell du -b /data/data/com.instinct.mushaf/files > after46s.txt 2>&1; cat after46s.txt
+            adb exec-out screencap -p > after_46s.png
+            sleep 90
+            adb shell du -b /data/data/com.instinct.mushaf/files > final.txt 2>&1; cat final.txt
+            adb exec-out screencap -p > final.png
+            adb shell pidof com.instinct.mushaf > pid.txt 2>&1; cat pid.txt
+            adb logcat -d -t 2000 > full_log.txt 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mushaf-resume-result
+          path: |
+            install.txt
+            launch1.txt
+            launch2.txt
+            before.txt
+            after6s.txt
+            after46s.txt
+            final.txt
+            pid.txt
+            before_kill.png
+            after_6s.png
+            after_46s.png
+            final.png
+            full_log.txt
