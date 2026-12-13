@@ -49,3 +49,19 @@ original key (cert `fa3b7c6a…`, alias `mushaf`, keystore `mushaf-keystore.jks`
    same length so no offsets moved; then the dex header checksum (adler32) and signature (sha1) fixed.
 3. zipalign, then apksigner with v2+v3 (v1 is not applicable: minSdk 24, and the shipped 2.6.2 had no v1 either).
 4. Verified: installs over the shipped build, and a clean install downloads 604 pages and renders them.
+
+
+## Shipped patch build (13 Dec 2026)
+
+- APK: `mushaf-2.6.2-fix7.apk`, 5,897,943 bytes,
+  sha256 `8c5823337f8ce04b3c9ca078460a6d5edcf60f97e44fc3d45abf68df1daa604a`,
+  cert fa3b7c6a, versionCode 46 / 2.6.2.
+  Drive (anyone with the link): `1440huBs1K7ANwRvflMvo1jE65YhbfV0E`.
+- Verified on a clean emulator install (CI `verify-mushaf-clean`): download 100%, 604 pages unpacked and
+  hash-checked, page 1 rendered with margins, page turn to 2 rendered, and a search for «علم» returned
+  verse results (surah / ayah / page) on screen.
+- Text correction on top of the Tanzil replacement: the basmala must NOT be stripped from 1:1 (it *is* the
+  verse). Stripping it left one empty search entry; fixed and re-checked: 6236 entries, 0 empty.
+- Superseded builds were moved to Drive trash so only this one is offered.
+- Known risk: the page download depends on Drive and fails transiently now and then (1 in ~8 automated runs);
+  the app shows «التنزيل فشل» with a retry button and retrying works.
