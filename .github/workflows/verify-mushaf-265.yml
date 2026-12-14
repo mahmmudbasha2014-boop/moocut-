@@ -1,0 +1,68 @@
+name: verify-mushaf-265
+# Tests mushaf 2.6.5-test3: pack downloads once, and a force-stop mid-download resumes
+# instead of wiping cache/pack. APK comes from a private Drive file (never public).
+on:
+  workflow_dispatch:
+jobs:
+  resume:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Fetch APK from Drive
+        run: |
+          set -euo pipefail
+          ID=1FufxjZ6aWi2HHUr3fes1Mxw8wJJ4qbeB
+          URL="https://drive.usercontent.google.com/download?id=$ID&export=download"
+          curl -sSL --retry 3 "$URL" -o warn.html || true
+          UUID=$(grep -oE 'name="uuid" value="[^"]+"' warn.html | sed -E 's/.*value="([^"]+)".*/\1/' | head -1)
+          echo "uuid=$UUID"
+          if [ -n "$UUID" ]; then
+            curl -sSL --retry 3 "$URL&confirm=t&uuid=$UUID" -o app.apk
+          else
+            curl -sSL --retry 3 "$URL&confirm=t" -o app.apk
+          fi
+          file app.apk; ls -l app.apk
+          echo "75c5bca4df86cbbd279725cc6247243eba27b76f7f0821a2562988f14f701266  app.apk" | sha256sum -c -
+      - name: Resume check
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            adb uninstall com.instinct.mushaf > uninstall.txt 2>&1 || true
+            adb install app.apk > install.txt 2>&1; cat install.txt
+            adb root > root.txt 2>&1; sleep 3; adb wait-for-device
+            adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch1.txt 2>&1; cat launch1.txt
+            sleep 18
+            adb exec-out screencap -p > before_kill.png
+            adb shell "find /data/data/com.instinct.mushaf -type f -exec ls -l {} \;" > before.txt 2>&1; cat before.txt
+            adb shell am force-stop com.instinct.mushaf
+            sleep 2
+            adb shell "find /data/data/com.instinct.mushaf/cache -type f -exec ls -l {} \;" > after_kill.txt 2>&1; cat after_kill.txt
+            adb shell am start -W -n com.instinct.mushaf/.MainActivity > launch2.txt 2>&1; cat launch2.txt
+            sleep 8
+            adb shell "find /data/data/com.instinct.mushaf/cache -type f -exec ls -l {} \;" > after_8s.txt 2>&1; cat after_8s.txt
+            adb exec-out screencap -p > after_8s.png
+            sleep 40
+            adb shell "find /data/data/com.instinct.mushaf -type f -exec ls -l {} \;" > after_48s.txt 2>&1; cat after_48s.txt
+            sleep 100
+            adb shell "find /data/data/com.instinct.mushaf -type f -exec ls -l {} \;" > final.txt 2>&1; cat final.txt
+            adb exec-out screencap -p > final.png
+            adb shell pidof com.instinct.mushaf > pid.txt 2>&1; cat pid.txt
+            adb logcat -d -t 4000 > full_log.txt 2>&1
+            grep -ciE '416|Range|resume' full_log.txt > matches.txt 2>&1 || true; cat matches.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mushaf-265-result
+          path: |
+            *.txt
+            *.png
+            app.apk
