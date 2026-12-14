@@ -27,7 +27,7 @@ class ShotTest {
     }
     val a = Robolectric.buildActivity(Main::class.java).setup().get()
     val m = Main::class.java.getDeclaredMethod("show", Int::class.java); m.isAccessible = true
-    for ((i, n) in listOf(0 to "home", 2 to "downloads", 3 to "settings", 4 to "files")) {
+    for ((i, n) in listOf(0 to "home", 1 to "subs", 2 to "downloads", 3 to "files", 4 to "more", 6 to "settings")) {
       m.invoke(a, i)
       val v = a.window.decorView
       v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY))
@@ -67,5 +67,24 @@ class ShotTest {
       File("/tmp/shots").mkdirs()
       File("/tmp/shots/sheet.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+  }
+
+  @Test fun resultsShot() {
+    val a = Robolectric.buildActivity(Main::class.java).setup().get()
+    val list = listOf(
+      app.mahmoud.downloader.Entry("فيديو طويل جداً عن الاقتصاد المصري وقرار الفايدة ١٧ ديسمبر", "https://youtu.be/a", "", "12:04", "قناة الترندات", app.mahmoud.downloader.Sources.YOUTUBE),
+      app.mahmoud.downloader.Entry("Nature Documentary 4K - Ocean", "https://youtu.be/b", "", "48:31", "BBC Earth", app.mahmoud.downloader.Sources.YOUTUBE),
+      app.mahmoud.downloader.Entry("حلقة بودكاست عن البورصة", "https://youtu.be/c", "", "31:10", "بودكاست", app.mahmoud.downloader.Sources.YOUTUBE),
+      app.mahmoud.downloader.Entry("Short clip", "https://youtu.be/d", "", "0:42", "ch", app.mahmoud.downloader.Sources.YOUTUBE)
+    )
+    val f = Main::class.java.getDeclaredField("results"); f.isAccessible = true; f.set(a, list)
+    val m = Main::class.java.getDeclaredMethod("renderHome"); m.isAccessible = true; m.invoke(a)
+    val v = a.window.decorView
+    v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY))
+    v.layout(0, 0, 1080, 2400)
+    val bmp = Bitmap.createBitmap(1080, 2400, Bitmap.Config.ARGB_8888)
+    v.draw(Canvas(bmp))
+    File("/tmp/shots").mkdirs()
+    File("/tmp/shots/results.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
   }
 }

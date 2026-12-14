@@ -27,9 +27,24 @@ import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 
 class Main : Activity() {
-  private val red = Color.parseColor("#E53935")
-  private val dark = Color.parseColor("#B71C1C")
-  private val bg = Color.parseColor("#F4F4F6")
+  // Palette and shapes come from Theme.kt, which copies OpenTubeX's own tokens.
+  val sk by lazy { Skin(this) }
+  private val red = T.accent
+  private val dark = T.primary
+  private val bg = T.bg
+  private var src = Sources.YOUTUBE
+  private var results: List<Entry> = emptyList()
+  private var searching = false
+  private val found = HashMap<String, List<Entry>>()
+  private var discovering = false
+  private lateinit var homeBody: LinearLayout
+  private lateinit var subsBody: LinearLayout
+  private lateinit var moreBody: LinearLayout
+  private lateinit var navSubs: LinearLayout
+  private lateinit var navMore: LinearLayout
+  private lateinit var navDlBadge: TextView
+  private lateinit var topBar: LinearLayout
+  private lateinit var searchRow: LinearLayout
   private val urlRe = Regex("https?://[^\\s]+")
 
   private lateinit var searchBox: EditText
@@ -50,6 +65,8 @@ class Main : Activity() {
   private lateinit var navFiles: LinearLayout
   private lateinit var navSet: LinearLayout
   private lateinit var filesPane: ScrollView
+  private lateinit var subsPane: ScrollView
+  private lateinit var morePane: ScrollView
   private lateinit var filesGrid: LinearLayout
   private lateinit var filesHead: TextView
   private val thumbCache = HashMap<String, android.graphics.Bitmap>()
@@ -67,17 +84,16 @@ class Main : Activity() {
   private lateinit var threadsTxt: TextView
 
   private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-  private val redHi = Color.parseColor("#FF5252")
-  private fun grad(r: Int) = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(redHi, Color.parseColor("#D50000"))).apply { cornerRadius = dp(r).toFloat() }
-  private fun rip(content: android.graphics.drawable.Drawable, mask: Int = 22) = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33000000")), content, round(Color.WHITE, mask))
+  private fun grad(r: Int) = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(T.primaryHover, T.primary)).apply { cornerRadius = dp(r).toFloat() }
+  private fun rip(content: android.graphics.drawable.Drawable, mask: Int = 22) = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), content, round(Color.WHITE, mask))
   private fun ic(res: Int, tint: Int, size: Int = 20) = ImageView(this).apply { setImageResource(res); imageTintList = ColorStateList.valueOf(tint); layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)) }
-  /** Pill button: gradient red when filled, white with red outline otherwise; ripple press state; optional icon. */
+  /** Filled accent pill (OpenTubeX's Subscribe shape) or a quiet surface pill. */
   private fun pill(t: String, iconRes: Int, filled: Boolean = true, h: Int = 44, onClick: () -> Unit): LinearLayout {
-    val fg = if (filled) Color.WHITE else red
+    val fg = if (filled) Color.WHITE else T.text
     return LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; minimumHeight = dp(h); isClickable = true; isFocusable = true
-      setPadding(dp(14), 0, dp(14), 0)
-      background = rip(if (filled) grad(22) else round(Color.WHITE, 22, red), 22)
+      setPadding(dp(16), 0, dp(16), 0)
+      background = rip(if (filled) round(T.primary, 22) else round(T.card2, 22, T.divider), 22)
       if (iconRes != 0) addView(ic(iconRes, fg, 18).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(6) })
       addView(TextView(this@Main).apply { text = t; textSize = 13f; setTextColor(fg); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER })
       setOnClickListener { onClick() }
@@ -88,88 +104,307 @@ class Main : Activity() {
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
     Core.load(this)
-    window.statusBarColor = dark
+    window.statusBarColor = T.bg
     if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg); layoutDirection = View.LAYOUT_DIRECTION_RTL; textDirection = View.TEXT_DIRECTION_RTL }
 
-    // top bar: logo + search/paste box
-    val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(red); setPadding(dp(12), dp(10), dp(12), dp(10)) }
-    top.addView(ImageView(this).apply { setImageResource(R.drawable.logo); background = round(Color.BLACK, 10); setPadding(dp(2), dp(2), dp(2), dp(2)) }, LinearLayout.LayoutParams(dp(38), dp(38)))
+    // Top app bar: OpenTubeX's phone header layout — logo, dark search field, actions.
+    val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(T.bg); setPadding(dp(14), dp(10), dp(6), dp(10)) }
+    searchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = round(T.search, 22); setPadding(dp(14), 0, dp(4), 0) }
     searchBox = EditText(this).apply {
-      hint = "الصق رابط أو ابحث"; setSingleLine(true); background = round(Color.WHITE, 22); setPadding(dp(16), 0, dp(16), 0); textSize = 15f
-      textDirection = View.TEXT_DIRECTION_ANY_RTL; imeOptions = EditorInfo.IME_ACTION_GO
-      setOnEditorActionListener { _, a, e -> if (a == EditorInfo.IME_ACTION_GO || (e != null && e.keyCode == KeyEvent.KEYCODE_ENTER)) { submitSearch(); true } else false }
+      hint = "ابحث أو الصق رابط"; setSingleLine(true); background = null; setPadding(0, 0, 0, 0); textSize = 15f
+      setTextColor(T.text); setHintTextColor(T.text3)
+      textDirection = View.TEXT_DIRECTION_ANY_RTL; imeOptions = EditorInfo.IME_ACTION_SEARCH
+      setOnEditorActionListener { _, a, e -> if (a == EditorInfo.IME_ACTION_SEARCH || (e != null && e.keyCode == KeyEvent.KEYCODE_ENTER)) { submitSearch(); true } else false }
     }
-    top.addView(searchBox, LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(10), 0, dp(10), 0) })
-    top.addView(FrameLayout(this).apply { background = rip(round(dark, 21), 21); isClickable = true; addView(ic(R.drawable.ic_search, Color.WHITE, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)); setOnClickListener { submitSearch() } }, LinearLayout.LayoutParams(dp(42), dp(42)))
+    searchRow.addView(searchBox, LinearLayout.LayoutParams(0, dp(44), 1f))
+    searchRow.addView(sk.iconButton(R.drawable.ic_search, T.text, 38, 20) { submitSearch() })
+    top.addView(searchRow, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(0, 0, dp(4), 0) })
+    top.addView(sk.iconButton(R.drawable.ic_tune, T.text, 40, 22) { show(4) })
+    topBar = top
     root.addView(top)
 
     val frame = FrameLayout(this)
-    buildHome(); buildBrowser(); buildDownloads(); buildSettings(); buildFiles()
-    frame.addView(home); frame.addView(browserPane); frame.addView(dlPane); frame.addView(setPane); frame.addView(filesPane)
+    buildHome(); buildBrowser(); buildDownloads(); buildSettings(); buildFiles(); buildSubs(); buildMore()
+    frame.addView(home); frame.addView(browserPane); frame.addView(dlPane); frame.addView(setPane); frame.addView(filesPane); frame.addView(subsPane); frame.addView(morePane)
     root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
 
-    val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.WHITE); elevation = dp(8).toFloat() }
+    val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(T.sideNav); setPadding(0, dp(6), 0, dp(8)); elevation = dp(8).toFloat() }
     fun navItem(t: String, icon: Int, i: Int): LinearLayout {
-      val l = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)); isClickable = true; background = rip(round(Color.TRANSPARENT, 0), 24); setOnClickListener { show(i) } }
-      l.addView(ic(icon, Color.GRAY, 24).apply { tag = "i" }); l.addView(TextView(this).apply { text = t; textSize = 11f; tag = "t"; gravity = Gravity.CENTER; setPadding(0, dp(2), 0, 0) })
+      val l = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isClickable = true; background = rip(round(Color.TRANSPARENT, 18), 18); setOnClickListener { show(i) } }
+      val pillBox = FrameLayout(this).apply { tag = "pill"; addView(ic(icon, T.text2, 22).apply { tag = "i" }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)) }
+      l.addView(pillBox, LinearLayout.LayoutParams(dp(52), dp(30)))
+      l.addView(TextView(this).apply { text = t; textSize = 11f; tag = "t"; gravity = Gravity.CENTER; setTextColor(T.text3); setPadding(0, dp(3), 0, 0) })
       return l
     }
-    navHome = navItem("الرئيسية", R.drawable.ic_home, 0); navDl = navItem("التنزيلات", R.drawable.ic_download, 2); navFiles = navItem("ملفاتي", R.drawable.ic_folder, 4); navSet = navItem("الإعدادات", R.drawable.ic_tune, 3)
-    nav.addView(navHome, LinearLayout.LayoutParams(0, -2, 1f)); nav.addView(navDl, LinearLayout.LayoutParams(0, -2, 1f)); nav.addView(navFiles, LinearLayout.LayoutParams(0, -2, 1f)); nav.addView(navSet, LinearLayout.LayoutParams(0, -2, 1f))
+    navHome = navItem("الرئيسية", R.drawable.ic_home, 0)
+    navSubs = navItem("المتابعة", R.drawable.ic_subs, 1)
+    navDl = navItem("التنزيلات", R.drawable.ic_download, 2)
+    navFiles = navItem("ملفاتي", R.drawable.ic_folder, 3)
+    navMore = navItem("المزيد", R.drawable.ic_more, 4)
+    navDlBadge = navDl.findViewWithTag("t")
+    nav.addView(navHome, LinearLayout.LayoutParams(0, -2, 1f)); nav.addView(navSubs, LinearLayout.LayoutParams(0, -2, 1f))
+    nav.addView(navDl, LinearLayout.LayoutParams(0, -2, 1f)); nav.addView(navFiles, LinearLayout.LayoutParams(0, -2, 1f)); nav.addView(navMore, LinearLayout.LayoutParams(0, -2, 1f))
     root.addView(nav)
     setContentView(root)
     handleIntent(intent)
     show(if (intent.getIntExtra("tab", 0) == 1) 2 else 0)
     when (intent.getStringExtra("shortcut")) {
       "paste" -> window.decorView.post { pasteFromClipboard() }
-      "files" -> show(4)
+      "files" -> show(3)
       "dl" -> show(2)
     }
   }
 
   // ---------- pages ----------
   private fun buildHome() {
-    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14)) }
-    clipCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.parseColor("#FFEBEE"), 14, red); setPadding(dp(14), dp(10), dp(14), dp(10)); visibility = View.GONE }
-    clipText = TextView(this).apply { text = "لقيت رابط منسوخ"; setTextColor(dark); setTypeface(null, Typeface.BOLD) }
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    clipCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(T.primaryDim, 14); setPadding(dp(14), dp(10), dp(14), dp(10)); visibility = View.GONE }
+    clipText = TextView(this).apply { text = "لقيت رابط منسوخ"; setTextColor(T.primaryDimText); setTypeface(null, Typeface.BOLD) }
     clipCard.addView(clipText)
-    clipCard.addView(pill("تحميل الرابط ده", R.drawable.ic_download) { curClip?.let { u -> sheet(u, u) } }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) })
-    col.addView(clipCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-    col.addView(TextView(this).apply { text = "المواقع"; textSize = 16f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#222222")) })
-    data class P(val n: String, val c: String, val l: String, val u: String)
-    val ps = listOf(P("YouTube", "#E53935", "▶", "https://m.youtube.com"), P("Facebook", "#1877F2", "f", "https://m.facebook.com"), P("Instagram", "#C13584", "◎", "https://www.instagram.com"),
-      P("TikTok", "#111111", "♪", "https://www.tiktok.com"), P("X", "#000000", "X", "https://x.com"), P("Vimeo", "#1AB7EA", "V", "https://vimeo.com"),
-      P("Dailymotion", "#0066DC", "d", "https://www.dailymotion.com"), P("SoundCloud", "#FF5500", "☁", "https://m.soundcloud.com"))
-    val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    ps.chunked(4).forEach { rowItems ->
-      val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-      rowItems.forEach { p ->
-        val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4)); isClickable = true; background = rip(round(Color.TRANSPARENT, 14), 14); setOnClickListener { openBrowser(p.u) } }
-        val base = Color.parseColor(p.c)
-        fun mix(a: Int, b: Int, f: Float) = Color.rgb((Color.red(a) * (1 - f) + Color.red(b) * f).toInt(), (Color.green(a) * (1 - f) + Color.green(b) * f).toInt(), (Color.blue(a) * (1 - f) + Color.blue(b) * f).toInt())
-        val bodyD = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(mix(base, Color.WHITE, 0.30f), base, mix(base, Color.BLACK, 0.35f))).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), mix(base, Color.WHITE, 0.45f)) }
-        val gloss = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(110, 255, 255, 255), Color.argb(0, 255, 255, 255))).apply { cornerRadii = floatArrayOf(dp(17).toFloat(), dp(17).toFloat(), dp(17).toFloat(), dp(17).toFloat(), 0f, 0f, 0f, 0f) }
-        val layers = android.graphics.drawable.LayerDrawable(arrayOf(bodyD, gloss)).apply { setLayerInset(1, dp(3), dp(3), dp(3), dp(28)) }
-        cell.addView(TextView(this).apply { text = p.l; textSize = 27f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD; background = layers; elevation = dp(7).toFloat(); setShadowLayer(dp(3).toFloat(), 0f, dp(2).toFloat(), Color.argb(150, 0, 0, 0)) }, LinearLayout.LayoutParams(dp(60), dp(60)).apply { bottomMargin = dp(4) })
-        cell.addView(TextView(this).apply { text = p.n; textSize = 11f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#333333")); maxLines = 1; setPadding(0, dp(4), 0, 0) })
-        r.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
-      }
-      repeat(4 - rowItems.size) { r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
-      grid.addView(r)
-    }
-    col.addView(grid)
-    col.addView(TextView(this).apply { text = "الصق أي رابط فيديو في الشريط اللي فوق، أو افتح موقع من الأيقونات، وافتح الفيديو واضغط الزر الأحمر للتحميل.\nللاستخدام الشخصي فقط."; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(18), 0, 0) })
+    clipCard.addView(pill("تحميل الرابط ده", R.drawable.ic_download) { curClip?.let { u -> sheet(u, u) } }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+    col.addView(clipCard, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(8), dp(14), 0) })
+    homeBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    col.addView(homeBody)
     home = ScrollView(this).apply { addView(col) }
+    renderHome()
+  }
+
+  /** Home: source chips, then what that source has right now — OpenTubeX's phone home layout. */
+  private fun renderHome() {
+    if (!this::homeBody.isInitialized) return
+    homeBody.removeAllViews()
+
+    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(6)) }
+    head.addView(sk.icon(Sources.iconOf(src), T.accent, 24).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(10) })
+    head.addView(sk.text(if (results.isEmpty()) Sources.label(src) else "نتايج: " + searchBox.text.toString().trim(), 23f, T.text, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+    head.addView(sk.iconButton(R.drawable.ic_refresh, T.text2, 36, 20) { found.remove(src); results = emptyList(); renderHome() })
+    homeBody.addView(head)
+
+    // Source chips wrap three to a row, so the first and last are never cut off.
+    val chipRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(12), dp(6)) }
+    Sources.order.chunked(3).forEach { group ->
+      val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+      group.forEach { sc ->
+        r.addView(sk.chip(Sources.label(sc), sc == src) { src = sc; results = emptyList(); renderHome() }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+      }
+      repeat(3 - group.size) { r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
+      chipRows.addView(r)
+    }
+    homeBody.addView(chipRows)
+
+    val list: List<Entry> = when {
+      results.isNotEmpty() -> results
+      else -> found[src] ?: emptyList()
+    }
+
+    if (searching || (discovering && list.isEmpty())) {
+      homeBody.addView(sk.text("بجيب اللي على " + Sources.label(src) + "…", 14f, T.text3).apply { setPadding(dp(18), dp(20), dp(18), 0) })
+      return
+    }
+
+    if (list.isNotEmpty()) {
+      if (results.isEmpty()) homeBody.addView(sk.text("مقترح على " + Sources.label(src), 13f, T.text3).apply { setPadding(dp(18), dp(2), dp(18), dp(8)) })
+      homeBody.addView(grid(list))
+    } else if (src == Sources.RSS) {
+      val hint = sk.card(16).apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
+      hint.addView(sk.text("فيدات RSS والبوكاست", 16f, T.text, bold = true))
+      hint.addView(sk.text("ضيف فيد من صفحة المتابعة، وهتلاقي حلقاته هنا وفي المتابعة.", 13f, T.text3).apply { setPadding(0, dp(8), 0, dp(12)) })
+      hint.addView(pill("افتح المتابعة", R.drawable.ic_subs, false) { show(1) }, LinearLayout.LayoutParams(-1, dp(44)))
+      homeBody.addView(hint, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(4), dp(14), dp(10)) })
+    } else {
+      val hint = sk.card(16).apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
+      hint.addView(sk.text("مفيش نتايج من " + Sources.label(src), 16f, T.text, bold = true))
+      hint.addView(sk.text("النت مش راجع حاليًا. تقدر تفتح الموقع جوه التطبيق أو تلصق رابط في شريط البحث فوق وتحمّله.", 13f, T.text3).apply { setPadding(0, dp(8), 0, dp(12)) })
+      hint.addView(pill("فتح موقع " + Sources.label(src), 0, false) {
+        val u = when (src) {
+          Sources.YOUTUBE -> "https://m.youtube.com"
+          Sources.TWITCH -> "https://m.twitch.tv"
+          Sources.SOUNDCLOUD -> "https://m.soundcloud.com"
+          Sources.PEERTUBE -> "https://sepiasearch.org"
+          Sources.PODCAST -> "https://www.podcastindex.org"
+          else -> "https://feeds.simplecast.com/54nAGcIl"
+        }
+        openBrowser(u)
+      }, LinearLayout.LayoutParams(-1, dp(44)))
+      homeBody.addView(hint, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(4), dp(14), dp(10)) })
+    }
+
+    // Always something from his own phone: what finished downloading lately.
+    val done = synchronized(Core) { ArrayList(Core.items.filter { it.state == "done" }) }.takeLast(4).reversed()
+    if (done.isNotEmpty() && results.isEmpty()) {
+      homeBody.addView(sk.section("آخر تحميلاتك", R.drawable.ic_download))
+      done.forEach { it2 ->
+        homeBody.addView(recentRow(it2), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), dp(6)) })
+      }
+    }
+
+    val subs = Sources.subs(this)
+    if (subs.isNotEmpty() && results.isEmpty()) {
+      homeBody.addView(sk.section("متابعاتك", R.drawable.ic_subs))
+      subs.take(4).forEach { e ->
+        homeBody.addView(subRow(e), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), dp(6)) })
+      }
+    }
+    homeBody.addView(View(this), LinearLayout.LayoutParams(-1, dp(12)))
+
+    if (results.isEmpty() && found[src] == null) discover(src)
+  }
+
+  /** Loads what the source shows by default, off the UI thread. */
+  private fun discover(source: String) {
+    if (discovering) return
+    discovering = true
+    Thread {
+      val r = try { Sources.discover(source) } catch (_: Throwable) { emptyList<Entry>() }
+      runOnUiThread {
+        discovering = false
+        found[source] = r
+        if (src == source && results.isEmpty()) renderHome()
+      }
+    }.start()
+  }
+
+  private fun grid(list: List<Entry>): View {
+    val g = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(2), dp(10), dp(8)) }
+    list.chunked(2).forEach { pair ->
+      val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+      pair.forEach { e -> row.addView(resultCard(e), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(10)) }) }
+      if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+      g.addView(row)
+    }
+    return g
+  }
+
+  /** A finished download, shown on home so the screen always has something real on it. */
+  private fun recentRow(item: Item): View {
+    val row = sk.card(14).apply { setPadding(dp(12), dp(10), dp(12), dp(10)) }
+    val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    top.addView(sk.iconTile(R.drawable.ic_play, T.primaryDimText).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(12) })
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    col.addView(sk.text(item.title, 14f, T.text, bold = true, maxLines = 1))
+    col.addView(sk.text(Core.hostOf(item.url) + " • " + Core.humanSize(item.size.toLongOrNull() ?: 0L), 11.5f, T.text3, maxLines = 1))
+    top.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+    top.addView(sk.iconButton(R.drawable.ic_play, T.text, 36, 20) { play(item) })
+    row.addView(top)
+    row.setOnClickListener { play(item) }
+    return row
+  }
+
+  private fun resultCard(e: Entry): View {
+    val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val thumbBox = FrameLayout(this)
+    val th = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = round(T.card2, 12) }
+    thumbBox.addView(th, FrameLayout.LayoutParams(-1, dp(96)))
+    Img.load(e.thumb, th)
+    if (e.duration.isNotEmpty()) {
+      thumbBox.addView(TextView(this).apply {
+        text = e.duration; textSize = 11f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD)
+        setPadding(dp(6), dp(2), dp(6), dp(2)); background = round(Color.parseColor("#CC000000"), 6)
+      }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(6), dp(6)) })
+    }
+    c.addView(thumbBox)
+    c.addView(sk.text(e.title, 14f, T.text, maxLines = 2).apply { setPadding(0, dp(8), 0, 0) })
+    val sub = (if (e.channel.isNotEmpty()) e.channel + " • " else "") + Sources.label(e.source)
+    c.addView(sk.text(sub, 12f, T.text3, maxLines = 1).apply { setPadding(0, dp(3), 0, 0) })
+    val acts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+    acts.addView(pill("تحميل", R.drawable.ic_download, false, 32) { sheet(e.url, e.title) }, LinearLayout.LayoutParams(-2, dp(34)).apply { marginEnd = dp(6) })
+    acts.addView(sk.iconButton(if (Sources.isSubbed(this, e.url)) R.drawable.ic_subs else R.drawable.ic_subs, if (Sources.isSubbed(this, e.url)) T.accent else T.text3, 34, 18) {
+      val on = Sources.toggleSub(this, e)
+      Toast.makeText(this, if (on) "اتضاف للمتابعة" else "اتشال من المتابعة", Toast.LENGTH_SHORT).show()
+      renderHome()
+    })
+    c.addView(acts)
+    c.setOnClickListener { sheet(e.url, e.title) }
+    return c
+  }
+
+  // ---------- subscriptions ----------
+  private fun buildSubs() {
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    subsBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    col.addView(subsBody)
+    subsPane = ScrollView(this).apply { addView(col); visibility = View.GONE }
+    renderSubs()
+  }
+
+  private fun renderSubs() {
+    if (!this::subsBody.isInitialized) return
+    subsBody.removeAllViews()
+    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(6)) }
+    head.addView(sk.icon(R.drawable.ic_subs, T.accent, 24).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(10) })
+    head.addView(sk.text("المتابعة", 24f, T.text, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+    head.addView(sk.iconButton(R.drawable.ic_search, T.text2, 36, 20) { show(0) })
+    subsBody.addView(head)
+    val list = Sources.subs(this)
+    subsBody.addView(sk.text("متابعاتك محفوظة على تليفونك بس — مفيش حساب ولا تسجيل دخول.", 12.5f, T.text3).apply { setPadding(dp(16), 0, dp(16), dp(10)) })
+    if (list.isEmpty()) {
+      val hint = sk.card(16).apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
+      hint.addView(sk.text("لسه مش متابع حاجة", 16f, T.text, bold = true))
+      hint.addView(sk.text("من نتيجة بحث، اضغط أيقونة الجرس عشان تتابع القناة أو الفيد. أو ضيف فيد RSS أو بودكاست بالرابط.", 13f, T.text3).apply { setPadding(0, dp(8), 0, 0) })
+      subsBody.addView(hint, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), 0) })
+      return
+    }
+    list.forEach { e -> subsBody.addView(subRow(e), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), dp(8)) }) }
+  }
+
+  /** One followed channel or feed. */
+  private fun subRow(e: Entry): View {
+    val row = sk.card(14).apply { setPadding(dp(12), dp(12), dp(12), dp(12)) }
+    val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    val th = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = round(T.card2, 10) }
+    Img.load(e.thumb, th)
+    top.addView(th, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(12) })
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    col.addView(sk.text(e.title, 15f, T.text, bold = true, maxLines = 2))
+    col.addView(sk.text(Sources.label(e.source) + (if (e.channel.isNotEmpty()) " • " + e.channel else ""), 12f, T.text3, maxLines = 1))
+    top.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+    row.addView(top)
+    val acts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
+    acts.addView(pill("فتح الحلقات", R.drawable.ic_playlist, false, 34) { openFeed(e) }, LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(8) })
+    acts.addView(pill("فتح الرابط", 0, false, 34) { openBrowser(e.url) }, LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(8) })
+    acts.addView(pill("إلغاء المتابعة", 0, false, 34) {
+      Sources.toggleSub(this, e); renderSubs(); renderHome()
+    }, LinearLayout.LayoutParams(-2, dp(36)))
+    row.addView(acts)
+    return row
+  }
+
+  /** Opens a followed feed: an RSS/podcast feed lists its episodes, a channel opens its page. */
+  private fun openFeed(e: Entry) {
+    if (e.source != Sources.RSS && e.source != Sources.PODCAST) { openBrowser(e.url); return }
+    Toast.makeText(this, "بجيب الحلقات…", Toast.LENGTH_SHORT).show()
+    Thread {
+      val (title, items) = try { Sources.feed(e.url) } catch (_: Throwable) { Pair("", emptyList<Entry>()) }
+      runOnUiThread {
+        if (items.isEmpty()) { Toast.makeText(this, "الفيد مش راجع حلقات. جرّب تفتحه في المتصفح.", Toast.LENGTH_LONG).show(); return@runOnUiThread }
+        results = items.map { it.copy(source = e.source, channel = title.ifBlank { e.title }) }
+        src = e.source
+        show(0); renderHome()
+      }
+    }.start()
+  }
+
+  /** Search one source on a background thread and fill the home grid. */
+  private fun search(source: String, q: String) {
+    if (q.isBlank()) { Toast.makeText(this, "اكتب كلمة للبحث", Toast.LENGTH_SHORT).show(); return }
+    searching = true; results = emptyList(); src = source; show(0); renderHome()
+    Thread {
+      val r = Sources.search(source, q)
+      runOnUiThread {
+        searching = false; results = r; renderHome()
+        if (r.isEmpty()) Toast.makeText(this, "مفيش نتايج في " + Sources.label(source) + ". جرّب كلمة تانية أو افتح الموقع.", Toast.LENGTH_LONG).show()
+      }
+    }.start()
   }
 
   @android.annotation.SuppressLint("SetJavaScriptEnabled")
   private fun buildBrowser() {
-    browserPane = FrameLayout(this).apply { visibility = View.GONE; setBackgroundColor(Color.WHITE) }
+    browserPane = FrameLayout(this).apply { visibility = View.GONE; setBackgroundColor(T.bg) }
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(8), dp(4), dp(8), dp(4)) }
+    val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(T.bg); setPadding(dp(8), dp(4), dp(8), dp(4)) }
     bar.addView(FrameLayout(this).apply { background = rip(round(Color.TRANSPARENT, 20), 20); isClickable = true; addView(ic(R.drawable.ic_close, red, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)); setOnClickListener { closeBrowser() } }, LinearLayout.LayoutParams(dp(40), dp(40)))
-    webTitle = TextView(this).apply { maxLines = 1; textSize = 13f; setTextColor(Color.DKGRAY); textDirection = View.TEXT_DIRECTION_LTR }
+    webTitle = TextView(this).apply { maxLines = 1; textSize = 13f; setTextColor(T.text2); textDirection = View.TEXT_DIRECTION_LTR }
     bar.addView(webTitle, LinearLayout.LayoutParams(0, -2, 1f))
     bar.addView(FrameLayout(this).apply { background = rip(round(Color.TRANSPARENT, 20), 20); isClickable = true; addView(ic(R.drawable.ic_refresh, red, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)); setOnClickListener { web.reload() } }, LinearLayout.LayoutParams(dp(40), dp(40)))
     col.addView(bar)
@@ -215,7 +450,7 @@ class Main : Activity() {
   private fun buildFiles() {
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(10)) }
     filesSearch = EditText(this).apply {
-      setSingleLine(true); textSize = 14f; background = round(Color.WHITE, 18); setPadding(dp(12), 0, dp(14), 0)
+      setSingleLine(true); textSize = 14f; setTextColor(T.text); setHintTextColor(T.text3); background = round(T.search, 18); setPadding(dp(12), 0, dp(14), 0)
       val icon = resources.getDrawable(R.drawable.ic_search, null).mutate()
       icon.setTint(Color.parseColor("#AAAAAA")); icon.setBounds(0, 0, dp(18), dp(18))
       setCompoundDrawablesRelative(icon, null, null, null); compoundDrawablePadding = dp(8)
@@ -239,7 +474,7 @@ class Main : Activity() {
     col.addView(searchWrap, LinearLayout.LayoutParams(-1, dp(42)))
     filesChips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(4)) }
     col.addView(filesChips)
-    filesHead = TextView(this).apply { setPadding(dp(6), dp(4), dp(6), dp(8)); setTextColor(Color.DKGRAY); textSize = 13f }
+    filesHead = TextView(this).apply { setPadding(dp(6), dp(4), dp(6), dp(8)); setTextColor(T.text2); textSize = 13f }
     col.addView(filesHead)
     filesGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     col.addView(filesGrid)
@@ -288,8 +523,8 @@ class Main : Activity() {
       }
     }
     cell.addView(th, LinearLayout.LayoutParams(-1, w))
-    cell.addView(TextView(this).apply { text = m.name; maxLines = 1; textSize = 10f; setPadding(dp(2), dp(3), dp(2), 0); setTextColor(Color.parseColor("#333333")) })
-    cell.addView(TextView(this).apply { text = Core.humanSize(m.size); textSize = 10f; setPadding(dp(2), 0, dp(2), 0); setTextColor(Color.GRAY) })
+    cell.addView(TextView(this).apply { text = m.name; maxLines = 1; textSize = 10f; setPadding(dp(2), dp(3), dp(2), 0); setTextColor(T.text) })
+    cell.addView(TextView(this).apply { text = Core.humanSize(m.size); textSize = 10f; setPadding(dp(2), 0, dp(2), 0); setTextColor(T.text3) })
     cell.setOnClickListener { openMedia(m) }
     cell.setOnLongClickListener { mediaActions(m); true }
     return cell
@@ -371,85 +606,166 @@ class Main : Activity() {
   }
 
   private fun buildSettings() {
-    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14)) }
-    val c1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    c1.addView(TextView(this).apply { text = "محرك التحميل"; setTypeface(null, Typeface.BOLD); textSize = 15f })
-    engState = TextView(this).apply { setPadding(0, dp(4), 0, dp(4)); setTextColor(Color.DKGRAY) }
-    c1.addView(engState)
-    c1.addView(pill("تحديث المحرك (بيجيب آخر نسخة)", R.drawable.ic_refresh) { Core.updateNow() }, LinearLayout.LayoutParams(-1, dp(46)))
-    col.addView(c1)
-    val lg = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    lg.addView(TextView(this).apply { text = "من غير تسجيل دخول"; setTypeface(null, Typeface.BOLD); textSize = 15f })
-    lg.addView(TextView(this).apply { text = "ماتيوب بيحمّل من غير أي حساب: يوتيوب وتيك توك وفيسبوك وانستجرام وغيرهم. المحرك بيتحدّث لوحده كل يوم؛ لو موقع رفض التحميل جرّب «تحديث المحرك» وجرب تاني."; textSize = 12f; setTextColor(Color.DKGRAY); setPadding(0, dp(4), 0, dp(6)) })
-    lg.addView(pill("تحديث المحرك الآن", R.drawable.ic_refresh) { Core.updateNow(); refresh() }, LinearLayout.LayoutParams(-1, dp(44)))
-    col.addView(lg, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-    val c2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    c2.addView(TextView(this).apply { text = "MP3 وجودة 1080"; setTypeface(null, Typeface.BOLD); textSize = 15f })
-    engCard = TextView(this).apply { setPadding(0, dp(4), 0, dp(6)); textSize = 13f; setTextColor(Color.DKGRAY) }
-    c2.addView(engCard)
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(6), dp(16)) }
+    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(10), dp(8), dp(2)) }
+    head.addView(sk.iconButton(R.drawable.ic_chevron, T.text, 36, 22) { show(4) })
+    head.addView(sk.text("إعدادات التحميل", 22f, T.text, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+    col.addView(head)
+
+    // Engine
+    col.addView(sk.section("محرك التحميل", R.drawable.ic_bolt))
+    val eng = sk.card(16).apply { setPadding(dp(16), dp(14), dp(16), dp(14)) }
+    engState = sk.text("", 13f, T.text2)
+    eng.addView(engState)
+    eng.addView(pill("تحديث المحرك", R.drawable.ic_refresh) { Core.updateNow(); refresh() }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
+    eng.addView(sk.text("المحرك بيتحدّث لوحده كل يوم. لو موقع رفض التحميل، حدّثه وجرب تاني.", 12f, T.text3).apply { setPadding(0, dp(8), 0, 0) })
+    col.addView(eng, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), 0, dp(8), dp(6)) })
+
+    // Full engine (MP3 + 1080 merging)
+    col.addView(sk.section("MP3 وجودة 1080", R.drawable.ic_play))
+    val full = sk.card(16).apply { setPadding(dp(16), dp(14), dp(16), dp(14)) }
+    engCard = sk.text("", 12.5f, T.text2)
+    full.addView(engCard)
     engBtn = pill("تفعيل MP3 وجودة 1080", R.drawable.ic_bolt) { pickEngine() }
-    c2.addView(engBtn, LinearLayout.LayoutParams(-1, dp(46)))
-    col.addView(c2, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-    val c3 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    val swRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    val swCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    swCol.addView(TextView(this).apply { text = "تحميل على الواي فاي بس"; setTypeface(null, Typeface.BOLD); textSize = 15f })
-    swCol.addView(TextView(this).apply { text = "ميحمّلش على بيانات الموبايل خالص"; textSize = 12f; setTextColor(Color.GRAY) })
-    swRow.addView(swCol, LinearLayout.LayoutParams(0, -2, 1f))
-    val sw = Switch(this).apply { isChecked = Core.prefs(this@Main).getBoolean("wifionly", false); setOnCheckedChangeListener { _, on -> Core.prefs(this@Main).edit().putBoolean("wifionly", on).apply() } }
-    swRow.addView(sw)
-    c3.addView(swRow)
-    col.addView(c3, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-    val c4 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    c4.addView(TextView(this).apply { text = "التحميل في الخلفية"; setTypeface(null, Typeface.BOLD); textSize = 15f })
-    c4.addView(TextView(this).apply { text = "على شاومي/ريدمي: فعّل «التشغيل التلقائي» (Autostart) لـ matube وخلي البطارية «بلا قيود» عشان التحميل ميقفش والشاشة مقفولة."; textSize = 12f; setTextColor(Color.DKGRAY); setPadding(0, dp(4), 0, dp(6)) })
-    c4.addView(pill("فتح إعدادات التطبيق", R.drawable.ic_tune) { try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {} }, LinearLayout.LayoutParams(-1, dp(44)))
-    c4.addView(pill("إعدادات توفير البطارية", R.drawable.ic_bolt, false) { try { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) {} }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
-    col.addView(c4, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-    val c5 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    c5.addView(TextView(this).apply { text = "عدد التحميلات في نفس الوقت"; setTypeface(null, Typeface.BOLD); textSize = 15f })
-    threadsTxt = TextView(this).apply { textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(4), 0, dp(6)) }
-    c5.addView(threadsTxt)
-    c5.addView(pill("تغيير عدد التحميلات المتزامنة", R.drawable.ic_tune, false, 44) { pickThreads() }, LinearLayout.LayoutParams(-1, dp(44)))
-    col.addView(c5, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-    val c6 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(Color.WHITE, 14); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-    c6.addView(TextView(this).apply { text = "خيارات التحميل"; setTypeface(null, Typeface.BOLD); textSize = 15f })
-    fun switchRow(title: String, sub: String, key: String, def: Boolean) {
-      val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0) }
-      val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-      texts.addView(TextView(this).apply { text = title; textSize = 14f; setTypeface(null, Typeface.BOLD) })
-      texts.addView(TextView(this).apply { text = sub; textSize = 11f; setTextColor(Color.GRAY) })
-      row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
-      row.addView(Switch(this).apply {
+    full.addView(engBtn, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(10) })
+    col.addView(full, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), 0, dp(8), dp(6)) })
+
+    // Download behaviour
+    col.addView(sk.section("التحميل", R.drawable.ic_download))
+    val dl = sk.card(16)
+    dl.addView(switchRow("تحميل على الواي فاي بس", "ميحمّلش على بيانات الموبايل خالص", "wifionly", false))
+    dl.addView(sk.divider())
+    dl.addView(switchRow("استكمال التحميل تلقائيًا", "لو التطبيق اتقفل والتحميل ناقص، يكمّل لوحده", "autoresume", true))
+    dl.addView(sk.divider())
+    dl.addView(switchRow("تحميل الترجمة", "بينزّل ترجمة عربي/إنجليزي ويدمجها (بيحتاج المحرك الكامل)", "subs", false))
+    dl.addView(sk.divider())
+    val threads = sk.card(0).apply { setPadding(dp(14), dp(12), dp(14), dp(12)); background = round(Color.TRANSPARENT, 0) }
+    threadsTxt = sk.text("", 12.5f, T.text3)
+    threads.addView(sk.text("عدد التحميلات في نفس الوقت", 15f, T.text, bold = true))
+    threads.addView(threadsTxt.apply { setPadding(0, dp(3), 0, dp(8)) })
+    threads.addView(pill("تغيير العدد", R.drawable.ic_tune, false, 40) { pickThreads() }, LinearLayout.LayoutParams(-1, dp(42)))
+    dl.addView(threads)
+    col.addView(dl, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), 0, dp(8), dp(6)) })
+
+    // Background reliability on Xiaomi
+    col.addView(sk.section("التحميل في الخلفية", R.drawable.ic_tune))
+    val bgc = sk.card(16).apply { setPadding(dp(16), dp(14), dp(16), dp(14)) }
+    bgc.addView(sk.text("على شاومي/ريدمي: فعّل «التشغيل التلقائي» لـ matube وخلي البطارية «بلا قيود» عشان التحميل ميقفش والشاشة مقفولة.", 12.5f, T.text3))
+    bgc.addView(pill("فتح إعدادات التطبيق", R.drawable.ic_tune) {
+      try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+    }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
+    bgc.addView(pill("إعدادات توفير البطارية", R.drawable.ic_bolt, false) {
+      try { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) {}
+    }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+    col.addView(bgc, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), 0, dp(8), dp(6)) })
+
+    val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
+    col.addView(sk.text("matube $ver • للاستخدام الشخصي فقط • الملفات بتتحفظ في المعرض (Movies/matube و Music/matube و Pictures/matube)\nالمساحة الفاضلة على التليفون: " + Core.humanSize(Core.freeBytes()).ifEmpty { "غير معروفة" }, 12f, T.text3).apply { setPadding(dp(16), dp(12), dp(16), 0) })
+
+    setPane = ScrollView(this).apply { addView(col); visibility = View.GONE }
+  }
+
+  /** Settings row: title, subtitle and a switch — the shape OpenTubeX uses in its settings page. */
+  private fun switchRow(title: String, sub: String, key: String, def: Boolean): LinearLayout =
+    LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(dp(14), dp(12), dp(14), dp(12))
+      val col = LinearLayout(this@Main).apply { orientation = LinearLayout.VERTICAL }
+      col.addView(sk.text(title, 15f, T.text, bold = true))
+      col.addView(sk.text(sub, 12.5f, T.text3).apply { setPadding(0, dp(3), 0, 0) })
+      addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+      addView(Switch(this@Main).apply {
         isChecked = Core.prefs(this@Main).getBoolean(key, def)
         setOnCheckedChangeListener { _, on -> Core.prefs(this@Main).edit().putBoolean(key, on).apply() }
       })
-      c6.addView(row)
     }
-    switchRow("استكمال التحميل تلقائيًا", "لو التطبيق اتقفل والتحميل ناقص، يكمّل لوحده لما تفتحه", "autoresume", true)
-    switchRow("تحميل الترجمة", "بينزّل ترجمة عربي/إنجليزي ويدمجها في الفيديو (بيحتاج المحرك الكامل)", "subs", false)
-    col.addView(c6, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
+  // ---------- more ----------
+  private fun buildMore() {
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(6), dp(16)) }
+    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(10), dp(8), dp(4)) }
+    head.addView(sk.icon(R.drawable.ic_more, T.accent, 24).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(10) })
+    head.addView(sk.text("المزيد", 24f, T.text, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+    col.addView(head)
+
+    col.addView(sk.section("المصادر", R.drawable.ic_playlist))
+    val srcCard = sk.card(16)
+    Sources.order.forEachIndexed { i, s ->
+      srcCard.addView(moreRow(Sources.iconOf(s), Sources.label(s),
+        when (s) {
+          Sources.YOUTUBE -> "بحث وتحميل من غير حساب"
+          Sources.TWITCH -> "قنوات وكليبات"
+          Sources.SOUNDCLOUD -> "مقاطع صوتية"
+          Sources.PEERTUBE -> "شبكة لامركزية مفتوحة"
+          Sources.PODCAST -> "بحث في دليل البودكاست"
+          else -> "أي فيد RSS"
+        }) { src = s; results = emptyList(); show(0); renderHome() })
+      if (i < Sources.order.size - 1) srcCard.addView(sk.divider())
+    }
+    col.addView(srcCard, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), 0, dp(8), dp(6)) })
+
+    col.addView(sk.section("المكتبة", R.drawable.ic_folder))
+    val lib = sk.card(16)
+    lib.addView(moreRow(R.drawable.ic_download, "التنزيلات", "الطابور واللي اتنزّل", { show(2) }))
+    lib.addView(sk.divider())
+    lib.addView(moreRow(R.drawable.ic_folder, "ملفاتي", "كل اللي محمّل على التليفون", { show(3) }))
+    lib.addView(sk.divider())
+    lib.addView(moreRow(R.drawable.ic_subs, "المتابعة", "قنوات وفيدات متابعها", { show(1) }))
+    col.addView(lib, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), 0, dp(8), dp(6)) })
+
+    col.addView(sk.section("التحميل", R.drawable.ic_tune))
+    val dl = sk.card(16)
+    dl.addView(moreRow(R.drawable.ic_tune, "إعدادات التحميل والمحرك", "الجودة، الواي فاي، الترجمة، تحديث المحرك", { show(6) }))
+    col.addView(dl, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), 0, dp(8), dp(6)) })
+
+    col.addView(sk.section("عن التطبيق", R.drawable.ic_bolt))
+    val about = sk.card(16).apply { setPadding(dp(16), dp(14), dp(16), dp(14)) }
     val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
-    col.addView(TextView(this).apply { text = "matube $ver • للاستخدام الشخصي فقط • الملفات بتتحفظ في المعرض (Movies/matube و Music/matube و Pictures/matube)"; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(16), 0, 0) })
-    col.addView(TextView(this).apply { text = "المساحة الفاضلة على التليفون: " + Core.humanSize(Core.freeBytes()).ifEmpty { "غير معروفة" }; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(6), 0, 0) })
-    setPane = ScrollView(this).apply { addView(col); visibility = View.GONE }
+    about.addView(sk.text("matube $ver", 15f, T.text, bold = true))
+    about.addView(sk.text("مشغّل ومحمّل متعدد المصادر: يوتيوب · تويتش · ساوند كلاود · PeerTube · بودكاست · RSS. من غير أي حساب.\nالشكل والتنقل على نمط OpenTubeX. للاستخدام الشخصي فقط.", 12.5f, T.text3).apply { setPadding(0, dp(8), 0, 0) })
+    col.addView(about, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(8), 0, dp(8), dp(6)) })
+
+    morePane = ScrollView(this).apply { addView(col); visibility = View.GONE }
+    renderMore()
   }
+
+  private fun renderMore() { }
+
+  /** Settings row: rounded icon tile, title and subtitle, chevron — OpenTubeX's settings row. */
+  private fun moreRow(iconRes: Int, title: String, sub: String, onClick: () -> Unit): LinearLayout =
+    LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(dp(14), dp(12), dp(14), dp(12))
+      isClickable = true
+      background = rip(round(Color.TRANSPARENT, 14), 14)
+      addView(sk.iconTile(iconRes).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(14) })
+      val col = LinearLayout(this@Main).apply { orientation = LinearLayout.VERTICAL }
+      col.addView(sk.text(title, 15f, T.text, bold = true))
+      col.addView(sk.text(sub, 12.5f, T.text3).apply { setPadding(0, dp(3), 0, 0) })
+      addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+      addView(sk.icon(R.drawable.ic_chevron, T.text3, 20))
+      setOnClickListener { onClick() }
+    }
 
   // ---------- navigation ----------
   private fun show(i: Int) {
     tab = i
     home.visibility = if (i == 0) View.VISIBLE else View.GONE
-    browserPane.visibility = if (i == 1) View.VISIBLE else View.GONE
+    subsPane.visibility = if (i == 1) View.VISIBLE else View.GONE
     dlPane.visibility = if (i == 2) View.VISIBLE else View.GONE
-    setPane.visibility = if (i == 3) View.VISIBLE else View.GONE
-    filesPane.visibility = if (i == 4) View.VISIBLE else View.GONE
+    filesPane.visibility = if (i == 3) View.VISIBLE else View.GONE
+    morePane.visibility = if (i == 4) View.VISIBLE else View.GONE
+    browserPane.visibility = if (i == 5) View.VISIBLE else View.GONE
+    setPane.visibility = if (i == 6) View.VISIBLE else View.GONE
     refresh()
   }
-  private fun openBrowser(u: String) { show(1); try { web.loadUrl(u) } catch (e: Exception) { try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(u))) } catch (_: Exception) {} } }
+  private fun openBrowser(u: String) { show(5); try { web.loadUrl(u) } catch (e: Exception) { try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(u))) } catch (_: Exception) {} } }
   private fun closeBrowser() { show(0) }
 
   override fun onBackPressed() {
-    if (tab == 1) { if (web.canGoBack()) web.goBack() else closeBrowser() }
+    if (tab == 5) { if (web.canGoBack()) web.goBack() else closeBrowser() }
     else if (tab != 0) show(0) else super.onBackPressed()
   }
 
@@ -460,7 +776,7 @@ class Main : Activity() {
     val us = urlRe.findAll(t).map { it.value }.toList()
     if (us.size > 1) { searchBox.setText(""); enqueueMany(us) }
     else if (us.size == 1) { sheet(us[0], us[0]); searchBox.setText("") }
-    else openBrowser("https://m.youtube.com/results?search_query=" + Uri.encode(t))
+    else search(src, t)
   }
 
   /** Queues several links at once using the saved quality settings. */
@@ -479,14 +795,14 @@ class Main : Activity() {
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(8)); layoutDirection = View.LAYOUT_DIRECTION_RTL }
     col.addView(TextView(this).apply { text = title; maxLines = 2; setTypeface(null, Typeface.BOLD); textDirection = View.TEXT_DIRECTION_ANY_RTL })
 
-    col.addView(TextView(this).apply { text = "الجودة"; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(10), 0, 0) })
+    col.addView(TextView(this).apply { text = "الجودة"; textSize = 12f; setTextColor(T.text3); setPadding(0, dp(10), 0, 0) })
     val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
     val opts = if (full) listOf("أفضل جودة", "1080", "720", "480", "صوت فقط") else listOf("أفضل جودة", "1080 (لو متاحة جاهزة)", "720", "480", "صوت فقط")
     val saved = p.getInt("mode", 0)
     opts.forEachIndexed { i, s -> group.addView(RadioButton(this).apply { text = s; id = 100 + i; isChecked = (i == saved); buttonTintList = ColorStateList.valueOf(red) }) }
     col.addView(group)
 
-    col.addView(TextView(this).apply { text = "صيغة الصوت (لما تختار «صوت فقط»)"; textSize = 12f; setTextColor(Color.GRAY); setPadding(0, dp(8), 0, 0) })
+    col.addView(TextView(this).apply { text = "صيغة الصوت (لما تختار «صوت فقط»)"; textSize = 12f; setTextColor(T.text3); setPadding(0, dp(8), 0, 0) })
     val fmt = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
     val afmtSaved = p.getString("afmt", "mp3") ?: "mp3"
     listOf("MP3" to "mp3", "M4A" to "m4a").forEachIndexed { i, pair ->
@@ -512,7 +828,7 @@ class Main : Activity() {
 
     val d = AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(col) }).setPositiveButton("تحميل", null).setNegativeButton("إلغاء", null).create()
     d.setOnShowListener {
-      d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(red); d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Color.GRAY)
+      d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(red); d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(T.text3)
       d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
         if (Core.wifiOnlyBlocked(this)) { Toast.makeText(this, "وضع «واي فاي فقط» شغال وانت على بيانات الموبايل. افتح الواي فاي الأول أو طفّي الوضع من الإعدادات.", Toast.LENGTH_LONG).show(); return@setOnClickListener }
         val mode = (group.checkedRadioButtonId - 100).coerceIn(0, 4)
@@ -531,7 +847,7 @@ class Main : Activity() {
   override fun onPause() { super.onPause(); Core.listener = null }
   override fun onNewIntent(i: Intent) {
     super.onNewIntent(i); handleIntent(i); if (i.getIntExtra("tab", 0) == 1) show(2)
-    when (i.getStringExtra("shortcut")) { "paste" -> window.decorView.post { pasteFromClipboard() }; "files" -> show(4); "dl" -> show(2) }
+    when (i.getStringExtra("shortcut")) { "paste" -> window.decorView.post { pasteFromClipboard() }; "files" -> show(3); "dl" -> show(2) }
   }
 
   override fun onWindowFocusChanged(has: Boolean) {
@@ -592,13 +908,18 @@ class Main : Activity() {
     engCard.text = if (full) "المحرك الكامل مفعّل ✔ (MP3 وجودة 1080/720 بالدمج)" else "النسخة الأساسية شغالة. لتفعيل MP3 وجودة 1080 ثبّت التطبيقين «matube engine 1» و«matube engine 2» من درايف، وبعدين اضغط الزر."
     engBtn.visibility = if (full) View.GONE else View.VISIBLE
     val active = Core.activeCount()
-    (navDl.findViewWithTag<TextView>("t")).text = "التنزيلات" + (if (active > 0) " ($active)" else "")
-    listOf(navHome to 0, navDl to 2, navFiles to 4, navSet to 3).forEach { (v, i) ->
-      val c = if (tab == i || (tab == 1 && i == 0)) red else Color.parseColor("#888888")
-      v.findViewWithTag<ImageView>("i").imageTintList = ColorStateList.valueOf(c)
-      v.findViewWithTag<TextView>("t").apply { setTextColor(c); setTypeface(null, if (c == red) Typeface.BOLD else Typeface.NORMAL) }
+    navDlBadge.text = "التنزيلات" + (if (active > 0) " ($active)" else "")
+    // Bottom bar: the active item gets OpenTubeX's tinted pill behind its icon.
+    listOf(navHome to 0, navSubs to 1, navDl to 2, navFiles to 3, navMore to 4).forEach { (v, i) ->
+      val on = tab == i
+      (v.findViewWithTag<View>("pill")).background = round(if (on) T.primaryDim else Color.TRANSPARENT, 15)
+      v.findViewWithTag<ImageView>("i").imageTintList = ColorStateList.valueOf(if (on) T.accent else T.text2)
+      v.findViewWithTag<TextView>("t").apply {
+        setTextColor(if (on) T.text else T.text3)
+        setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+      }
     }
-    if (tab == 4) { renderFiles(); return }
+    if (tab == 3) { renderFiles(); return }
     if (tab != 2) return
     dlList.removeAllViews()
     val snap = synchronized(Core) { ArrayList(Core.items) }
@@ -622,25 +943,25 @@ class Main : Activity() {
       }
       dlList.addView(wrap, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
     }
-    if (snap.isEmpty()) dlList.addView(TextView(this).apply { text = "مفيش تنزيلات لسه.\nافتح موقع أو الصق رابط وابدأ."; gravity = Gravity.CENTER; setPadding(dp(16), dp(60), dp(16), 0); setTextColor(Color.GRAY) })
+    if (snap.isEmpty()) dlList.addView(TextView(this).apply { text = "مفيش تنزيلات لسه.\nافتح موقع أو الصق رابط وابدأ."; gravity = Gravity.CENTER; setPadding(dp(16), dp(60), dp(16), 0); setTextColor(T.text3) })
     snap.take(100).forEach { dlList.addView(card(it), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }) }
   }
 
   private fun btn(t: String, filled: Boolean, icon: Int = 0, f: () -> Unit) = pill(t, icon, filled, 38, f)
 
   private fun card(it: Item): View {
-    val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = round(Color.WHITE, 14) }
-    c.addView(TextView(this).apply { text = it.title; maxLines = 2; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#222222")) })
+    val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = round(T.card, 14) }
+    c.addView(sk.text(it.title, 14.5f, T.text, bold = true, maxLines = 2))
     val host = Core.hostOf(it.url)
     val afmt = Core.prefs(this).getString("afmt", "mp3") ?: "mp3"
     c.addView(TextView(this).apply {
       text = (if (host.isEmpty()) "" else host + " • ") + Core.modeLabel(it.mode, Core.engineInstalled(this@Main), afmt) +
         (if (it.playlist) " • قائمة" else "") + (if (it.sub.isNotEmpty()) " • " + it.sub else "")
-      textSize = 11f; setTextColor(Color.GRAY); setPadding(0, dp(2), 0, 0)
+      textSize = 11f; setTextColor(T.text3); setPadding(0, dp(2), 0, 0)
     })
     fun row(vararg bs: View) = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; bs.forEach { b -> addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(8), dp(3), 0) }) } }
     when (it.state) {
-      "queued" -> { c.addView(TextView(this).apply { text = "في الانتظار..."; setTextColor(Color.GRAY) }); c.addView(row(btn("إلغاء", false, R.drawable.ic_cancel) { Core.cancel(it) })) }
+      "queued" -> { c.addView(TextView(this).apply { text = "في الانتظار..."; setTextColor(T.text3) }); c.addView(row(btn("إلغاء", false, R.drawable.ic_cancel) { Core.cancel(it) })) }
       "paused" -> {
         c.addView(TextView(this).apply { text = "متوقف — تقدر تكمّل من حيث وقف من غير ما ينزل من الأول."; setTextColor(dark); textSize = 12f })
         c.addView(row(btn("استكمال", true, R.drawable.ic_play) { Core.resumeAll(this@Main) }, btn("حذف", false, R.drawable.ic_delete) { Core.delete(this@Main, it, false) }))
@@ -658,7 +979,7 @@ class Main : Activity() {
       else -> {
         c.addView(TextView(this).apply { text = (if (it.state == "canceled") "اتلغى" else "فشل: " + it.error); setTextColor(dark); textSize = 12f })
         if (it.state != "canceled" && Core.needsEngineUpdate(it.error)) {
-          c.addView(row(btn("تحديث المحرك", true, R.drawable.ic_refresh) { Core.updateNow(); refresh() }, btn("فتح الإعدادات", false, R.drawable.ic_tune) { show(3) }))
+          c.addView(row(btn("تحديث المحرك", true, R.drawable.ic_refresh) { Core.updateNow(); refresh() }, btn("فتح الإعدادات", false, R.drawable.ic_tune) { show(6) }))
         }
         c.addView(row(btn("إعادة", true, R.drawable.ic_retry) { Core.delete(this@Main, it, false); Core.enqueue(this@Main, listOf(it.url), it.mode, it.playlist) }, btn("حذف", false, R.drawable.ic_delete) { Core.delete(this@Main, it, false) }))
       }

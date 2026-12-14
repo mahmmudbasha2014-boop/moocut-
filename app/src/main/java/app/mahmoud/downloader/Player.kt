@@ -21,6 +21,7 @@ import android.widget.VideoView
 
 /** Plays a downloaded file with the app's own controls: seek, +/-10s and playback speed. */
 class Player : Activity() {
+  private val sk by lazy { Skin(this) }
   private var vv: VideoView? = null
   private var mp: android.media.MediaPlayer? = null
   private var bar: SeekBar? = null
@@ -55,6 +56,20 @@ class Player : Activity() {
     layoutParams = LinearLayout.LayoutParams(dp(w), dp(44)).apply { setMargins(dp(4), 0, dp(4), 0) }
   }
 
+
+  private fun roundCtl(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+    text = label
+    textSize = 14f
+    setTextColor(T.text)
+    gravity = Gravity.CENTER
+    setTypeface(null, android.graphics.Typeface.BOLD)
+    textDirection = View.TEXT_DIRECTION_LTR
+    background = round(T.card2, 19)
+    isClickable = true
+    setOnClickListener { onClick() }
+    layoutParams = LinearLayout.LayoutParams(dp(58), dp(38))
+  }
+
   private fun fmt(ms: Int): String {
     val s = ms / 1000
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
@@ -64,45 +79,76 @@ class Player : Activity() {
     super.onCreate(b)
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     window.statusBarColor = Color.BLACK
-    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+    setTheme(android.R.style.Theme_Material_NoActionBar)
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(T.bg) }
 
-    val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(6)) }
-    top.addView(TextView(this).apply {
-      text = intent.getStringExtra("title") ?: ""
-      setTextColor(Color.WHITE)
-      textSize = 14f
-      maxLines = 2
-      setPadding(0, 0, dp(10), 0)
-    }, LinearLayout.LayoutParams(0, -2, 1f))
-    top.addView(TextView(this).apply {
-      text = "✕"; setTextColor(Color.WHITE); textSize = 18f; gravity = Gravity.CENTER
-      isClickable = true
-      setOnClickListener { finish() }
-      layoutParams = LinearLayout.LayoutParams(dp(44), dp(40))
-    })
-    root.addView(top)
-
-    val frame = FrameLayout(this)
+    // Video sits at the top like OpenTubeX's watch page, then everything else scrolls under it.
+    val videoBox = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
     vv = VideoView(this)
-    frame.addView(vv, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-    root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+    videoBox.addView(vv, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+    val bigPlay = TextView(this).apply {
+      text = "▶"; textSize = 26f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+      background = round(Color.parseColor("#66000000"), 30)
+      isClickable = true
+      setOnClickListener { toggle() }
+    }
+    videoBox.addView(bigPlay, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER))
+    videoBox.setOnClickListener { toggle() }
+    val videoH = (resources.displayMetrics.widthPixels * 9) / 16
+    root.addView(videoBox, LinearLayout.LayoutParams(-1, videoH))
 
-    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(6), dp(10), dp(14)) }
-    bar = SeekBar(this).apply { max = 1000; progressTintList = ColorStateList.valueOf(Color.parseColor("#FF5252")); thumbTintList = ColorStateList.valueOf(Color.parseColor("#FF5252")) }
-    panel.addView(bar, LinearLayout.LayoutParams(-1, -2))
-    timeTxt = TextView(this).apply { text = "0:00 / 0:00"; setTextColor(Color.parseColor("#CCCCCC")); textSize = 12f; gravity = Gravity.CENTER }
-    panel.addView(timeTxt)
-    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
-    row.addView(ctl("−10", 60) { seekBy(-10000) })
-    val pb = ctl("▶", 70) { toggle() }
+    val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(12)) }
+    body.addView(sk.text(intent.getStringExtra("title") ?: "", 18f, T.text, bold = true, maxLines = 3))
+    val metaRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(4)) }
+    metaRow.addView(sk.icon(R.drawable.ic_play, T.text3, 15).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(5) })
+    metaRow.addView(sk.text("تشغيل محلي • من غير إنترنت", 12.5f, T.text3))
+    body.addView(metaRow)
+
+    val timePill = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0) }
+    timeTxt = sk.text("0:00 / 0:00", 12f, T.text2)
+    timePill.addView(TextView(this).apply {
+      text = "0:00 / 0:00"; textSize = 12f; setTextColor(T.text)
+      setPadding(dp(12), dp(6), dp(12), dp(6)); background = round(T.card2, 14)
+    })
+    timeTxt = timePill.getChildAt(0) as TextView
+    body.addView(timePill)
+
+    bar = SeekBar(this).apply {
+      max = 1000
+      progressTintList = ColorStateList.valueOf(T.accent)
+      progressBackgroundTintList = ColorStateList.valueOf(T.active)
+      thumbTintList = ColorStateList.valueOf(T.accent)
+      setPadding(0, dp(6), 0, 0)
+    }
+    body.addView(bar, LinearLayout.LayoutParams(-1, -2))
+
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(6)) }
+    row.addView(roundCtl("−10") { seekBy(-10000) })
+    val pb = TextView(this).apply {
+      text = "▶"; textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+      background = round(T.primary, 28); isClickable = true
+      setOnClickListener { toggle() }
+      layoutParams = LinearLayout.LayoutParams(dp(56), dp(56)).apply { setMargins(dp(10), 0, dp(10), 0) }
+    }
     playBtn = pb
     row.addView(pb)
-    row.addView(ctl("+10", 60) { seekBy(10000) })
-    val sb = ctl("×1", 70) { cycleSpeed() }
+    row.addView(roundCtl("+10") { seekBy(10000) })
+    val sb = TextView(this).apply {
+      text = "×1"; textSize = 14f; setTextColor(T.text); gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD)
+      background = round(T.card2, 18); isClickable = true
+      setOnClickListener { cycleSpeed() }
+      layoutParams = LinearLayout.LayoutParams(dp(52), dp(38)).apply { setMargins(dp(10), 0, 0, 0) }
+    }
     speedBtn = sb
     row.addView(sb)
-    panel.addView(row)
-    root.addView(panel)
+    row.addView(TextView(this).apply {
+      text = "✕"; textSize = 16f; setTextColor(T.text2); gravity = Gravity.CENTER
+      background = round(T.card2, 18); isClickable = true
+      setOnClickListener { finish() }
+      layoutParams = LinearLayout.LayoutParams(dp(52), dp(38)).apply { setMargins(dp(10), 0, 0, 0) }
+    })
+    body.addView(row)
+    root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
 
     setContentView(root)
 
