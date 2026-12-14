@@ -57,7 +57,7 @@ class ShotTest {
     val m = Main::class.java.getDeclaredMethod("sheet", String::class.java, String::class.java)
     m.isAccessible = true
     m.invoke(a, "https://www.youtube.com/watch?v=abc123", "الترند بالأرقام — قرار الفايدة ١٧ ديسمبر")
-    val d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+    val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
     if (d != null) {
       val v = d.window!!.decorView
       v.measure(View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.AT_MOST))

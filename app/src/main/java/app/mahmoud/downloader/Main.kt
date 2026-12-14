@@ -791,53 +791,66 @@ class Main : Activity() {
   private fun sheet(url: String, title: String) {
     val p = Core.prefs(this)
     val full = Core.engineInstalled(this)
-    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(8)); layoutDirection = View.LAYOUT_DIRECTION_RTL }
-    col.addView(TextView(this).apply { text = title; maxLines = 2; setTypeface(null, Typeface.BOLD); textDirection = View.TEXT_DIRECTION_ANY_RTL })
+    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(8)); layoutDirection = View.LAYOUT_DIRECTION_RTL; setBackgroundColor(T.card) }
+    col.addView(sk.text(title, 16f, T.text, bold = true, maxLines = 2))
 
     col.addView(TextView(this).apply { text = "الجودة"; textSize = 12f; setTextColor(T.text3); setPadding(0, dp(10), 0, 0) })
     val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
     val opts = if (full) listOf("أفضل جودة", "1080", "720", "480", "صوت فقط") else listOf("أفضل جودة", "1080 (لو متاحة جاهزة)", "720", "480", "صوت فقط")
     val saved = p.getInt("mode", 0)
-    opts.forEachIndexed { i, s -> group.addView(RadioButton(this).apply { text = s; id = 100 + i; isChecked = (i == saved); buttonTintList = ColorStateList.valueOf(red) }) }
+    opts.forEachIndexed { i, s -> group.addView(RadioButton(this).apply { text = s; id = 100 + i; isChecked = (i == saved); setTextColor(T.text); buttonTintList = ColorStateList.valueOf(T.accent) }) }
     col.addView(group)
 
     col.addView(TextView(this).apply { text = "صيغة الصوت (لما تختار «صوت فقط»)"; textSize = 12f; setTextColor(T.text3); setPadding(0, dp(8), 0, 0) })
     val fmt = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
     val afmtSaved = p.getString("afmt", "mp3") ?: "mp3"
     listOf("MP3" to "mp3", "M4A" to "m4a").forEachIndexed { i, pair ->
-      fmt.addView(RadioButton(this).apply { text = pair.first; id = 200 + i; isChecked = (pair.second == afmtSaved); buttonTintList = ColorStateList.valueOf(red) })
+      fmt.addView(RadioButton(this).apply { text = pair.first; id = 200 + i; isChecked = (pair.second == afmtSaved); setTextColor(T.text); buttonTintList = ColorStateList.valueOf(T.accent) })
     }
     col.addView(fmt)
 
-    val pl = CheckBox(this).apply { text = "قائمة تشغيل أو قناة (حمّل اللي فيها)"; isChecked = p.getBoolean("pl", false); buttonTintList = ColorStateList.valueOf(red) }
+    val pl = CheckBox(this).apply { text = "قائمة تشغيل أو قناة (حمّل اللي فيها)"; isChecked = p.getBoolean("pl", false); setTextColor(T.text); buttonTintList = ColorStateList.valueOf(T.accent) }
     col.addView(pl)
-    val lim = Spinner(this).apply {
-      adapter = ArrayAdapter(this@Main, android.R.layout.simple_spinner_dropdown_item, listOf("كل عناصر القائمة", "أول 5 عناصر", "أول 10 عناصر", "أول 20 عنصر"))
-      setSelection(when (p.getInt("plimit", 0)) { 5 -> 1; 10 -> 2; 20 -> 3; else -> 0 })
-      visibility = if (pl.isChecked) View.VISIBLE else View.GONE
+    var plimit = p.getInt("plimit", 0)
+    fun limitLabel(v: Int) = when (v) { 5 -> "أول 5 عناصر"; 10 -> "أول 10 عناصر"; 20 -> "أول 20 عنصر"; else -> "كل عناصر القائمة" }
+    val lim = pill(limitLabel(plimit), 0, false, 40) {
+      plimit = when (plimit) { 0 -> 5; 5 -> 10; 10 -> 20; else -> 0 }
+      (col.getChildAt(col.childCount - 1) as? LinearLayout)?.let { l ->
+        ((l.getChildAt(0) as? LinearLayout)?.getChildAt(1) as? TextView)?.text = limitLabel(plimit)
+      }
     }
+    lim.visibility = if (pl.isChecked) View.VISIBLE else View.GONE
     pl.setOnCheckedChangeListener { _, on -> lim.visibility = if (on) View.VISIBLE else View.GONE }
-    col.addView(lim, LinearLayout.LayoutParams(-1, -2))
+    col.addView(lim, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6) })
 
     val subs = CheckBox(this).apply {
       text = if (full) "تحميل الترجمة إن وجدت (عربي/إنجليزي)" else "تحميل الترجمة (بيحتاج المحرك الكامل)"
-      isChecked = p.getBoolean("subs", false); buttonTintList = ColorStateList.valueOf(red)
+      isChecked = p.getBoolean("subs", false); setTextColor(T.text); buttonTintList = ColorStateList.valueOf(T.accent)
     }
     col.addView(subs)
 
-    val d = AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(col) }).setPositiveButton("تحميل", null).setNegativeButton("إلغاء", null).create()
-    d.setOnShowListener {
-      d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(red); d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(T.text3)
-      d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-        if (Core.wifiOnlyBlocked(this)) { Toast.makeText(this, "وضع «واي فاي فقط» شغال وانت على بيانات الموبايل. افتح الواي فاي الأول أو طفّي الوضع من الإعدادات.", Toast.LENGTH_LONG).show(); return@setOnClickListener }
-        val mode = (group.checkedRadioButtonId - 100).coerceIn(0, 4)
-        val af = if (fmt.checkedRadioButtonId == 201) "m4a" else "mp3"
-        val limV = when (lim.selectedItemPosition) { 1 -> 5; 2 -> 10; 3 -> 20; else -> 0 }
-        p.edit().putInt("mode", mode).putBoolean("pl", pl.isChecked).putString("afmt", af).putInt("plimit", limV).putBoolean("subs", subs.isChecked).apply()
-        val skipped = Core.enqueue(this, listOf(url), mode, pl.isChecked)
-        d.dismiss(); Toast.makeText(this, if (skipped > 0) "الرابط ده بيتحمل أصلًا دلوقتي" else "اتضاف للتحميل", Toast.LENGTH_SHORT).show(); show(2)
+    val d = android.app.Dialog(this)
+    // Own buttons instead of the platform's, so the whole sheet stays on the dark theme.
+    val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(20), dp(6), dp(20), dp(18)) }
+    btnRow.addView(pill("تحميل", R.drawable.ic_download, true, 46) {
+      if (Core.wifiOnlyBlocked(this)) {
+        Toast.makeText(this, "وضع «واي فاي فقط» شغال وانت على بيانات الموبايل. افتح الواي فاي الأول أو طفّي الوضع من الإعدادات.", Toast.LENGTH_LONG).show()
+        return@pill
       }
-    }
+      val mode = (group.checkedRadioButtonId - 100).coerceIn(0, 4)
+      val af = if (fmt.checkedRadioButtonId == 201) "m4a" else "mp3"
+      p.edit().putInt("mode", mode).putBoolean("pl", pl.isChecked).putString("afmt", af).putInt("plimit", plimit).putBoolean("subs", subs.isChecked).apply()
+      val skipped = Core.enqueue(this, listOf(url), mode, pl.isChecked)
+      d.dismiss()
+      Toast.makeText(this, if (skipped > 0) "الرابط ده بيتحمل أصلًا دلوقتي" else "اتضاف للتحميل", Toast.LENGTH_SHORT).show()
+      show(2)
+    }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) })
+    btnRow.addView(pill("إلغاء", 0, false, 46) { d.dismiss() }, LinearLayout.LayoutParams(0, dp(46), 1f))
+    col.addView(btnRow, LinearLayout.LayoutParams(-1, -2))
+    val sc = ScrollView(this).apply { addView(col) }
+    sc.setBackgroundColor(T.card)
+    d.setContentView(sc)
+    d.window?.setBackgroundDrawable(round(T.card, 20))
     d.show()
   }
 
