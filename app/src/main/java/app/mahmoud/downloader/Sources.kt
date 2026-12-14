@@ -207,11 +207,14 @@ object Sources {
   }
 
   /** Reads an RSS or Atom feed into entries (audio enclosures first, then videos). */
-  fun feed(url: String): Pair<String, List<Entry>> {
-    val xml = http(url)
+  fun feed(url: String): Pair<String, List<Entry>> = parseFeed(http(url))
+
+  /** Pure RSS/Atom parsing, split out so it can be tested without the network. */
+  fun parseFeed(xml: String): Pair<String, List<Entry>> {
     val parser = android.util.Xml.newPullParser()
+    try { parser.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_NAMESPACES, false) } catch (_: Throwable) {}
     parser.setInput(xml.reader())
-    var title = ""
+    var feedTitle = ""
     var feedThumb = ""
     val out = ArrayList<Entry>()
     var inItem = false
@@ -221,24 +224,24 @@ object Sources {
     var eDur = ""
     var eEnclosure = ""
     var eThumb = ""
-    var depth = 0
+    var current = ""
     var ev = parser.eventType
     while (ev != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-      val name = (parser.name ?: "").substringAfter(':').lowercase()
+      val raw = parser.name ?: ""
+      val tag = raw.substringAfter(':').lowercase()
       when (ev) {
         org.xmlpull.v1.XmlPullParser.START_TAG -> {
-          depth++
-          when (name) {
+          current = tag
+          when (tag) {
             "item", "entry" -> { inItem = true; eTitle = ""; eLink = ""; eDate = ""; eDur = ""; eEnclosure = ""; eThumb = "" }
-            "enclosure" -> eEnclosure = parser.getAttributeValue(null, "url").orEmpty()
+            "enclosure" -> if (eEnclosure.isBlank()) eEnclosure = parser.getAttributeValue(null, "url").orEmpty()
             "link" -> {
               val href = parser.getAttributeValue(null, "href")
-              if (href != null && eLink.isBlank()) eLink = href
+              if (!href.isNullOrBlank() && eLink.isBlank()) eLink = href
             }
-            "image" -> {
-              val href = parser.getAttributeValue(null, "href")
-              if (href != null && feedThumb.isBlank()) feedThumb = href
-              else if (parser.getAttributeValue(null, "url") != null && feedThumb.isBlank()) feedThumb = parser.getAttributeValue(null, "url").orEmpty()
+            "image" -> if (feedThumb.isBlank()) {
+              feedThumb = parser.getAttributeValue(null, "href")
+                ?: parser.getAttributeValue(null, "url").orEmpty()
             }
             "thumbnail" -> if (eThumb.isBlank()) eThumb = parser.getAttributeValue(null, "url").orEmpty()
           }
@@ -246,18 +249,18 @@ object Sources {
         org.xmlpull.v1.XmlPullParser.TEXT -> {
           val t = parser.text?.trim().orEmpty()
           if (t.isNotEmpty()) {
-            if (!inItem) { if (name == "title" && title.isBlank()) title = t }
-            else when (name) {
+            if (!inItem) {
+              if (current == "title" && feedTitle.isBlank()) feedTitle = t
+            } else when (current) {
               "title" -> if (eTitle.isBlank()) eTitle = t
               "pubdate", "published", "updated" -> if (eDate.isBlank()) eDate = t
               "duration" -> if (eDur.isBlank()) eDur = t
-              "link" -> if (eLink.isBlank()) eLink = t
+              "link" -> if (eLink.isBlank() && t.startsWith("http")) eLink = t
             }
           }
         }
         org.xmlpull.v1.XmlPullParser.END_TAG -> {
-          depth--
-          if (name == "item" || name == "entry") {
+          if (tag == "item" || tag == "entry") {
             inItem = false
             val play = eEnclosure.ifBlank { eLink }
             if (play.isNotBlank()) {
@@ -266,17 +269,18 @@ object Sources {
                 url = play,
                 thumb = eThumb.ifBlank { feedThumb },
                 duration = eDur,
-                channel = title,
+                channel = feedTitle,
                 source = RSS,
                 date = eDate
               ))
             }
           }
+          current = ""
         }
       }
       ev = parser.next()
     }
-    return Pair(title.ifBlank { "فيد" }, out)
+    return Pair(feedTitle.ifBlank { "فيد" }, out)
   }
 
   fun secs(d: Double): String {
