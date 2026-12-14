@@ -36,7 +36,7 @@ class Main : Activity() {
   private var results: List<Entry> = emptyList()
   private var searching = false
   private val found = HashMap<String, List<Entry>>()
-  private var discovering = false
+  private val inflight = HashSet<String>()
   private lateinit var homeBody: LinearLayout
   private lateinit var subsBody: LinearLayout
   private lateinit var moreBody: LinearLayout
@@ -198,7 +198,7 @@ class Main : Activity() {
       else -> found[src] ?: emptyList()
     }
 
-    if (searching || (discovering && list.isEmpty())) {
+    if (searching || (inflight.contains(src) && list.isEmpty())) {
       homeBody.addView(sk.text("بجيب اللي على " + Sources.label(src) + "…", 14f, T.text3).apply { setPadding(dp(18), dp(20), dp(18), 0) })
       return
     }
@@ -253,12 +253,12 @@ class Main : Activity() {
 
   /** Loads what the source shows by default, off the UI thread. */
   private fun discover(source: String) {
-    if (discovering) return
-    discovering = true
+    if (inflight.contains(source) || found.containsKey(source)) return
+    inflight.add(source)
     Thread {
       val r = try { Sources.discover(source) } catch (_: Throwable) { emptyList<Entry>() }
       runOnUiThread {
-        discovering = false
+        inflight.remove(source)
         found[source] = r
         if (src == source && results.isEmpty()) renderHome()
       }
