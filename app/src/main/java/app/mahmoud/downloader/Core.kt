@@ -210,7 +210,11 @@ object Core {
           } catch (e: Throwable) { engineStatus = "المحرك جاهز (التحديث التلقائي فشل، هيجرب تاني بعدين)" }
           changed()
         }
-      } catch (e: Throwable) { engineStatus = "فشل تجهيز المحرك: " + (e.message ?: e.javaClass.simpleName) + ". اقفل التطبيق وافتحه تاني، ولو مستمرة اضغط «تحديث المحرك»."; changed() }
+      } catch (e: Throwable) {
+        android.util.Log.e("matube", "engine init failed", e)
+        engineStatus = "المحرك محتاج تحديث — اضغط «تحديث المحرك»."
+        changed()
+      }
     }
   }
 
@@ -229,7 +233,8 @@ object Core {
           else -> "نتيجة التحديث: $r"
         }
       } catch (e: Throwable) {
-        engineStatus = "فشل التحديث: " + (e.message ?: e.javaClass.simpleName) + " • النسخة الحالية: " + engineVersion.ifBlank { "غير معروفة" }
+        android.util.Log.e("matube", "engine update failed", e)
+        engineStatus = "مقدرتش أحدّث المحرك — اتأكد من النت وجرّب تاني."
       }
       changed()
     }
