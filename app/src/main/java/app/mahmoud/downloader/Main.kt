@@ -675,9 +675,8 @@ class Main : Activity() {
       col.addView(sk.text(title, 15f, T.text, bold = true))
       col.addView(sk.text(sub, 12.5f, T.text3).apply { setPadding(0, dp(3), 0, 0) })
       addView(col, LinearLayout.LayoutParams(0, -2, 1f))
-      addView(Switch(this@Main).apply {
-        isChecked = Core.prefs(this@Main).getBoolean(key, def)
-        setOnCheckedChangeListener { _, on -> Core.prefs(this@Main).edit().putBoolean(key, on).apply() }
+      addView(sk.switch(Core.prefs(this@Main).getBoolean(key, def)) { on ->
+        Core.prefs(this@Main).edit().putBoolean(key, on).apply()
       })
     }
 

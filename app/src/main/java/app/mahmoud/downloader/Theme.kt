@@ -141,6 +141,19 @@ class Skin(val c: Context) {
     layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(2); bottomMargin = dp(2) }
   }
 
+
+  /** Accent-tinted switch, matching OpenTubeX's toggle. */
+  fun switch(on: Boolean, onChange: (Boolean) -> Unit): android.widget.Switch {
+    val track = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(T.primary, T.active))
+    val thumb = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.WHITE, T.text3))
+    return android.widget.Switch(c).apply {
+      isChecked = on
+      trackTintList = track
+      thumbTintList = thumb
+      setOnCheckedChangeListener { _, v -> onChange(v) }
+    }
+  }
+
   fun hscroll(): android.widget.HorizontalScrollView = android.widget.HorizontalScrollView(c).apply {
     isHorizontalScrollBarEnabled = false
     layoutParams = LinearLayout.LayoutParams(-1, -2)
