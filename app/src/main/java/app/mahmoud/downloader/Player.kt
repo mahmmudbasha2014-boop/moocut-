@@ -1,6 +1,7 @@
 package app.mahmoud.downloader
 
 import android.app.Activity
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -148,6 +149,32 @@ class Player : Activity() {
       layoutParams = LinearLayout.LayoutParams(dp(52), dp(38)).apply { setMargins(dp(10), 0, 0, 0) }
     })
     body.addView(row)
+
+    // Action row under the info, like OpenTubeX's watch page: quiet icon buttons on a card.
+    val actions = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      background = round(T.card, 16)
+      setPadding(dp(10), dp(6), dp(10), dp(6))
+    }
+    fun act(res: Int, label: String, f: () -> Unit) {
+      val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isClickable = true; setPadding(dp(10), dp(8), dp(10), dp(8))
+        setOnClickListener { f() } }
+      c.addView(sk.icon(res, T.text2, 20))
+      c.addView(sk.text(label, 10.5f, T.text3).apply { setPadding(0, dp(4), 0, 0) })
+      actions.addView(c, LinearLayout.LayoutParams(0, -2, 1f))
+    }
+    act(R.drawable.ic_share, "مشاركة") {
+      try {
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("video/*")
+          .putExtra(Intent.EXTRA_STREAM, Uri.parse(intent.getStringExtra("uri"))), "مشاركة"))
+      } catch (_: Exception) {}
+    }
+    act(R.drawable.ic_play, "من الأول") { mp?.seekTo(0); vv?.start() }
+    act(R.drawable.ic_refresh, "سرعة") { cycleSpeed() }
+    act(R.drawable.ic_tune, "إغلاق") { finish() }
+    body.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+
     root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
 
     setContentView(root)
