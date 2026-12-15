@@ -41,3 +41,10 @@ gradle testDebugUnitTest
 - Downloads run through `youtubedl-android` (yt-dlp), except TikTok, which goes through `TikTok.kt` first. MP3 and 1080p merging need the ffmpeg package, which the app imports from the two `matube engine` helper apps.
 - Files are saved through MediaStore into `Movies/matube`, `Music/matube`, `Pictures/matube`.
 - Personal use only.
+
+## Known limits of this build (2.0)
+- Verified by Robolectric rendering and unit tests only. No emulator or phone was available here, so installing over 1.13/1.14 and playing a video from each source are untested.
+- Source search talks to: the bundled yt-dlp engine (YouTube, SoundCloud), Twitch's public web endpoint (channels + top streams), Sepia Search for PeerTube, and the Apple podcast directory. Their responses were checked outside the app, not inside it.
+- A Twitch channel URL is a live page; downloading it with yt-dlp would try to record the live stream. The UI offers the same download action for every source, so this needs a decision before it is used on a live channel.
+- RSS/podcast episodes download through the generic yt-dlp path from the enclosure URL.
+- Downloads themselves are unchanged from 1.13 (same engine, same options).
