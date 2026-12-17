@@ -89,6 +89,8 @@ public class MainActivity extends Activity {
  void commitTrim(){String[] now=new String[]{start.getText().toString(),end.getText().toString()};if(now[0].equals(committed[0])&&now[1].equals(committed[1]))return;undoSt.push(committed);if(undoSt.size()>50)undoSt.removeLast();redoSt.clear();committed=now;updateHistoryButtons();}
  Spinner capPreset,tplPick; Runnable tplApply; TextView[] tplChips=new TextView[8]; CaptionPreview capView; final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
  static final Object[][] FILTERS={{"بدون",1f,1f,1f,0f,0f,0f,0,0},{"أبيض وأسود",1f,1f,1f,0f,0f,0f,1,0},{"دافئ",1.1f,1f,0.88f,0f,0f,0f,0,0},{"بارد",0.9f,1f,1.12f,0f,0f,0f,0,0},{"زاهي",1f,1f,1f,45f,0.1f,0f,0,0},{"ريترو",1.08f,1f,0.85f,-30f,-0.05f,0f,0,0},{"سينمائي",1.05f,1f,0.95f,-10f,0.25f,0f,0,0},{"مشرق",1f,1f,1f,10f,0f,0.12f,0,0},{"درامي",1f,1f,1f,-15f,0.35f,-0.08f,0,0},{"معكوس",1f,1f,1f,0f,0f,0f,0,1}};
+ /** Cover art index per template, so the picture matches the template name. */
+ static final int[] TEMPLATE_COVER={1,2,6,5,4,3};
  static final Object[][] TEMPLATES={{"ريلز",4,4,1},{"سينما",6,2,0},{"ستوري هادئ",2,6,1},{"ريترو",5,10,2},{"نظيف",0,0,0},{"نيون ليلي",8,5,1}}; // name, filter index, caption preset index, aspect index
  Typeface faceFor(String file){Typeface t=faces.get(file);if(t==null){try{t=Typeface.createFromAsset(getAssets(),"fonts/"+file);}catch(Exception e){t=Typeface.DEFAULT;}faces.put(file,t);}return t;}
  void applyTemplate(int n){filter.setSelection((Integer)TEMPLATES[n][1]);capPreset.setSelection((Integer)TEMPLATES[n][2]);ratioSpin.setSelection((Integer)TEMPLATES[n][3]);status.setText("اتطبّق قالب «"+TEMPLATES[n][0]+"»: فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+"، نمط كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+"، وأبعاد جديدة. بيظهر كله في الملف المُصدَّر.");}
@@ -387,7 +389,7 @@ public class MainActivity extends Activity {
   for(int i=0;i<TEMPLATES.length;i+=2){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
    for(int k=0;k<2&&i+k<TEMPLATES.length;k++){final int tn=i+k;
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(tcw,tch);cp.setMargins(dp(6),dp(6),dp(6),dp(6));
-    row.addView(coverCard((String)TEMPLATES[tn][0],"فلتر: "+FILTERS[(Integer)TEMPLATES[tn][1]][0],tn,tcw,tch,"template-card",()->{armTemplate(tn);pickVideo();}),cp);}
+    row.addView(coverCard((String)TEMPLATES[tn][0],"فلتر: "+FILTERS[(Integer)TEMPLATES[tn][1]][0],TEMPLATE_COVER[tn]-1,tcw,tch,"template-card",()->{armTemplate(tn);pickVideo();}),cp);}
    tplCol.addView(row);}
   // --- tab 2: quick-start tools
   ScrollView toolPane=new ScrollView(this);toolPane.setVisibility(View.GONE);paneHost.addView(toolPane,new FrameLayout.LayoutParams(-1,-1));
@@ -856,8 +858,8 @@ public class MainActivity extends Activity {
   if(b!=null){ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setImageBitmap(b);iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(iv,new FrameLayout.LayoutParams(-1,-1));}
   View scrim=new View(this);android.graphics.drawable.GradientDrawable sg2=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xE6000000,0x33000000});scrim.setBackground(sg2);card.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout tx=new LinearLayout(this);tx.setOrientation(LinearLayout.VERTICAL);tx.setPadding(dp(10),dp(6),dp(10),dp(8));
-  TextView n1=text(title,13,Color.WHITE);n1.setTypeface(Typeface.DEFAULT_BOLD);tx.addView(n1);
-  TextView n2=text(sub,10,0xffD6DEE8);n2.setMaxLines(1);tx.addView(n2);
+  TextView n1=text(title,14,Color.WHITE);n1.setTypeface(Typeface.DEFAULT_BOLD);n1.setShadowLayer(dp(3),0,dp(1),0xCC000000);tx.addView(n1);
+  TextView n2=text(sub,10,0xffE2E8F0);n2.setMaxLines(1);n2.setShadowLayer(dp(2),0,dp(1),0xCC000000);tx.addView(n2);
   FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);card.addView(tx,tp);
   card.setOnClickListener(v->go.run());return card;}
  /** Horizontal ready-template row on the home screen, so the page does not end in empty space. */
@@ -870,7 +872,7 @@ public class MainActivity extends Activity {
   final int cw=dp(128),chh=dp(170);
   for(int n=0;n<TEMPLATES.length&&n<6;n++){final int tn=n;
    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(cw,chh);cp.setMargins(dp(5),0,dp(5),0);
-   row.addView(coverCard((String)TEMPLATES[tn][0],"فلتر: "+FILTERS[(Integer)TEMPLATES[tn][1]][0],tn,cw,chh,"home-template",()->{armTemplate(tn);pickVideo();}),cp);}
+   row.addView(coverCard((String)TEMPLATES[tn][0],"فلتر: "+FILTERS[(Integer)TEMPLATES[tn][1]][0],TEMPLATE_COVER[tn]-1,cw,chh,"home-template",()->{armTemplate(tn);pickVideo();}),cp);}
   hs.addView(row);parent.addView(hs,new LinearLayout.LayoutParams(-1,-2));
  }
  private View tileCard(String title,String sub,int[] cols,int cw,int glyph,Runnable go){
