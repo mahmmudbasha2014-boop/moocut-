@@ -82,13 +82,13 @@ public class MainActivity extends Activity {
   cm[4]=m[12]*255f;cm[9]=m[13]*255f;cm[14]=m[14]*255f;cm[19]=0f;
   thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(cm)));
  }
- private void showFrame(long ms){final Uri u=source;if(u==null)return;final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>720){b=android.graphics.Bitmap.createScaledBitmap(b,720,Math.max(1,b.getHeight()*720/b.getWidth()),true);}}catch(Exception e){frameRet=null;frameRetUri=null;}final android.graphics.Bitmap f=b;if(f==null&&seq==frameSeq.get()){runOnUiThread(()->{if(!isDestroyed()&&source==u&&!previewing)status.setText("مش قادر أجيب صورة من الفيديو ده على الموبايل. التايم لاين والقص ممكن ما يظهروش صح.");});}if(f==null||seq!=frameSeq.get())return;runOnUiThread(()->{if(!isDestroyed()&&source==u){previewFrame=f;thumb.setImageBitmap(f);applyPreviewColor();refreshCaptionPreview();}});});}
+ private void showFrame(long ms){final Uri u=source;if(u==null)return;final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>720){b=android.graphics.Bitmap.createScaledBitmap(b,720,Math.max(1,b.getHeight()*720/b.getWidth()),true);}}catch(Exception e){frameRet=null;frameRetUri=null;}final android.graphics.Bitmap f=b;if(f==null&&seq==frameSeq.get()){runOnUiThread(()->{if(!isDestroyed()&&source==u&&!previewing)status.setText("مش قادر أجيب صورة من الفيديو ده على الموبايل. التايم لاين والقص ممكن ما يظهروش صح.");});}if(f==null||seq!=frameSeq.get())return;runOnUiThread(()->{if(!isDestroyed()&&source==u){previewFrame=f;thumb.setImageBitmap(f);applyPreviewColor();refreshCaptionPreview();refreshFilterCardFrames();}});});}
  void showEditorForTest(int i){android.graphics.Bitmap[] tb=new android.graphics.Bitmap[10];for(int k=0;k<10;k++){tb[k]=android.graphics.Bitmap.createBitmap(60,120,android.graphics.Bitmap.Config.ARGB_8888);tb[k].eraseColor(Color.rgb(40+k*18,90,160-k*10));}enterEditor();duration=32000;bar.setDuration(32000);bar.setRange(4000,24000);bar.setThumbs(tb);bar.setAudio("music.m4a",12000);bar.setPlayhead(8000);start.setText("4");end.setText("24");timecode.setText(clock(8000)+" / "+clock(32000));status.setText("اسحب المقبضين على الشريط لتحديد الجزء.");holes.clear();holes.add(new long[]{11000,14000});updateHoleUi();titleText.setText("");setReady(true);showPanel(i);}
  private final java.util.ArrayDeque<String[]> undoSt=new java.util.ArrayDeque<>(),redoSt=new java.util.ArrayDeque<>(); private String[] committed=new String[]{"0","0"}; private Button undoBtn,redoBtn;
  void resetHistory(){undoSt.clear();redoSt.clear();committed=new String[]{start.getText().toString(),end.getText().toString()};updateHistoryButtons();}
  void commitTrim(){String[] now=new String[]{start.getText().toString(),end.getText().toString()};if(now[0].equals(committed[0])&&now[1].equals(committed[1]))return;undoSt.push(committed);if(undoSt.size()>50)undoSt.removeLast();redoSt.clear();committed=now;updateHistoryButtons();}
  Spinner capPreset,tplPick; Runnable tplApply; TextView[] tplChips=new TextView[8],filterChips=new TextView[16];
- android.graphics.Bitmap previewFrame; java.util.ArrayList<View> filterCards=new java.util.ArrayList<>(); CaptionPreview capView; final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
+ android.graphics.Bitmap previewFrame; java.util.ArrayList<View> filterCards=new java.util.ArrayList<>(); java.util.ArrayList<ImageView> filterCardIms=new java.util.ArrayList<>(); CaptionPreview capView; final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
  static final Object[][] FILTERS={{"بدون",1f,1f,1f,0f,0f,0f,0,0},{"أبيض وأسود",1f,1f,1f,0f,0f,0f,1,0},{"دافئ",1.1f,1f,0.88f,0f,0f,0f,0,0},{"بارد",0.9f,1f,1.12f,0f,0f,0f,0,0},{"زاهي",1f,1f,1f,45f,0.1f,0f,0,0},{"ريترو",1.08f,1f,0.85f,-30f,-0.05f,0f,0,0},{"سينمائي",1.05f,1f,0.95f,-10f,0.25f,0f,0,0},{"مشرق",1f,1f,1f,10f,0f,0.12f,0,0},{"درامي",1f,1f,1f,-15f,0.35f,-0.08f,0,0},{"معكوس",1f,1f,1f,0f,0f,0f,0,1}};
  /** Cover art index per template, so the picture matches the template name. */
  static final int[] TEMPLATE_COVER={1,2,6,5,4,3};
@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
   hs.addView(row);box.addView(hs,new LinearLayout.LayoutParams(-1,-2));}
  /** One card per colour filter, each showing the current frame through that filter, like CapCut. */
  private void buildFilterPreviewRow(LinearLayout box){
-  filterCards.clear();
+  filterCards.clear();filterCardIms.clear();
   HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);
   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(0,dp(4),0,dp(8));
   final int cw=dp(84),chh=dp(112);
@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
    ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
    android.graphics.Bitmap base=previewFrame!=null?previewFrame:placeholderFrame();
    iv.setImageBitmap(base);iv.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrixForFilter(i)));
-   card.addView(iv,new FrameLayout.LayoutParams(-1,-1));
+   card.addView(iv,new FrameLayout.LayoutParams(-1,-1));filterCardIms.add(iv);
    View scrim=new View(this);scrim.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xD9000000,0x22000000}));card.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
    TextView nm=text((String)FILTERS[i][0],10,Color.WHITE);nm.setGravity(Gravity.CENTER);nm.setShadowLayer(dp(2),0,dp(1),0xCC000000);card.addView(nm,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
    card.setOnClickListener(v->{filter.setSelection(fi);applyFilterPreview();updateFilterCardSelection();if(!exporting&&!saving)discardOutput();status.setText("الفلتر: "+FILTERS[fi][0]+". المعاينة تقريبية والتصدير أدق.");});
@@ -147,6 +147,7 @@ public class MainActivity extends Activity {
  /** A neutral frame for the filter cards before a video is picked. */
  private android.graphics.Bitmap placeholderFrame(){android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(96,128,android.graphics.Bitmap.Config.ARGB_8888);android.graphics.Canvas c=new android.graphics.Canvas(b);android.graphics.Paint p=new android.graphics.Paint();p.setShader(new android.graphics.LinearGradient(0,0,96,128,new int[]{0xff2A3A4A,0xff7C8CA0,0xffD7E3EE},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(0,0,96,128,p);return b;}
  /** Cyan outline on the chosen filter card. */
+ void refreshFilterCardFrames(){if(previewFrame==null||filterCardIms.isEmpty())return;for(int i=0;i<filterCardIms.size();i++){ImageView iv=filterCardIms.get(i);iv.setImageBitmap(previewFrame);iv.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrixForFilter(i)));}}
  void updateFilterCardSelection(){
   int sel=filter==null?0:filter.getSelectedItemPosition();
   for(int i=0;i<filterCards.size();i++){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(12));g.setColor(i==sel?0xff0E7490:0xff1B2028);if(i==sel)g.setStroke(dp(2),0xff00D8F0);filterCards.get(i).setBackground(g);}}

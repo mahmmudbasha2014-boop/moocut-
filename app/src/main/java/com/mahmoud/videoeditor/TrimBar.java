@@ -42,7 +42,7 @@ public class TrimBar extends View {
  static String ar(String v){if(v==null)return null;StringBuilder b=new StringBuilder(v.length());for(int i=0;i<v.length();i++){char c=v.charAt(i);if(c>='0'&&c<='9')b.append((char)('\u0660'+(c-'0')));else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
  String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;return ar((ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60));}
  // Zoomed all the way out: the whole clip fits the width, like a normal editor timeline. Never wider than 36 px per second.
- private float ppm(){float fit=(getWidth()-24*d)/Math.max(1f,duration);return Math.max(0.004f*d,Math.min(400*d/1000f,fit));}
+ private float ppm(){float fit=(getWidth()-60*d)/Math.max(1f,duration);return Math.max(0.004f*d,Math.min(400*d/1000f,fit));}
  private float left(){return (getWidth()-duration*ppm())/2f;}
  private float x(long ms){return left()+ms*ppm();}
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
@@ -78,9 +78,9 @@ public class TrimBar extends View {
   if(selA!=startMs||selB!=endMs){selA=startMs;selB=endMs;selCache="المختار "+ar(String.format(java.util.Locale.US,"%.1f",(endMs-startMs)/1000.0))+" ث";}
   p.setTextSize(10*d);float sw2=p.measureText(selCache);
   float sx2=getWidth()-sw2-8*d;if(sx2<x0)sx2=x0+4*d;
-  rf.set(sx2-4*d,top+2*d,sx2+sw2+2*d,top+14*d);
+  rf.set(sx2-4*d,3*d,sx2+sw2+2*d,15*d);
   p.setColor(0xcc0f172a);c.drawRoundRect(rf,3*d,3*d,p);
-  p.setColor(0xffe2e8f0);c.drawText(selCache,sx2,top+11*d,p);
+  p.setColor(0xffe2e8f0);c.drawText(selCache,sx2,12*d,p);
  }
  /** Everything that only changes when the clip, its marks or the zoom change. */
  private void rebuildBase(){
