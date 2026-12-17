@@ -22,7 +22,7 @@ jobs:
           ls -l app/build/outputs/apk/debug/
       - name: make test videos
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null
           ffmpeg -y -f lavfi -i testsrc=duration=6:size=640x360:rate=24 -pix_fmt yuv420p /tmp/v1.mp4 >/dev/null 2>&1
           ffmpeg -y -f lavfi -i testsrc2=duration=6:size=640x360:rate=24 -pix_fmt yuv420p /tmp/v2.mp4 >/dev/null 2>&1
           ffmpeg -y -f lavfi -i smptebars=duration=6:size=640x360:rate=24 -pix_fmt yuv420p /tmp/v3.mp4 >/dev/null 2>&1
