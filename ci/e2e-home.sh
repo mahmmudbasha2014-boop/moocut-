@@ -112,7 +112,8 @@ echo "export button [$XY]" >> result-home.txt
 adb shell input tap $XY
 for i in $(seq 1 30); do
   sleep 6
-  adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
+  adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1
+adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
 N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
   echo "poll $i: export files=$N" >> result-home.txt
   if [ "$N" -ge 1 ]; then break; fi
