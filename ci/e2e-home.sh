@@ -89,14 +89,29 @@ XY=$(tapBy /tmp/u2.xml 'content-desc="قص"'); echo "trim tool [$XY]" >> result-
 adb shell input tap $XY; sleep 5
 dumpUi u3
 cp /tmp/u3.xml u3.xml 2>/dev/null || true
-FIRST=$(grep -o '<node[^>]*class="android.widget.EditText"[^>]*>' /tmp/u3.xml | sed -n '1p' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
-SECOND=$(grep -o '<node[^>]*class="android.widget.EditText"[^>]*>' /tmp/u3.xml | sed -n '2p' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
-echo "start field [$FIRST] end field [$SECOND]" >> result-home.txt
-[ -z "$FIRST" ] && fail "trim start field not found"
-if [ -n "$FIRST" ]; then adb shell input tap $FIRST; sleep 2; adb shell input keyevent KEYCODE_MOVE_END; adb shell input keyevent 67 67 67 67; adb shell input text "0.8"; sleep 3; fi
-if [ -n "$SECOND" ]; then adb shell input tap $SECOND; sleep 2; adb shell input keyevent KEYCODE_MOVE_END; adb shell input keyevent 67 67 67 67; adb shell input text "5.0"; sleep 3; fi
-adb shell input keyevent 111 >/dev/null 2>&1
-sleep 2
+fieldAt() { # $1 = 1 (start, right in RTL) or 2 (end, left) - fresh dump every time
+  adb shell uiautomator dump /sdcard/uf.xml >/dev/null 2>&1
+  adb pull /sdcard/uf.xml /tmp/uf.xml >/dev/null 2>&1
+  grep -o '<node[^>]*class="android.widget.EditText"[^>]*>' /tmp/uf.xml | sed -n "${1}p" \
+    | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' \
+    | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'
+}
+typeInto() { # $1 field index, $2 value - closes the keyboard first so the layout is settled
+  hideIme; sleep 2
+  XY=$(fieldAt $1); echo "field $1 [$XY]" >> result-home.txt
+  [ -z "$XY" ] && fail "trim field $1 not found"
+  adb shell input tap $XY; sleep 2
+  adb shell input keyevent KEYCODE_MOVE_END
+  for k in 1 2 3 4 5 6; do adb shell input keyevent 67 >/dev/null 2>&1; done
+  adb shell input text "$2"; sleep 2
+}
+typeInto 1 "0.8"
+typeInto 2 "5.0"
+hideIme; sleep 3
+adb shell uiautomator dump /sdcard/ut.xml >/dev/null 2>&1
+adb pull /sdcard/ut.xml /tmp/ut.xml >/dev/null 2>&1
+cp /tmp/ut.xml u3-after.xml
+echo "strip after typing: $(grep -o 'text="[^"]*المختار[^"]*"' /tmp/ut.xml | head -2 | tr '\n' ' ')" >> result-home.txt
 adb exec-out screencap -p > edit-trim.png
 
 echo "== EXPORT" >> result-home.txt
