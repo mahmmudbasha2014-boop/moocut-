@@ -107,23 +107,34 @@ adb shell input tap $XY; sleep 5
 dumpUi u5
 hideIme   # make sure no keypad covers the button
 sleep 3   # let the bottom sheet settle after the keyboard closes
-# tap the export button, then prove it took: the panel must change and the file must appear
-for attempt in 1 2 3; do
-  adb shell uiautomator dump /sdcard/u5.xml >/dev/null 2>&1
-  adb pull /sdcard/u5.xml /tmp/u5.xml >/dev/null 2>&1
-  cp /tmp/u5.xml u5-attempt$attempt.xml
-  adb exec-out screencap -p > pretap$attempt.png
-  XY=$(tapBy /tmp/u5.xml 'text="جهّز الفيديو'); [ -z "$XY" ] && XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو')
-  echo "export attempt $attempt button [$XY] (dump vs pretap$attempt.png)" >> result-home.txt
-  [ -z "$XY" ] && break
-  adb shell input tap $XY
-  sleep 8
-  adb exec-out screencap -p > export-attempt$attempt.png
-  N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
-  adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
-  echo "attempt $attempt after tap: export files=$N" >> result-home.txt
-  [ "$N" -ge 1 ] && break
-done
+cyanAt() { # $1 x, $2 y - true when that pixel is the app's cyan button colour
+  adb exec-out screencap -p > /tmp/px.png
+  ffmpeg -v quiet -i /tmp/px.png -vf "crop=1:1:$1:$2" -f rawvideo -pix_fmt rgb24 - 2>/dev/null \
+    | od -An -tu1 | awk '{exit !($1>20 && $1<70 && $2>185 && $2<235 && $3>215 && $3<255)}'
+}
+# step 1: the export tab's own button ("تصدير الفيديو"), found in the dump
+adb shell uiautomator dump /sdcard/u5.xml >/dev/null 2>&1
+adb pull /sdcard/u5.xml /tmp/u5.xml >/dev/null 2>&1
+cp /tmp/u5.xml u5-attempt1.xml
+XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو')
+echo "step1 button [$XY]" >> result-home.txt
+[ -z "$XY" ] && fail "export step 1 button not found"
+adb shell input tap $XY
+sleep 4
+adb exec-out screencap -p > pretap1.png
+# step 2: the settings sheet's own button ("جهّز الفيديو المقصوص"), proven on screen by its colour
+if cyanAt 150 2030; then
+  echo "step2 button visible at 150,2030 - tapping" >> result-home.txt
+  adb shell input tap 150 2030
+else
+  echo "step2 button NOT visible at 150,2030" >> result-home.txt
+  fail "export settings button is not on screen"
+fi
+sleep 8
+adb exec-out screencap -p > export-attempt1.png
+N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
+adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
+echo "after step2: export files=$N" >> result-home.txt
 for i in $(seq 1 30); do
   sleep 6
   adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1
