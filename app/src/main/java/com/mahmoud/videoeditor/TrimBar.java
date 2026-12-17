@@ -35,9 +35,9 @@ public class TrimBar extends View {
  public void setSegment(long a,long b){segA=a;segB=b;invalidate();}
  public void setPlayhead(long ms){playMs=ms;invalidate();}
  private String audioName=""; private long audioMs=0;
- private float[] wave; private long waveMs=0; private float clipVol=1f; private float waveFloorDb=-60f, waveMaxDb=0f;
+ private float[] wave; private long waveMs=0; private float clipVol=1f; private float waveFloorDb=-60f, waveMaxDb=0f; private int waveState=0; // 0 unknown, 1 has sound, 2 no sound track
  /** The clip's own audio levels, one dBFS value per 20 ms window, plus the clip length they cover. */
- public void setWave(float[] w,long ms){wave=w;waveMs=ms;waveFloorDb=-60f;waveMaxDb=0f;
+ public void setWave(float[] w,long ms){wave=w;waveMs=ms;waveState=w!=null&&w.length>0?1:0;waveFloorDb=-60f;waveMaxDb=0f;
   if(w!=null&&w.length>0){
     /* Scale to what the clip actually contains: the loudest window, and the quiet-but-not-silent
        windows (5th percentile above -70 dBFS). A fixed -60..0 window flattened every loud clip
@@ -53,6 +53,8 @@ public class TrimBar extends View {
   baseDirty=true;invalidate();}
  /** 0..1 volume of the clip's own sound, drawn as a level line over the waveform. */
  public void setClipVolume(float v){clipVol=v;baseDirty=true;invalidate();}
+ /** 0 unknown, 1 the clip has sound, 2 the clip has no audio track at all. */
+ public void setNoAudio(boolean no){waveState=no?2:0;baseDirty=true;invalidate();}
  /** Name and length of the music file, drawn as its own lane under the video lane. */
  public void setAudio(String name,long ms){audioName=name==null?"":name;audioMs=ms;baseDirty=true;invalidate();}
  public long startMs(){return startMs;}public long endMs(){return endMs;}
@@ -139,7 +141,7 @@ public class TrimBar extends View {
   }
   p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
   if(!audioName.isEmpty()){long ae=audioMs>0?Math.min(duration,audioMs):duration;float ax0=x(0),ax1=x(ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);String al="♪ "+audioName;float acx=Math.max(ax0,x0)+(Math.min(ax1,w)-Math.max(ax0,x0))/2f;float aw=p.measureText(al);if(aw>Math.min(ax1,w)-Math.max(ax0,x0)-8*d&&aw>0)p.setTextSize(Math.max(8*d,11*d*(Math.min(ax1,w)-Math.max(ax0,x0)-8*d)/aw));c.drawText(al,acx,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
-  else{rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xff9fb0c6);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);c.drawText("مسار الصوت: صوت الفيديو شغّال — مفيش موسيقى مضافة",(Math.max(x0,0)+Math.min(x1,w))/2f,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
+  else{rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(waveState==2?0xfff0a6a6:0xff9fb0c6);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);c.drawText(waveState==2?"مسار الصوت: المقطع مافيهوش صوت — مفيش موجة تترسم":waveState==1?"مسار الصوت: صوت الفيديو شغّال — مفيش موسيقى مضافة":"مسار الصوت: بيقيس الصوت…",(Math.max(x0,0)+Math.min(x1,w))/2f,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
   p.setColor(0xff16202c);c.drawRect(x0,tTop,x1,tBot,p);
   for(long[] h2:holes){float hx0=x(h2[0]),hx1=x(h2[1]);p.setColor(0xcc0f172a);c.drawRect(hx0,top,hx1,bot,p);p.setColor(0xffef4444);p.setStrokeWidth(2*d);c.drawLine(hx0,top,hx1,bot,p);c.drawLine(hx0,bot,hx1,top,p);c.drawRect(hx0-d,top,hx0+d,bot,p);c.drawRect(hx1-d,top,hx1+d,bot,p);}
   for(long sp2:splits){float sx=x(sp2);p.setColor(0xff0f172a);c.drawRect(sx-2.5f*d,top-4*d,sx+2.5f*d,bot+4*d,p);p.setColor(0xffffffff);c.drawRect(sx-0.75f*d,top-4*d,sx+0.75f*d,bot+4*d,p);}
