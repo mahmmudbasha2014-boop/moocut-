@@ -61,6 +61,7 @@ jobs:
             export-done.png
             exported.mp4
             wave.png
+            wave-silent.png
             failure.png
             export-attempt*.png
             pretap*.png

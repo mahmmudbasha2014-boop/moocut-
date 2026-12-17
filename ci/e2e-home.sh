@@ -114,6 +114,22 @@ cp /tmp/ut.xml u3-after.xml
 echo "strip after typing: $(grep -o 'text="[^"]*المختار[^"]*"' /tmp/ut.xml | head -2 | tr '\n' ' ')" >> result-home.txt
 adb exec-out screencap -p > edit-trim.png
 
+echo "== SILENT CLIP: the waveform must stay empty" >> result-home.txt
+adb push ci/silent.mp4 /sdcard/Movies/silent.mp4 >> result-home.txt 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/silent.mp4 >/dev/null 2>&1
+sleep 4
+SVID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null | grep silent | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+echo "silent video id [$SVID]" >> result-home.txt
+if [ -n "$SVID" ]; then
+  adb shell am force-stop com.mahmoud.videoeditor
+  sleep 2
+  adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$SVID' -t video/mp4 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+  sleep 16
+  adb exec-out screencap -p > wave-silent.png
+  adb logcat -d | grep MOOCUTWAVE | tail -2 >> result-home.txt
+  echo "silent screenshot taken" >> result-home.txt
+fi
+
 echo "== EXPORT" >> result-home.txt
 dumpUi u4
 hideIme   # close the numeric keypad only if it is really up
