@@ -98,20 +98,27 @@ adb exec-out screencap -p > edit-trim.png
 
 echo "== EXPORT" >> result-home.txt
 dumpUi u4
+adb shell input keyevent 4 >/dev/null 2>&1; sleep 2   # close the numeric keypad
 XY=$(tapBy /tmp/u4.xml 'text="تصدير"'); echo "export tab [$XY]" >> result-home.txt
 [ -z "$XY" ] && fail "export tab not found"
 adb shell input tap $XY; sleep 5
 dumpUi u5
-XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو"'); echo "export button [$XY]" >> result-home.txt
-[ -z "$XY" ] && fail "export video button not found"
+adb shell input keyevent 4 >/dev/null 2>&1; sleep 2   # make sure no keypad covers the button
+adb shell uiautomator dump /sdcard/u5.xml >/dev/null 2>&1
+adb pull /sdcard/u5.xml /tmp/u5.xml >/dev/null 2>&1
+XY=$(tapBy /tmp/u5.xml 'text="جهّز الفيديو'); [ -z "$XY" ] && XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو')
+echo "export button [$XY]" >> result-home.txt
+[ -z "$XY" ] && fail "export button not found on screen"
 adb shell input tap $XY
 for i in $(seq 1 30); do
   sleep 6
-  N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
+  adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
+N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
   echo "poll $i: export files=$N" >> result-home.txt
   if [ "$N" -ge 1 ]; then break; fi
 done
 adb exec-out screencap -p > export-done.png
+adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
 N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
 [ "$N" -lt 1 ] && fail "export produced no file in the app cache"
