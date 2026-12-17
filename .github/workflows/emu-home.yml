@@ -60,4 +60,6 @@ jobs:
             edit-trim.png
             export-done.png
             exported.mp4
+            wave.png
+            failure.png
             result-home.txt

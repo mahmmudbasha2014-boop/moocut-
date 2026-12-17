@@ -4,6 +4,9 @@ adb wait-for-device
 adb root >/dev/null 2>&1 || true
 sleep 6
 adb wait-for-device
+for g in hide_error_dialogs:1 window_animation_scale:0 transition_animation_scale:0 animator_duration_scale:0; do
+  adb shell settings put global "${g%%:*}" "${g##*:}" >/dev/null 2>&1
+done
 echo "== INSTALL" > result-home.txt
 adb install -r app/build/outputs/apk/debug/app-debug.apk >> result-home.txt 2>&1
 adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO >> result-home.txt 2>&1
@@ -47,6 +50,18 @@ adb shell am force-stop com.mahmoud.videoeditor
 adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
+fail() { echo "FATAL: $*" >> result-home.txt; adb exec-out screencap -p > failure.png; adb logcat -d | tail -80 >> result-home.txt; exit 1; }
+ensureApp() {
+  for k in 1 2 3; do
+    adb shell uiautomator dump /sdcard/chk.xml >/dev/null 2>&1
+    adb pull /sdcard/chk.xml /tmp/chk.xml >/dev/null 2>&1
+    if grep -q 'com.mahmoud.videoeditor' /tmp/chk.xml 2>/dev/null; then return 0; fi
+    echo "app not on screen (try $k), dismissing dialog" >> result-home.txt
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 3
+  done
+  fail "app window not found in the UI dump"
+}
 tapBy() { # $1 xml file, $2 grep pattern -> prints "x y"
   B=$(grep -o "<node[^>]*$2[^>]*>" "$1" | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"')
   printf '%s' "$B" | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'
@@ -55,20 +70,26 @@ dumpUi() { adb shell uiautomator dump /sdcard/$1.xml >/dev/null 2>&1; adb pull /
 
 echo "== EDIT: filter" >> result-home.txt
 dumpUi u1
+ensureApp
 XY=$(tapBy /tmp/u1.xml 'content-desc="فلاتر"'); echo "filters tool [$XY]" >> result-home.txt
-if [ -n "$XY" ]; then adb shell input tap $XY; sleep 6; fi
+[ -z "$XY" ] && fail "filter tool button not found"
+adb shell input tap $XY; sleep 6
 dumpUi u2
 XY=$(tapBy /tmp/u2.xml 'text="دافئ"'); echo "warm filter [$XY]" >> result-home.txt
-if [ -n "$XY" ]; then adb shell input tap $XY; sleep 4; fi
+[ -z "$XY" ] && fail "warm filter card not found"
+adb shell input tap $XY; sleep 4
 adb exec-out screencap -p > edit-filter.png
+adb exec-out screencap -p > wave.png
 
 echo "== EDIT: trim" >> result-home.txt
 XY=$(tapBy /tmp/u2.xml 'content-desc="قص"'); echo "trim tool [$XY]" >> result-home.txt
-if [ -n "$XY" ]; then adb shell input tap $XY; sleep 5; fi
+[ -z "$XY" ] && fail "trim tool button not found"
+adb shell input tap $XY; sleep 5
 dumpUi u3
 FIRST=$(grep -o '<node[^>]*class="android.widget.EditText"[^>]*>' /tmp/u3.xml | sed -n '1p' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
 SECOND=$(grep -o '<node[^>]*class="android.widget.EditText"[^>]*>' /tmp/u3.xml | sed -n '2p' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
 echo "start field [$FIRST] end field [$SECOND]" >> result-home.txt
+[ -z "$FIRST" ] && fail "trim start field not found"
 if [ -n "$FIRST" ]; then adb shell input tap $FIRST; sleep 2; adb shell input keyevent KEYCODE_MOVE_END; adb shell input keyevent 67 67 67 67; adb shell input text "0.8"; sleep 3; fi
 if [ -n "$SECOND" ]; then adb shell input tap $SECOND; sleep 2; adb shell input keyevent KEYCODE_MOVE_END; adb shell input keyevent 67 67 67 67; adb shell input text "5.0"; sleep 3; fi
 adb shell input keyevent 111 >/dev/null 2>&1
@@ -78,10 +99,12 @@ adb exec-out screencap -p > edit-trim.png
 echo "== EXPORT" >> result-home.txt
 dumpUi u4
 XY=$(tapBy /tmp/u4.xml 'text="تصدير"'); echo "export tab [$XY]" >> result-home.txt
-if [ -n "$XY" ]; then adb shell input tap $XY; sleep 5; fi
+[ -z "$XY" ] && fail "export tab not found"
+adb shell input tap $XY; sleep 5
 dumpUi u5
 XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو"'); echo "export button [$XY]" >> result-home.txt
-if [ -n "$XY" ]; then adb shell input tap $XY; fi
+[ -z "$XY" ] && fail "export video button not found"
+adb shell input tap $XY
 for i in $(seq 1 30); do
   sleep 6
   N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
@@ -90,6 +113,8 @@ for i in $(seq 1 30); do
 done
 adb exec-out screencap -p > export-done.png
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
+N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
+[ "$N" -lt 1 ] && fail "export produced no file in the app cache"
 OUT=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep '^export-' | head -1)
 echo "== PULL $OUT" >> result-home.txt
 if [ -n "$OUT" ]; then adb exec-out run-as com.mahmoud.videoeditor cat "cache/$OUT" > exported.mp4; ls -l exported.mp4 >> result-home.txt 2>&1; fi
