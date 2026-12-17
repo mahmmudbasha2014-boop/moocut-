@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
  private static final char[] AR_DIGITS={'\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'};
  static String arDigits(String s){if(s==null)return null;StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c>='0'&&c<='9')b.append(AR_DIGITS[c-'0']);else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
+ private String clockMs(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d.%03d",s/60,s%60,ms%1000);}
  private void loadStrip(final Uri u,final long dur){final int n=10;new Thread(()->{MediaMetadataRetriever r=new MediaMetadataRetriever();android.graphics.Bitmap[] t=new android.graphics.Bitmap[n];try{r.setDataSource(this,u);for(int i=0;i<n;i++){if(isDestroyed()||source!=u)return;android.graphics.Bitmap f=r.getFrameAtTime(dur*1000L*i/n,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(f!=null){int h=120,w=Math.max(1,f.getWidth()*h/Math.max(1,f.getHeight()));t[i]=android.graphics.Bitmap.createScaledBitmap(f,w,h,true);}}}catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}runOnUiThread(()->{if(!isDestroyed()&&source==u)bar.setThumbs(t);});},"strip").start();}
  long lastHeadMs=0; private long lastTickMs=-1000; private boolean playingShown=false; private MediaMetadataRetriever frameRet; private Uri frameRetUri;
  /** While a handle is dragged the frame is decoded at most every 140 ms, and only the newest
@@ -128,22 +129,25 @@ public class MainActivity extends Activity {
  /** One card per colour filter, each showing the current frame through that filter, like CapCut. */
  private void buildFilterPreviewRow(LinearLayout box){
   filterCards.clear();filterCardIms.clear();
-  HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);
-  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(0,dp(4),0,dp(8));
-  final int cw=dp(84),chh=dp(112);
-  for(int i=0;i<FILTERS.length;i++){final int fi=i;
-   FrameLayout card=new FrameLayout(this);card.setTag("filter-card-"+i);
-   android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(12));g.setColor(0xff1B2028);card.setBackground(g);card.setClipToOutline(true);
-   ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-   android.graphics.Bitmap base=previewFrame!=null?previewFrame:placeholderFrame();
-   iv.setImageBitmap(base);iv.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrixForFilter(i)));
-   card.addView(iv,new FrameLayout.LayoutParams(-1,-1));filterCardIms.add(iv);
-   View scrim=new View(this);scrim.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xD9000000,0x22000000}));card.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
-   TextView nm=text((String)FILTERS[i][0],10,Color.WHITE);nm.setGravity(Gravity.CENTER);nm.setShadowLayer(dp(2),0,dp(1),0xCC000000);card.addView(nm,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
-   card.setOnClickListener(v->{filter.setSelection(fi);applyFilterPreview();updateFilterCardSelection();if(!exporting&&!saving)discardOutput();status.setText("الفلتر: "+FILTERS[fi][0]+". المعاينة تقريبية والتصدير أدق.");});
-   filterCards.add(card);
-   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(cw,chh);cp.setMargins(dp(4),0,dp(4),0);row.addView(card,cp);}
-  hs.addView(row);box.addView(hs,new LinearLayout.LayoutParams(-1,-2));updateFilterCardSelection();}
+  int avail=getResources().getDisplayMetrics().widthPixels-dp(28)-dp(16);
+  final int cw=Math.max(dp(60),avail/4),chh=cw*4/3;
+  LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);grid.setPadding(0,dp(4),0,dp(8));
+  for(int i=0;i<FILTERS.length;i+=4){
+   LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);
+   for(int k=0;k<4&&i+k<FILTERS.length;k++){final int fi=i+k;
+    FrameLayout card=new FrameLayout(this);card.setTag("filter-card-"+fi);
+    android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(12));g.setColor(0xff1B2028);card.setBackground(g);card.setClipToOutline(true);
+    ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    android.graphics.Bitmap base=previewFrame!=null?previewFrame:placeholderFrame();
+    iv.setImageBitmap(base);iv.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrixForFilter(fi)));
+    card.addView(iv,new FrameLayout.LayoutParams(-1,-1));filterCardIms.add(iv);
+    View scrim=new View(this);scrim.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xD9000000,0x22000000}));card.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
+    TextView nm=text((String)FILTERS[fi][0],10,Color.WHITE);nm.setGravity(Gravity.CENTER);nm.setShadowLayer(dp(2),0,dp(1),0xCC000000);card.addView(nm,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+    card.setOnClickListener(v->{filter.setSelection(fi);applyFilterPreview();updateFilterCardSelection();if(!exporting&&!saving)discardOutput();status.setText("الفلتر: "+FILTERS[fi][0]+". المعاينة تقريبية والتصدير أدق.");});
+    filterCards.add(card);
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(cw,chh);cp.setMargins(dp(2),dp(2),dp(2),dp(2));line.addView(card,cp);}
+   grid.addView(line);}
+  box.addView(grid,new LinearLayout.LayoutParams(-1,-2));updateFilterCardSelection();}
  /** A neutral frame for the filter cards before a video is picked. */
  private android.graphics.Bitmap placeholderFrame(){android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(96,128,android.graphics.Bitmap.Config.ARGB_8888);android.graphics.Canvas c=new android.graphics.Canvas(b);android.graphics.Paint p=new android.graphics.Paint();p.setShader(new android.graphics.LinearGradient(0,0,96,128,new int[]{0xff2A3A4A,0xff7C8CA0,0xffD7E3EE},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(0,0,96,128,p);return b;}
  /** Cyan outline on the chosen filter card. */
@@ -754,7 +758,7 @@ public class MainActivity extends Activity {
    openClip(0);
    start.setText(oldStart==null?"0":oldStart);end.setText(oldEnd==null?seconds(duration):oldEnd);
    try{TrimRange r0=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);bar.setRange(r0.startMs,r0.endMs);bar.setPlayhead(r0.startMs);lastHeadMs=r0.startMs;}catch(Exception ignored){}
-   metadata.setText("مدة الفيديو: "+seconds(duration)+" ثانية • "+"\u2066"+(vw0==null?"?":vw0)+"×"+(vh0==null?"?":vh0)+"\u2069");
+   metadata.setText("مدة الفيديو: "+clockMs(duration)+" • "+"\u2066"+(vw0==null?"?":vw0)+"×"+(vh0==null?"?":vh0)+"\u2069");
    status.setText("اسحب المقبضين على الشريط لتحديد الجزء، وبعدها اضغط معاينة.");
    updateTrimInfo();discardOutput();setReady(true);resetHistory();updateHoleUi();
    if(pendingRestore!=null){ProjectStore.Project pr=pendingRestore;pendingRestore=null;applyRestore(pr);}
