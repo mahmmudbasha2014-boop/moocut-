@@ -1,0 +1,66 @@
+name: emu-home
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: build
+        run: |
+          chmod +x gradlew
+          ./gradlew -Pci assembleDebug --no-daemon
+          ls -l app/build/outputs/apk/debug/
+      - name: make test videos
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffmpeg -y -f lavfi -i testsrc=duration=6:size=640x360:rate=24 -pix_fmt yuv420p /tmp/v1.mp4 >/dev/null 2>&1
+          ffmpeg -y -f lavfi -i testsrc2=duration=6:size=640x360:rate=24 -pix_fmt yuv420p /tmp/v2.mp4 >/dev/null 2>&1
+          ffmpeg -y -f lavfi -i smptebars=duration=6:size=640x360:rate=24 -pix_fmt yuv420p /tmp/v3.mp4 >/dev/null 2>&1
+          ls -l /tmp/v*.mp4
+      - name: emu
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set +e
+            adb wait-for-device
+            adb root >/dev/null 2>&1 || true
+            sleep 6
+            adb wait-for-device
+            echo "== INSTALL" > result-home.txt
+            adb install -r app/build/outputs/apk/debug/app-debug.apk >> result-home.txt 2>&1
+            adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO >> result-home.txt 2>&1
+            adb shell mkdir -p /sdcard/Movies >> result-home.txt 2>&1
+            adb push /tmp/v1.mp4 /sdcard/Movies/v1.mp4 >> result-home.txt 2>&1
+            adb push /tmp/v2.mp4 /sdcard/Movies/v2.mp4 >> result-home.txt 2>&1
+            adb push /tmp/v3.mp4 /sdcard/Movies/v3.mp4 >> result-home.txt 2>&1
+            adb shell content call --uri content://media/external --method scan_volume --arg external_primary >> result-home.txt 2>&1
+            sleep 8
+            echo "== MEDIA" >> result-home.txt
+            adb shell content query --uri content://media/external/video/media --projection _id,_display_name >> result-home.txt 2>&1
+            adb shell am start -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
+            sleep 12
+            adb exec-out screencap -p > home.png
+            echo "== ACTIVITY" >> result-home.txt
+            adb shell dumpsys activity activities | grep -i muezzin -m2 >> result-home.txt 2>&1
+            adb logcat -d | grep -iE "videoeditor|FATAL|MediaStore" | tail -40 >> result-home.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home
+          path: |
+            home.png
+            result-home.txt
