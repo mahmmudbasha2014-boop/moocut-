@@ -114,6 +114,7 @@ cp /tmp/ut.xml u3-after.xml
 echo "strip after typing: $(grep -o 'text="[^"]*المختار[^"]*"' /tmp/ut.xml | head -2 | tr '\n' ' ')" >> result-home.txt
 adb exec-out screencap -p > edit-trim.png
 
+exportNow() {
 echo "== EXPORT" >> result-home.txt
 dumpUi u4
 hideIme   # close the numeric keypad only if it is really up
@@ -163,10 +164,25 @@ adb exec-out screencap -p > export-done.png
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
 N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
-[ "$N" -lt 1 ] && fail "export produced no file in the app cache"
+[ "$N" -lt 1 ] && fail "export produced no file in the app cache ($1)"
 OUT=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep '^export-' | head -1)
-echo "== PULL $OUT" >> result-home.txt
-if [ -n "$OUT" ]; then adb exec-out run-as com.mahmoud.videoeditor cat "cache/$OUT" > exported.mp4; ls -l exported.mp4 >> result-home.txt 2>&1; fi
+echo "== PULL $1 $OUT" >> result-home.txt
+if [ -n "$OUT" ]; then adb exec-out run-as com.mahmoud.videoeditor cat "cache/$OUT" > "$1"; ls -l "$1" >> result-home.txt 2>&1; fi
+
+}
+exportNow exported.mp4
+
+# Same trim, same title, filter off: the pair exported.mp4 / exported-nofilter.mp4 is the filter proof.
+echo "== SECOND EXPORT: filter off" >> result-home.txt
+adb shell am force-stop com.mahmoud.videoeditor
+sleep 3
+adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 0 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+sleep 20
+adb exec-out screencap -p > second-nofilter.png
+dumpUi u2
+XY=$(tapBy /tmp/u2.xml 'content-desc="قص"'); echo "second trim tool [$XY]" >> result-home.txt
+if [ -n "$XY" ]; then adb shell input tap $XY; sleep 5; typeInto 1 "0.8"; typeInto 2 "5.0"; hideIme; sleep 2; fi
+exportNow exported-nofilter.mp4
 
 adb logcat -d | grep -iE "videoeditor|MOOCUT|FATAL|MediaStore" | tail -60 >> result-home.txt
 echo "== SILENT CLIP: the waveform must stay empty" >> result-home.txt

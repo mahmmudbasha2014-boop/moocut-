@@ -60,6 +60,8 @@ jobs:
             edit-trim.png
             export-done.png
             exported.mp4
+            exported-nofilter.mp4
+            second-nofilter.png
             wave.png
             wave-silent.png
             failure.png
