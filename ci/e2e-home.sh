@@ -44,7 +44,7 @@ if [ -n "$XY" ]; then adb shell input tap $XY; sleep 12; fi
 adb exec-out screencap -p > tools.png
 echo "== TITLE" >> result-home.txt
 adb shell am force-stop com.mahmoud.videoeditor
-adb shell am start -a android.intent.action.VIEW -d "content://media/external/video/media/$VID" -t video/mp4 --es mt_demo_title "عيني على الشغل" --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
+adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
 adb logcat -d | grep -iE "videoeditor|FATAL|MediaStore" | tail -40 >> result-home.txt
