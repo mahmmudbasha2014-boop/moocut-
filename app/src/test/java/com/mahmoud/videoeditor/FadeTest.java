@@ -14,4 +14,13 @@ public class FadeTest {
   Assert.assertEquals(1f,FadeOverlay.alpha(10000000L,b,500000L),0.001f);
   Assert.assertEquals(0.8f,FadeOverlay.alpha(9900000L,b,500000L),0.001f);
  }
+
+ @Test public void audioGainRampsBothEnds(){
+  long total=1000,fade=100;
+  Assert.assertEquals(0f,FadeAudio.gain(0,total,fade),0.001f);
+  Assert.assertEquals(0.5f,FadeAudio.gain(50,total,fade),0.001f);
+  Assert.assertEquals(1f,FadeAudio.gain(500,total,fade),0.001f);
+  Assert.assertEquals(0.5f,FadeAudio.gain(950,total,fade),0.001f);
+  Assert.assertEquals(0f,FadeAudio.gain(1000,total,fade),0.001f);
+ }
 }

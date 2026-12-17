@@ -714,7 +714,10 @@ public class MainActivity extends Activity {
   load(u,null,null);
   // debug builds only: a demo Arabic title so an automated screenshot can show the title on real footage
   final String demo=it.getStringExtra("mt_demo_title");
-  if(demo!=null&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||titleText==null)return;titleText.setText(demo);updateTitleSpan();refreshCaptionPreview();showPanel(2);},5000);}
+  if(demo!=null&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||titleText==null)return;titleText.setText(demo);updateTitleSpan();refreshCaptionPreview();showPanel(2);},5000);
+  // debug builds only: pick a fade mode so an automated export can be checked for a real fade in the file
+  final int demoFade=it.getIntExtra("mt_demo_fade",-1);
+  if(demoFade>=0&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||fadeSpin==null)return;fadeSpin.setSelection(Math.min(2,demoFade));},6000);}
  private Button topExport; private boolean inlineSettings=false;
  private TextView panelTitle,panelOk; private LinearLayout homeScreen,toolBarWrap,panelSheet; private Button changeBtn,closeBtn;
  private SeekBar opacityBar; private TextView opacityLabel; private int opacityPct=100;
@@ -1119,6 +1122,8 @@ public class MainActivity extends Activity {
    exportFps=fpsTarget;
    int[] heights={480,720,1080};effects.add(androidx.media3.effect.Presentation.createForHeight(heights[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
    java.util.List<androidx.media3.common.audio.AudioProcessor> audio=new java.util.ArrayList<>();
+   final boolean fadeAudio=fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2;
+   if(fadeAudio)audio.add(new FadeAudio(r.endMs-r.startMs,Math.max(1,transitionMs)));
    if(userSp!=1f){
     // media3's speed effect stalls the video pipeline on low frame rate sources (15 fps): the export
     // dies with muxer error 7002 after one frame. Refuse with a clear message instead of hanging.
@@ -1182,6 +1187,7 @@ public class MainActivity extends Activity {
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
      java.util.List<androidx.media3.common.Effect> compEffects=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.audio.AudioProcessor> compAudio=new java.util.ArrayList<>();
+     if(fadeAudio){long outAll=0;for(Clips.Seg s0:segs)outAll+=(long)(s0.lengthMs()/sp);compAudio.add(new FadeAudio(outAll,Math.max(1,transitionMs)));}
      // The overlay goes first and the speed change last: drawn in source time the captions land in the right
      // place, and a composition overlay placed after the speed effect makes the muxer fail (7002).
      if(!compOverlays.isEmpty())compEffects.add(new androidx.media3.effect.OverlayEffect(compOverlays));
