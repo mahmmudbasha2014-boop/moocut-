@@ -1142,6 +1142,7 @@ public class MainActivity extends Activity {
    int vi=volSpin.getSelectedItemPosition();float[] vols={0f,0.5f,1f,1.5f};
    Clips.Clip only=selClip();int cv0=only==null?2:Math.max(0,Math.min(3,only.vol));float eff0=vols[cv0]*vols[vi];
    if(eff0!=0f&&eff0!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mix=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mix.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(eff0));audio.add(mix);}
+   android.util.Log.i("MOOCUTFILTER","export pos="+filter.getSelectedItemPosition()+" name="+FILTERS[Math.max(0,filter.getSelectedItemPosition())][0]+" twoPass="+twoPass);
    {Object[] fo=FILTERS[Math.max(0,filter.getSelectedItemPosition())];
     if((Integer)fo[7]==1)effects.add(androidx.media3.effect.RgbFilter.createGrayscaleFilter());
     else if((Integer)fo[8]==1)effects.add(androidx.media3.effect.RgbFilter.createInvertedFilter());
@@ -1151,6 +1152,7 @@ public class MainActivity extends Activity {
      if((Float)fo[5]!=0f)effects.add(new androidx.media3.effect.Contrast((Float)fo[5]));
      if((Float)fo[6]!=0f)effects.add(new androidx.media3.effect.Brightness((Float)fo[6]));
     }}
+   android.util.Log.i("MOOCUTFILTER","effects after filter="+effects.size());
    if(!ColorAdjust.isNeutral(adjB,adjC,adjS))effects.add(new AdjustEffect(adjB,adjC,adjS));
    if(opacityPct<100){float opa=Math.max(0,opacityPct)/100f;effects.add(new androidx.media3.effect.RgbAdjustment.Builder().setRedScale(opa).setGreenScale(opa).setBlueScale(opa).build());}
    if(bgSwitch!=null&&bgSwitch.isChecked()){float[][] bgKeys={{0.129f,0.722f,0.2f},{0.1f,0.35f,0.85f},{0.95f,0.95f,0.95f},{0.03f,0.03f,0.03f}};int bk=Math.max(0,Math.min(3,bgColorSpin==null?0:bgColorSpin.getSelectedItemPosition()));float btol=Math.max(2,bgTolBar==null?35:bgTolBar.getProgress())/100f;effects.add(new ChromaKeyEffect(bgKeys[bk],btol));}

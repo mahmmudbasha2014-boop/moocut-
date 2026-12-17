@@ -185,6 +185,7 @@ if [ -n "$XY" ]; then adb shell input tap $XY; sleep 5; typeInto 1 "0.8"; typeIn
 exportNow exported-nofilter.mp4
 
 adb logcat -d | grep -iE "videoeditor|MOOCUT|FATAL|MediaStore" | tail -60 >> result-home.txt
+adb logcat -d | grep MOOCUTFILTER >> result-home.txt 2>&1
 echo "== SILENT CLIP: the waveform must stay empty" >> result-home.txt
 adb push ci/silent.mp4 /sdcard/Movies/silent.mp4 >> result-home.txt 2>&1
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/silent.mp4 >/dev/null 2>&1
