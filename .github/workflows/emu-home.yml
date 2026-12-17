@@ -31,6 +31,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
+          profile: pixel_6
           arch: x86_64
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
@@ -50,12 +51,19 @@ jobs:
             adb shell content call --uri content://media/external --method scan_volume --arg external_primary >> result-home.txt 2>&1
             sleep 8
             echo "== MEDIA" >> result-home.txt
-            adb shell content query --uri content://media/external/video/media --projection _id,_display_name >> result-home.txt 2>&1
+            adb shell content query --uri content://media/external/video/media --projection _id:_display_name >> result-home.txt 2>&1
             adb shell am start -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
-            sleep 12
+            sleep 14
             adb exec-out screencap -p > home.png
             echo "== ACTIVITY" >> result-home.txt
-            adb shell dumpsys activity activities | grep -i muezzin -m2 >> result-home.txt 2>&1
+            adb shell dumpsys activity activities | grep -i com.mahmoud.videoeditor -m3 >> result-home.txt 2>&1
+            adb shell wm size >> result-home.txt 2>&1
+            # open a clip straight into the editor via the VIEW intent, then screenshot the preview
+            VID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+            echo "== OPEN id=$VID" >> result-home.txt
+            adb shell am start -a android.intent.action.VIEW -d content://media/external/video/media/$VID -t video/mp4 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
+            sleep 14
+            adb exec-out screencap -p > editor.png
             adb logcat -d | grep -iE "videoeditor|FATAL|MediaStore" | tail -40 >> result-home.txt
       - uses: actions/upload-artifact@v4
         if: always()
@@ -63,4 +71,5 @@ jobs:
           name: home
           path: |
             home.png
+            editor.png
             result-home.txt
