@@ -1,0 +1,114 @@
+package shot
+import app.mahmoud.downloader.Core
+import app.mahmoud.downloader.Item
+import android.net.Uri
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class FeaturesTest {
+  @Test fun parseLine() {
+    val it = Item("a", "https://x.com/a", 0, false)
+    Core.parseProgressLine("[download]  45.2% of ~50.00MiB at 1.50MiB/s ETA 00:30", it)
+    assertEquals("50.00MiB", it.size)
+    assertEquals("1.50MiB/s", it.speed)
+    val it2 = Item("b", "https://x.com/b", 0, false)
+    Core.parseProgressLine("[download]  12.0% of 3.21GiB at 850.00KiB/s", it2)
+    assertEquals("3.21GiB", it2.size)
+    assertEquals("850.00KiB/s", it2.speed)
+    val it3 = Item("c", "https://x.com/c", 0, false)
+    Core.parseProgressLine("[download] 100% of 5.00MiB in 00:04", it3)
+    assertEquals("5.00MiB", it3.size)
+    assertEquals("", it3.speed)
+    Core.parseProgressLine(null, it3)
+    assertEquals("5.00MiB", it3.size)
+  }
+
+  @Test fun wifiRule() {
+    assertFalse(Core.wifiBlocked(false, hasWifi = false, hasEth = false, unmetered = false))
+    assertTrue(Core.wifiBlocked(true, hasWifi = false, hasEth = false, unmetered = false))
+    assertFalse(Core.wifiBlocked(true, hasWifi = true, hasEth = false, unmetered = false))
+    assertFalse(Core.wifiBlocked(true, hasWifi = false, hasEth = true, unmetered = false))
+    assertFalse(Core.wifiBlocked(true, hasWifi = false, hasEth = false, unmetered = true))
+  }
+
+  @Test fun dedupe() {
+    synchronized(Core) {
+      Core.items.clear()
+      Core.items.add(Item("r1", "https://x.com/live", 0, false).apply { state = "running" })
+      Core.items.add(Item("d1", "https://x.com/old", 0, false).apply { state = "done" })
+    }
+    val (fresh, skipped) = Core.filterNew(listOf("https://x.com/live", "https://x.com/old", "https://x.com/new"))
+    assertEquals(1, skipped)
+    assertEquals(listOf("https://x.com/old", "https://x.com/new"), fresh)
+    synchronized(Core) { Core.items.clear() }
+  }
+
+  @Test fun sizes() {
+    assertEquals("512 B", Core.humanSize(512))
+    assertEquals("1.5 MB", Core.humanSize(1536 * 1024))
+    assertEquals("2.0 GB", Core.humanSize(2L * 1024 * 1024 * 1024))
+    assertEquals("", Core.humanSize(0))
+  }
+
+  @Test fun siteNames() {
+    assertEquals("YouTube", Core.hostOf("https://www.youtube.com/watch?v=abc"))
+    assertEquals("YouTube", Core.hostOf("https://youtu.be/abc"))
+    assertEquals("YouTube", Core.hostOf("https://m.youtube.com/watch?v=abc"))
+    assertEquals("TikTok", Core.hostOf("https://vm.tiktok.com/ZMabc/"))
+    assertEquals("Instagram", Core.hostOf("https://www.instagram.com/reel/x/"))
+    assertEquals("Facebook", Core.hostOf("https://fb.watch/abc/"))
+    assertEquals("X", Core.hostOf("https://x.com/u/status/1"))
+    assertEquals("X", Core.hostOf("https://mobile.twitter.com/u/status/1"))
+    assertEquals("example.org", Core.hostOf("https://example.org/v/1"))
+    assertEquals("", Core.hostOf("not a link"))
+  }
+
+  @Test fun qualityLabels() {
+    assertEquals("أفضل جودة", Core.modeLabel(0, true))
+    assertEquals("1080", Core.modeLabel(1, true))
+    assertEquals("720", Core.modeLabel(2, false))
+    assertEquals("480", Core.modeLabel(3, true))
+    assertEquals("MP3", Core.modeLabel(4, true))
+    assertEquals("صوت", Core.modeLabel(4, false))
+  }
+
+  @Test fun filesFilterAndSort() {
+    fun m(n: String, k: Int, s: Long) = Core.Media(android.net.Uri.parse("content://x/" + n), n, s, k)
+    val all = listOf(m("c.mp4", 0, 300), m("a.mp3", 1, 100), m("b.jpg", 2, 200))
+    assertEquals(3, Core.filterMedia(all, "", -1, Core.SORT_NEW).size)
+    assertEquals(listOf("a.mp3"), Core.filterMedia(all, "", 1, Core.SORT_NEW).map { it.name })
+    assertEquals(listOf("b.jpg"), Core.filterMedia(all, "B.J", -1, Core.SORT_NEW).map { it.name })
+    assertEquals(listOf("c.mp4", "b.jpg", "a.mp3"), Core.filterMedia(all, "", -1, Core.SORT_BIG).map { it.name })
+    assertEquals(listOf("b.jpg", "a.mp3", "c.mp4"), Core.filterMedia(all, "", -1, Core.SORT_OLD).map { it.name })
+    assertEquals(listOf("a.mp3", "b.jpg", "c.mp4"), Core.filterMedia(all, "", -1, Core.SORT_NAME).map { it.name })
+    assertEquals(0, Core.filterMedia(all, "zzz", -1, Core.SORT_NEW).size)
+  }
+
+  @Test fun playlistCounter() {
+    assertEquals("3/12", Core.itemCounter("[download] Downloading item 3 of 12"))
+    assertEquals(null, Core.itemCounter("[download]  45.2% of 5MiB at 1MiB/s"))
+    assertEquals(null, Core.itemCounter(null))
+  }
+
+  @Test fun audioFormatLabel() {
+    assertEquals("MP3", Core.modeLabel(4, true, "mp3"))
+    assertEquals("M4A", Core.modeLabel(4, true, "m4a"))
+    assertEquals("صوت", Core.modeLabel(4, false, "m4a"))
+  }
+
+  @Test fun youtubeGateMessage() {
+    val gate = Core.explain("ERROR: [youtube] sV2ppGdJX4Q: Sign in to confirm you\u2019re not a bot.")
+    assertTrue(gate.contains("من غير حساب"))
+    assertTrue(gate.contains("تحديث المحرك"))
+    assertTrue(Core.needsEngineUpdate(gate))
+    val generic = Core.explain("ERROR: [instagram] login required")
+    assertTrue(generic.contains("من غير حساب"))
+    assertTrue(Core.explain("This video is age-restricted").contains("من غير حساب"))
+    assertFalse(Core.needsEngineUpdate("الفيديو خاص ومينفعش يتحمل."))
+  }
+}
