@@ -38,9 +38,17 @@ public class TrimBar extends View {
  private float[] wave; private long waveMs=0; private float clipVol=1f; private float waveFloorDb=-60f, waveMaxDb=0f;
  /** The clip's own audio levels, one dBFS value per 20 ms window, plus the clip length they cover. */
  public void setWave(float[] w,long ms){wave=w;waveMs=ms;waveFloorDb=-60f;waveMaxDb=0f;
-  if(w!=null&&w.length>0){float mx=-200f;for(float f:w)if(f>mx)mx=f;if(mx<-120f)mx=-60f;
-    float fl=mx-36f;if(fl<-70f)fl=-70f;
+  if(w!=null&&w.length>0){
+    /* Scale to what the clip actually contains: the loudest window, and the quiet-but-not-silent
+       windows (5th percentile above -70 dBFS). A fixed -60..0 window flattened every loud clip
+       into one thickness. */
+    float mx=-200f;int live=0;for(float f:w){if(f>mx)mx=f;if(f>-70f)live++;}
+    if(mx<-120f)mx=-60f;
+    float fl=mx-36f;
+    if(live>=8){float[] v=new float[live];int k=0;for(float f:w)if(f>-70f)v[k++]=f;
+      java.util.Arrays.sort(v);fl=v[Math.max(0,(int)(v.length*0.05f))];}
     if(mx-fl<6f)fl=mx-6f;   /* a clip with almost no dynamic range still gets a visible shape */
+    if(fl<-70f)fl=-70f;
     waveMaxDb=mx;waveFloorDb=fl;}
   baseDirty=true;invalidate();}
  /** 0..1 volume of the clip's own sound, drawn as a level line over the waveform. */
@@ -124,8 +132,8 @@ public class TrimBar extends View {
   if(wave!=null&&wave.length>0&&waveMs>0){float mid=(wTop+wBot)/2f,amp=(wBot-wTop)/2f-1.5f*d;
    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.BUTT);p.setColor(0xff22d3ee);p.setStrokeWidth(1*d);
    int cols=Math.max(1,Math.round(x1-x0));
-   float span=Math.max(1f,waveMaxDb-waveFloorDb);
-   for(int i=0;i<cols;i++){long ms=(long)((x1-(x0+i))/(x1-x0)*waveMs);if(ms<0||ms>waveMs)continue;int wi=(int)Math.min(wave.length-1,ms/20);float db=wave[wi];float v=Math.max(0f,Math.min(1f,(db-waveFloorDb)/span));float hh=Math.max(0.5f*d,amp*v);float cx=x0+i;p.setStrokeWidth(Math.max(1f*d,(0.6f+2.4f*v)*d));c.drawLine(cx,mid-hh,cx,mid+hh,p);}
+   float span=Math.max(1f,waveMaxDb-waveFloorDb);float barW=1.6f*d;
+   for(int i=0;i<cols;i+=Math.max(1,(int)(2.6f*d))){long ms=(long)((x1-(x0+i))/(x1-x0)*waveMs);if(ms<0||ms>waveMs)continue;int wi=(int)Math.min(wave.length-1,ms/20);float db=wave[wi];float v=Math.max(0f,Math.min(1f,(db-waveFloorDb)/span));v=(float)Math.pow(v,0.8f);float hh=Math.max(0.5f*d,amp*v);c.drawRect(x0+i,mid-hh,x0+i+barW,mid+hh,p);}
    p.setStrokeWidth(1*d);
    if(clipVol<0.999f){float ly=mid+amp*(1-clipVol*2)+amp;if(ly<wTop)ly=wTop;if(ly>wBot)ly=wBot;p.setColor(0xffffd54f);p.setStrokeWidth(1.4f*d);c.drawLine(x0,ly,x1,ly,p);}
   }

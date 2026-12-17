@@ -62,4 +62,5 @@ jobs:
             exported.mp4
             wave.png
             failure.png
+            export-attempt*.png
             result-home.txt

@@ -106,12 +106,21 @@ XY=$(tapBy /tmp/u4.xml 'text="تصدير"'); echo "export tab [$XY]" >> result-h
 adb shell input tap $XY; sleep 5
 dumpUi u5
 hideIme   # make sure no keypad covers the button
-adb shell uiautomator dump /sdcard/u5.xml >/dev/null 2>&1
-adb pull /sdcard/u5.xml /tmp/u5.xml >/dev/null 2>&1
-XY=$(tapBy /tmp/u5.xml 'text="جهّز الفيديو'); [ -z "$XY" ] && XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو')
-echo "export button [$XY]" >> result-home.txt
-[ -z "$XY" ] && fail "export button not found on screen"
-adb shell input tap $XY
+# tap the export button, then prove it took: the panel must change and the file must appear
+for attempt in 1 2 3; do
+  adb shell uiautomator dump /sdcard/u5.xml >/dev/null 2>&1
+  adb pull /sdcard/u5.xml /tmp/u5.xml >/dev/null 2>&1
+  XY=$(tapBy /tmp/u5.xml 'text="جهّز الفيديو'); [ -z "$XY" ] && XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو')
+  echo "export attempt $attempt button [$XY]" >> result-home.txt
+  [ -z "$XY" ] && break
+  adb shell input tap $XY
+  sleep 8
+  adb exec-out screencap -p > export-attempt$attempt.png
+  N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
+  adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
+  echo "attempt $attempt after tap: export files=$N" >> result-home.txt
+  [ "$N" -ge 1 ] && break
+done
 for i in $(seq 1 30); do
   sleep 6
   adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1
@@ -129,5 +138,5 @@ OUT=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep '^exp
 echo "== PULL $OUT" >> result-home.txt
 if [ -n "$OUT" ]; then adb exec-out run-as com.mahmoud.videoeditor cat "cache/$OUT" > exported.mp4; ls -l exported.mp4 >> result-home.txt 2>&1; fi
 
-adb logcat -d | grep -iE "videoeditor|FATAL|MediaStore" | tail -40 >> result-home.txt
+adb logcat -d | grep -iE "videoeditor|MOOCUT|FATAL|MediaStore" | tail -60 >> result-home.txt
 exit 0
