@@ -167,7 +167,6 @@ N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^ex
 OUT=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep '^export-' | head -1)
 echo "== PULL $OUT" >> result-home.txt
 if [ -n "$OUT" ]; then adb exec-out run-as com.mahmoud.videoeditor cat "cache/$OUT" > exported.mp4; ls -l exported.mp4 >> result-home.txt 2>&1; fi
-if [ -s exported.mp4 ]; then echo "-- ffprobe --" >> result-home.txt; ffprobe -v error -show_entries format=duration -show_entries stream=codec_type,codec_name,width,height,nb_frames -of default=nw=1 exported.mp4 >> result-home.txt 2>&1; echo "EXPECTED trimmed length from the strip:" >> result-home.txt; grep -o 'المختار[^<]*' /tmp/u4.xml 2>/dev/null | head -2 >> result-home.txt; fi
 
 adb logcat -d | grep -iE "videoeditor|MOOCUT|FATAL|MediaStore" | tail -60 >> result-home.txt
 exit 0
