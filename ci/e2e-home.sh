@@ -47,5 +47,52 @@ adb shell am force-stop com.mahmoud.videoeditor
 adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
+tapBy() { # $1 xml file, $2 grep pattern -> prints "x y"
+  B=$(grep -o "<node[^>]*$2[^>]*>" "$1" | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"')
+  printf '%s' "$B" | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'
+}
+dumpUi() { adb shell uiautomator dump /sdcard/$1.xml >/dev/null 2>&1; adb pull /sdcard/$1.xml /tmp/$1.xml >> result-home.txt 2>&1; }
+
+echo "== EDIT: filter" >> result-home.txt
+dumpUi u1
+XY=$(tapBy /tmp/u1.xml 'content-desc="فلاتر"'); echo "filters tool [$XY]" >> result-home.txt
+if [ -n "$XY" ]; then adb shell input tap $XY; sleep 6; fi
+dumpUi u2
+XY=$(tapBy /tmp/u2.xml 'text="دافئ"'); echo "warm filter [$XY]" >> result-home.txt
+if [ -n "$XY" ]; then adb shell input tap $XY; sleep 4; fi
+adb exec-out screencap -p > edit-filter.png
+
+echo "== EDIT: trim" >> result-home.txt
+XY=$(tapBy /tmp/u2.xml 'content-desc="قص"'); echo "trim tool [$XY]" >> result-home.txt
+if [ -n "$XY" ]; then adb shell input tap $XY; sleep 5; fi
+dumpUi u3
+FIRST=$(grep -o '<node[^>]*class="android.widget.EditText"[^>]*>' /tmp/u3.xml | sed -n '1p' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+SECOND=$(grep -o '<node[^>]*class="android.widget.EditText"[^>]*>' /tmp/u3.xml | sed -n '2p' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+echo "start field [$FIRST] end field [$SECOND]" >> result-home.txt
+if [ -n "$FIRST" ]; then adb shell input tap $FIRST; sleep 2; adb shell input keyevent KEYCODE_MOVE_END; adb shell input keyevent 67 67 67 67; adb shell input text "0.8"; sleep 3; fi
+if [ -n "$SECOND" ]; then adb shell input tap $SECOND; sleep 2; adb shell input keyevent KEYCODE_MOVE_END; adb shell input keyevent 67 67 67 67; adb shell input text "5.0"; sleep 3; fi
+adb shell input keyevent 111 >/dev/null 2>&1
+sleep 2
+adb exec-out screencap -p > edit-trim.png
+
+echo "== EXPORT" >> result-home.txt
+dumpUi u4
+XY=$(tapBy /tmp/u4.xml 'text="تصدير"'); echo "export tab [$XY]" >> result-home.txt
+if [ -n "$XY" ]; then adb shell input tap $XY; sleep 5; fi
+dumpUi u5
+XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو"'); echo "export button [$XY]" >> result-home.txt
+if [ -n "$XY" ]; then adb shell input tap $XY; fi
+for i in $(seq 1 30); do
+  sleep 6
+  N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
+  echo "poll $i: export files=$N" >> result-home.txt
+  if [ "$N" -ge 1 ]; then break; fi
+done
+adb exec-out screencap -p > export-done.png
+adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
+OUT=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep '^export-' | head -1)
+echo "== PULL $OUT" >> result-home.txt
+if [ -n "$OUT" ]; then adb exec-out run-as com.mahmoud.videoeditor cat "cache/$OUT" > exported.mp4; ls -l exported.mp4 >> result-home.txt 2>&1; fi
+
 adb logcat -d | grep -iE "videoeditor|FATAL|MediaStore" | tail -40 >> result-home.txt
 exit 0
