@@ -22,10 +22,20 @@ jobs:
           ls -l app/build/outputs/apk/debug/
       - name: make test videos
         run: |
-          command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null
-          ffmpeg -y -f lavfi -i testsrc=duration=6:size=640x360:rate=24 -pix_fmt yuv420p /tmp/v1.mp4 >/dev/null 2>&1
-          ffmpeg -y -f lavfi -i testsrc2=duration=6:size=640x360:rate=24 -pix_fmt yuv420p /tmp/v2.mp4 >/dev/null 2>&1
-          ffmpeg -y -f lavfi -i smptebars=duration=6:size=640x360:rate=24 -pix_fmt yuv420p /tmp/v3.mp4 >/dev/null 2>&1
+          # real camera footage, so the screenshots show actual content instead of colour bars
+          for n in 1 2 3; do
+            case $n in
+              1) u=https://download.samplelib.com/mp4/sample-5s.mp4 ;;
+              2) u=https://download.samplelib.com/mp4/sample-10s.mp4 ;;
+              3) u=https://download.samplelib.com/mp4/sample-20s.mp4 ;;
+            esac
+            curl -fsSL --max-time 90 -o /tmp/v$n.mp4 "$u" || true
+            if [ ! -s /tmp/v$n.mp4 ]; then
+              echo "download failed for $u, falling back to ffmpeg"
+              command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null
+              ffmpeg -y -f lavfi -i testsrc2=duration=6:size=1280x720:rate=24 -pix_fmt yuv420p /tmp/v$n.mp4 >/dev/null 2>&1
+            fi
+          done
           ls -l /tmp/v*.mp4
       - name: emu
         uses: reactivecircus/android-emulator-runner@v2
@@ -43,5 +53,7 @@ jobs:
           path: |
             home.png
             editor.png
+            playing.png
             tools.png
+            title.png
             result-home.txt

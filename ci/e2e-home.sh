@@ -27,6 +27,13 @@ adb shell am force-stop com.mahmoud.videoeditor
 adb shell am start -a android.intent.action.VIEW -d "content://media/external/video/media/$VID" -t video/mp4 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
 sleep 18
 adb exec-out screencap -p > editor.png
+echo "== PLAY" >> result-home.txt
+NODEP=$(grep -o '<node[^>]*content-desc="تشغيل"[^>]*>' /tmp/ui.xml | head -1)
+adb shell uiautomator dump /sdcard/ui0.xml >/dev/null 2>&1; adb pull /sdcard/ui0.xml /tmp/ui0.xml >> result-home.txt 2>&1
+PXY=$(grep -o '<node[^>]*text="▶"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' /tmp/ui0.xml | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+echo "== PLAY TAP [$PXY]" >> result-home.txt
+if [ -n "$PXY" ]; then adb shell input tap $PXY; sleep 3; fi
+adb exec-out screencap -p > playing.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml /tmp/ui.xml >> result-home.txt 2>&1
 NODE=$(grep -o '<node[^>]*content-desc="فلاتر"[^>]*>' /tmp/ui.xml | head -1)
@@ -35,5 +42,10 @@ XY=$(printf '%s' "$B" | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$
 echo "== TAP [$XY]" >> result-home.txt
 if [ -n "$XY" ]; then adb shell input tap $XY; sleep 12; fi
 adb exec-out screencap -p > tools.png
+echo "== TITLE" >> result-home.txt
+adb shell am force-stop com.mahmoud.videoeditor
+adb shell am start -a android.intent.action.VIEW -d "content://media/external/video/media/$VID" -t video/mp4 --es mt_demo_title "عيني على الشغل" --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
+sleep 22
+adb exec-out screencap -p > title.png
 adb logcat -d | grep -iE "videoeditor|FATAL|MediaStore" | tail -40 >> result-home.txt
 exit 0
