@@ -368,10 +368,11 @@ public class MainActivity extends Activity {
     row.addView(tileCard((String)q[0],(String)q[1],new int[]{(Integer)q[2],(Integer)q[3]},tw,(Integer)q[4],()->{armTool((Integer)q[5]);pickVideo();}),cp);}
    hsTools.addView(row);hsTools.post(()->hsTools.fullScroll(View.FOCUS_RIGHT));editPane.addView(hsTools,new LinearLayout.LayoutParams(-1,-2));}
   buildRecentRow(editPane);
+  buildTemplateStrip(editPane);
   searchBox=new EditText(this);searchBox.setHint("ابحث في مشاريعك");searchBox.setHintTextColor(0xff6B7686);searchBox.setTextColor(Color.WHITE);searchBox.setTextSize(13);searchBox.setSingleLine(true);searchBox.setPadding(dp(14),0,dp(14),0);searchBox.setBackground(roundBg(0xff171A21));
   searchBox.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence c,int a,int b,int d){}public void onTextChanged(CharSequence c,int a,int b,int d){renderProjects();}public void afterTextChanged(android.text.Editable e){}});
-  {LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(40));sp.setMargins(dp(16),dp(4),dp(16),dp(4));editPane.addView(searchBox,sp);}
-  projHead=text("مشاريعي",15,0xffE2E8F0);projHead.setTypeface(Typeface.DEFAULT_BOLD);{LinearLayout.LayoutParams ph=new LinearLayout.LayoutParams(-1,-2);ph.setMargins(dp(18),dp(8),dp(18),dp(4));editPane.addView(projHead,ph);}
+  projHead=text("مشاريعي",15,0xffE2E8F0);projHead.setTypeface(Typeface.DEFAULT_BOLD);{LinearLayout.LayoutParams ph=new LinearLayout.LayoutParams(-1,-2);ph.setMargins(dp(18),dp(10),dp(18),dp(4));editPane.addView(projHead,ph);}
+  {LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(40));sp.setMargins(dp(16),dp(2),dp(16),dp(4));editPane.addView(searchBox,sp);}
   projectList=new LinearLayout(this);projectList.setOrientation(LinearLayout.VERTICAL);
   {LinearLayout.LayoutParams pl=new LinearLayout.LayoutParams(-1,-2);pl.setMargins(dp(14),0,dp(14),0);editPane.addView(projectList,pl);}
   // --- tab 1: ready templates (uniform cards)
@@ -782,7 +783,7 @@ public class MainActivity extends Activity {
   String qs=searchBox==null?"":searchBox.getText().toString().trim().toLowerCase();if(!qs.isEmpty()){for(java.util.Iterator<ProjectStore.Project> it=all.iterator();it.hasNext();)if(!it.next().name.toLowerCase().contains(qs))it.remove();}
   if(projHead!=null)projHead.setText(all.isEmpty()?"مشاريعي":"مشاريعي ("+all.size()+")");
   if(all.isEmpty()&&!qs.isEmpty()){TextView t=text("مفيش مشروع بالاسم ده.",12,0xff7C8CA0);t.setGravity(Gravity.CENTER);t.setPadding(dp(8),dp(20),dp(8),dp(10));projectList.addView(t);return;}
-  if(all.isEmpty()){TextView t=text("لسه مفيش مشاريع. اضغط «مشروع جديد» وأي تعديل بتعمله بيتحفظ لوحده.",12,0xff7C8CA0);t.setGravity(Gravity.CENTER);t.setPadding(dp(8),dp(20),dp(8),dp(10));projectList.addView(t);return;}
+  if(all.isEmpty()){LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);android.graphics.drawable.GradientDrawable cg2=new android.graphics.drawable.GradientDrawable();cg2.setCornerRadius(dp(16));cg2.setColor(0xff14181F);card.setBackground(cg2);card.setPadding(dp(18),dp(22),dp(18),dp(18));ToolIcon ni=new ToolIcon(this,ToolIcon.TRIM,"",0);ni.setBare(true);ni.setGlyphColor(0xff2B3947);ni.setIconScale(1.6f);ni.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);card.addView(ni,new LinearLayout.LayoutParams(dp(70),dp(56)));TextView t=text("لسه مفيش مشاريع",13,0xffC2D0E0);t.setTypeface(Typeface.DEFAULT_BOLD);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(6),0,0);card.addView(t);TextView t2=text("اضغط «مشروع جديد»، وأي تعديل بتعمله بيتحفظ لوحده.",11,0xff7C8CA0);t2.setGravity(Gravity.CENTER);t2.setPadding(0,dp(4),0,dp(12));card.addView(t2);Button go=button("مشروع جديد +",card);styleBtn(go,true);go.setOnClickListener(v->pickVideo());LinearLayout.LayoutParams cl=new LinearLayout.LayoutParams(-1,-2);cl.setMargins(dp(8),dp(10),dp(8),dp(10));projectList.addView(card,cl);return;}
   int cw=(getResources().getDisplayMetrics().widthPixels-dp(14*2)-dp(6*4))/2;
   for(int i=0;i<all.size();i+=2){
    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
@@ -840,11 +841,28 @@ public class MainActivity extends Activity {
   }
   hs.addView(strip);parent.addView(hs,new LinearLayout.LayoutParams(-1,-2));
  }
+ /** Mixes a tool accent into the dark tile so each tool keeps its own colour, like CapCut's tool row. */
+ private int blend(int a,int b,float t){int ar=(a>>16)&255,ag=(a>>8)&255,ab=a&255,br=(b>>16)&255,bg=(b>>8)&255,bb=b&255;return 0xff000000|((int)(ar*t+br*(1-t))<<16)|((int)(ag*t+bg*(1-t))<<8)|(int)(ab*t+bb*(1-t));}
+ /** Horizontal ready-template row on the home screen, so the page does not end in empty space. */
+ private void buildTemplateStrip(LinearLayout parent){
+  LinearLayout head=new LinearLayout(this);head.setOrientation(LinearLayout.HORIZONTAL);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(18),dp(12),dp(18),dp(4));
+  TextView th=text("قوالب جاهزة",13,0xffF2F3F5);th.setTypeface(Typeface.DEFAULT_BOLD);head.addView(th,new LinearLayout.LayoutParams(0,-2,1));
+  head.addView(text("تظبّط الفلتر والأبعاد",10,0xff7C8CA0));parent.addView(head);
+  HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);
+  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(dp(14),0,dp(14),dp(8));
+  int[][] tplCols={{0xffEC4899,0xff7C3AED},{0xff0EA5E9,0xff1E3A8A},{0xffF59E0B,0xff9A3412},{0xff22D3EE,0xffD946EF}};
+  int[] tplGlyphs={ToolIcon.SPEED,ToolIcon.FRAME,ToolIcon.TEXT,ToolIcon.FILTER};
+  final int cw=dp(120);
+  for(int n=0;n<TEMPLATES.length&&n<4;n++){final int tn=n;
+   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(cw,-2);cp.setMargins(dp(5),0,dp(5),0);
+   row.addView(quickCard((String)TEMPLATES[tn][0],"فلتر: "+FILTERS[(Integer)TEMPLATES[tn][1]][0],tplCols[tn%tplCols.length],cw,"home-template",tplGlyphs[tn%tplGlyphs.length],()->{armTemplate(tn);pickVideo();}),cp);}
+  hs.addView(row);parent.addView(hs,new LinearLayout.LayoutParams(-1,-2));
+ }
  private View tileCard(String title,String sub,int[] cols,int cw,int glyph,Runnable go){
   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setTag("home-tool-card");
   android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(14));g.setColor(0xff1C1D21);card.setBackground(g);card.setClipToOutline(true);
   FrameLayout sw=new FrameLayout(this);android.graphics.drawable.GradientDrawable sg=new android.graphics.drawable.GradientDrawable();sg.setColor(0xff24262C);sw.setBackground(sg);
-  ToolIcon gi=new ToolIcon(this,glyph,"",0);gi.setBare(true);gi.setGlyphColor(0xff22D3EE);gi.setIconScale(0.95f);gi.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);sw.addView(gi,new FrameLayout.LayoutParams(dp(62),dp(40),Gravity.CENTER));
+  ToolIcon gi=new ToolIcon(this,glyph,"",0);gi.setBare(true);gi.setGlyphColor(cols[0]);gi.setIconScale(0.95f);gi.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);sw.addView(gi,new FrameLayout.LayoutParams(dp(62),dp(40),Gravity.CENTER));sg=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{blend(cols[0],0xff1C1D21,0.22f),0xff22242A});sw.setBackground(sg);
   card.addView(sw,new LinearLayout.LayoutParams(-1,(int)(cw*0.55f)));
   LinearLayout t=new LinearLayout(this);t.setOrientation(LinearLayout.VERTICAL);t.setPadding(dp(8),dp(5),dp(8),dp(7));
   TextView n=text(title,11,Color.WHITE);n.setTypeface(Typeface.DEFAULT_BOLD);n.setPadding(0,0,0,0);t.addView(n);
