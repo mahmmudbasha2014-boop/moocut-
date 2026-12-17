@@ -66,4 +66,5 @@ jobs:
             pretap*.png
             u5-attempt*.xml
             u3.xml
+            u3-after.xml
             result-home.txt
