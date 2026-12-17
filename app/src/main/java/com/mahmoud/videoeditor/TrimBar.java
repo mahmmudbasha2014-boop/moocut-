@@ -35,6 +35,11 @@ public class TrimBar extends View {
  public void setSegment(long a,long b){segA=a;segB=b;invalidate();}
  public void setPlayhead(long ms){playMs=ms;invalidate();}
  private String audioName=""; private long audioMs=0;
+ private float[] wave; private long waveMs=0; private float clipVol=1f;
+ /** The clip's own audio levels, one dBFS value per 20 ms window, plus the clip length they cover. */
+ public void setWave(float[] w,long ms){wave=w;waveMs=ms;baseDirty=true;invalidate();}
+ /** 0..1 volume of the clip's own sound, drawn as a level line over the waveform. */
+ public void setClipVolume(float v){clipVol=v;baseDirty=true;invalidate();}
  /** Name and length of the music file, drawn as its own lane under the video lane. */
  public void setAudio(String name,long ms){audioName=name==null?"":name;audioMs=ms;baseDirty=true;invalidate();}
  public long startMs(){return startMs;}public long endMs(){return endMs;}
@@ -47,12 +52,13 @@ public class TrimBar extends View {
  private float x(long ms){return left()+ms*ppm();}
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
  private float lastX;
- @Override protected void onMeasure(int w,int h){setMeasuredDimension(View.getDefaultSize(0,w),(int)(106*d));}
+ @Override protected void onMeasure(int w,int h){setMeasuredDimension(View.getDefaultSize(0,w),(int)(126*d));}
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);baseDirty=true;}
  @Override protected void onDraw(Canvas c){
   if(duration<=0)return;
   float top=20*d,bot=top+40*d;
-  float aTop=bot+3*d,aBot=aTop+18*d;
+  float wTop=bot+3*d,wBot=wTop+16*d;
+  float aTop=wBot+3*d,aBot=aTop+18*d;
   if(baseDirty||base==null||base.getWidth()!=getWidth()||base.getHeight()!=getHeight())rebuildBase();
   if(base!=null)c.drawBitmap(base,0,0,null);
   // --- dynamic layer: selection, handles, playhead, bubble ---
@@ -98,7 +104,8 @@ public class TrimBar extends View {
   Canvas c=new Canvas(base);c.drawColor(0x00000000);
   float rulerTop=3*d,rulerBot=18*d;
   float top=20*d,bot=top+40*d;
-  float aTop=bot+3*d,aBot=aTop+18*d;
+  float wTop=bot+3*d,wBot=wTop+16*d;
+  float aTop=wBot+3*d,aBot=aTop+18*d;
   float tTop=aBot+3*d,tBot=getHeight()-3*d;
   float x0=x(0),x1=x(duration);
   p.setStyle(Paint.Style.FILL);p.setColor(0xff1e293b);c.drawRect(x0,top,x1,bot,p);
@@ -107,6 +114,13 @@ public class TrimBar extends View {
   if(thumbs!=null&&thumbs.length>0){float tw=(x1-x0)/thumbs.length;
    for(int i=0;i<thumbs.length;i++){if(thumbs[i]==null)continue;dst.set(Math.round(x0+i*tw),(int)top,Math.round(x0+(i+1)*tw),(int)bot);c.drawBitmap(thumbs[i],null,dst,null);}
   }else{p.setColor(0xff2c5f5b);c.drawRect(x0,top,x1,bot,p);}
+  p.setColor(0xff16202c);c.drawRect(x0,wTop,x1,wBot,p);
+  if(wave!=null&&wave.length>0&&waveMs>0){float mid=(wTop+wBot)/2f,amp=(wBot-wTop)/2f-1.5f*d;
+   p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.BUTT);p.setColor(0xff22d3ee);p.setStrokeWidth(1*d);
+   int cols=Math.max(1,Math.round(x1-x0));
+   for(int i=0;i<cols;i++){long ms=(long)((x1-(x0+i))/(x1-x0)*waveMs);if(ms<0||ms>waveMs)continue;int wi=(int)Math.min(wave.length-1,ms/20);float db=wave[wi];float v=Math.max(0f,Math.min(1f,(db+60f)/60f));float hh=Math.max(1*d,amp*v);float cx=x0+i;c.drawLine(cx,mid-hh,cx,mid+hh,p);}
+   if(clipVol<0.999f){float ly=mid+amp*(1-clipVol*2)+amp;if(ly<wTop)ly=wTop;if(ly>wBot)ly=wBot;p.setColor(0xffffd54f);p.setStrokeWidth(1.4f*d);c.drawLine(x0,ly,x1,ly,p);}
+  }
   p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
   if(!audioName.isEmpty()){long ae=audioMs>0?Math.min(duration,audioMs):duration;float ax0=x(0),ax1=x(ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);String al="♪ "+audioName;float acx=Math.max(ax0,x0)+(Math.min(ax1,w)-Math.max(ax0,x0))/2f;float aw=p.measureText(al);if(aw>Math.min(ax1,w)-Math.max(ax0,x0)-8*d&&aw>0)p.setTextSize(Math.max(8*d,11*d*(Math.min(ax1,w)-Math.max(ax0,x0)-8*d)/aw));c.drawText(al,acx,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
   else{rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xff9fb0c6);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);c.drawText("مسار الصوت: صوت الفيديو شغّال — مفيش موسيقى مضافة",(Math.max(x0,0)+Math.min(x1,w))/2f,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
