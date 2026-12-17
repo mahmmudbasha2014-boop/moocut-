@@ -307,7 +307,7 @@ public class MainActivity extends Activity {
  private Button flatBtn(String glyph,int size,String desc){Button b=new Button(this);b.setAllCaps(false);b.setText(glyph);b.setTextSize(size);b.setTextColor(0xffE7EEF6);b.setBackgroundColor(Color.TRANSPARENT);b.setPadding(0,0,0,0);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setContentDescription(desc);return b;}
  private void pickVideo(){projectId=null;projectName="";Intent i=new Intent(this,GalleryActivity.class);lastPickIntent=i;if(swallowPick)return;startActivityForResult(i,PICK);}
  static volatile Intent lastPickIntent; static volatile boolean swallowPick;
- private void showHome(){renderProjects();homeScreen.setVisibility(View.VISIBLE);status.setText("ابدأ باختيار فيديو. الملف الأصلي مش هيتغير.");editor.setVisibility(View.GONE);toolBarWrap.setVisibility(View.GONE);}
+ private void showHome(){renderProjects();homeScreen.setVisibility(View.VISIBLE);status.setText("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.");editor.setVisibility(View.GONE);toolBarWrap.setVisibility(View.GONE);}
  private void enterEditor(){homeScreen.setVisibility(View.GONE);editor.setVisibility(View.VISIBLE);toolBarWrap.setVisibility(View.VISIBLE);videoFrame.setVisibility(View.VISIBLE);topExport.setVisibility(View.VISIBLE);}
  /** Height of the bottom sheet that holds the open tool's controls, kept small on short screens. */
  private int panelHeight(){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(230),(int)(h*0.30f)));}
@@ -320,7 +320,7 @@ public class MainActivity extends Activity {
   // Edge-to-edge insets on Android 15.
   root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);root.addView(outer,new FrameLayout.LayoutParams(-1,-1));
-  status=text("ابدأ باختيار فيديو. الملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(5),dp(16),dp(5));status.setBackgroundColor(0xff0F151D);status.setMaxLines(2);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
+  status=text("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(5),dp(16),dp(5));status.setBackgroundColor(0xff0F151D);status.setMaxLines(2);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
   FrameLayout content=new FrameLayout(this);contentBox=content;outer.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout box;
   // ===== home =====
@@ -338,7 +338,7 @@ public class MainActivity extends Activity {
   FrameLayout paneHost=new FrameLayout(this);homeScreen.addView(paneHost,new LinearLayout.LayoutParams(-1,0,1));
   // --- tab 0: edit (new project, search, project grid)
   ScrollView editScroll=new ScrollView(this);editScroll.setFillViewport(true);paneHost.addView(editScroll,new FrameLayout.LayoutParams(-1,-1));
-  LinearLayout editPane=new LinearLayout(this);editPane.setOrientation(LinearLayout.VERTICAL);editPane.setPadding(0,0,0,dp(10));editScroll.addView(editPane,new ScrollView.LayoutParams(-1,-2));
+  LinearLayout editPane=new LinearLayout(this);editPane.setOrientation(LinearLayout.VERTICAL);editPane.setPadding(0,0,0,dp(18));editScroll.addView(editPane,new ScrollView.LayoutParams(-1,-2));
   choose=new Button(this);choose.setAllCaps(false);choose.setText("＋   مشروع جديد");choose.setTextSize(17);choose.setTextColor(Color.WHITE);choose.setTypeface(Typeface.DEFAULT_BOLD);
   {android.graphics.drawable.GradientDrawable cg=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff1E3A42,0xff16171C});cg.setCornerRadius(dp(18));choose.setBackground(cg);choose.setStateListAnimator(null);}
   choose.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);choose.setPadding(dp(20),0,dp(16),0);
@@ -359,7 +359,7 @@ public class MainActivity extends Activity {
    TextView th=text("أدوات",13,0xffF2F3F5);th.setTypeface(Typeface.DEFAULT_BOLD);sh.addView(th,new LinearLayout.LayoutParams(0,-2,1));
    sh.addView(text("كل الأدوات",10,0xff7C8CA0));editPane.addView(sh);}
   final int cw3=(getResources().getDisplayMetrics().widthPixels-dp(14*2)-dp(8*2))/3;
-  Object[][] homeTools={{"قص","قص وتقسيم",0xff0EA5E9,0xff1E3A8A,ToolIcon.TRIM,0},{"كابشن","تلقائي",0xffEC4899,0xff7C3AED,ToolIcon.CAPTIONS,1},{"فلتر","ألوان",0xffF59E0B,0xff9A3412,ToolIcon.FILTER,3},{"ماسك","حواف ناعمة",0xff22D3EE,0xffD946EF,ToolIcon.MASK,8},{"سرعة","أبطأ أو أسرع",0xff34D399,0xff065F46,ToolIcon.SPEED,5},{"صوت","موسيقى ومستوى",0xffA78BFA,0xff4C1D95,ToolIcon.AUDIO,7}};
+  Object[][] homeTools={{"قص","",0xff0EA5E9,0xff1E3A8A,ToolIcon.TRIM,0},{"كابشن","",0xffEC4899,0xff7C3AED,ToolIcon.CAPTIONS,1},{"فلتر","",0xffF59E0B,0xff9A3412,ToolIcon.FILTER,3},{"ماسك","",0xff22D3EE,0xffD946EF,ToolIcon.MASK,8},{"سرعة","",0xff34D399,0xff065F46,ToolIcon.SPEED,5},{"صوت","",0xffA78BFA,0xff4C1D95,ToolIcon.AUDIO,7}};
   {HorizontalScrollView hsTools=new HorizontalScrollView(this);hsTools.setHorizontalScrollBarEnabled(false);
    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(dp(14),0,dp(14),0);
    final int tw=dp(104);
@@ -637,7 +637,7 @@ public class MainActivity extends Activity {
   buildExportSheet();save.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("video/mp4").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"edited-video.mp4");startActivityForResult(i,SAVE);});
   cancel.setOnClickListener(v->cancelExport());setReady(false);
  showPanel(0);
-  status.setText("ابدأ باختيار فيديو. الملف الأصلي مش هيتغير.");
+  status.setText("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.");
   bar.setScrubListener(ms->{lastHeadMs=ms;refreshSegment();refreshCaptionPreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
   bar.setListener((s0,e0,movedStart,fin)->{
    // the two time fields are only written when the drag ends: writing them on every move fired
@@ -656,7 +656,16 @@ public class MainActivity extends Activity {
   android.widget.AdapterView.OnItemSelectedListener changed=new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(!exporting&&!saving)discardOutput();}};titleSize.setOnItemSelectedListener(changed);speedSpin.setOnItemSelectedListener(changed);volSpin.setOnItemSelectedListener(changed);ratioSpin.setOnItemSelectedListener(changed);rotSpin.setOnItemSelectedListener(changed);qualSpin.setOnItemSelectedListener(changed);titleColor.setOnItemSelectedListener(changed);titlePosition.setOnItemSelectedListener(changed);filter.setOnItemSelectedListener(changed);fontPicker.setOnItemSelectedListener(changed);
   if(state!=null){titleText.setText(state.getString("title",""));titleStart.setText(state.getString("titleStart","0"));titleEnd.setText(state.getString("titleEnd",""));titleSize.setSelection(state.getInt("titleSize",1));titleColor.setSelection(state.getInt("titleColor",0));titlePosition.setSelection(state.getInt("titlePosition",0));titleBackground.setChecked(state.getBoolean("titleBg",true));}
   if(state!=null&&state.getString("source")!=null){load(Uri.parse(state.getString("source")),state.getString("start"),state.getString("end"));}
+  if(state==null)handleOpenIntent(getIntent());
  }
+ /** Opens a video handed over by another app (Gallery "open with"/share), so a clip can go straight into the editor. */
+ private void handleOpenIntent(Intent it){if(it==null)return;String a=it.getAction();
+  if(!Intent.ACTION_VIEW.equals(a)&&!Intent.ACTION_SEND.equals(a))return;
+  Uri u=it.getData();
+  if(u==null){Object ex=it.getParcelableExtra(Intent.EXTRA_STREAM);if(ex instanceof Uri)u=(Uri)ex;}
+  if(u==null)return;
+  try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Throwable ignored){}
+  load(u,null,null);}
  private Button topExport; private boolean inlineSettings=false;
  private TextView panelTitle,panelOk; private LinearLayout homeScreen,toolBarWrap,panelSheet; private Button changeBtn,closeBtn;
  private SeekBar opacityBar; private TextView opacityLabel; private int opacityPct=100;
@@ -839,7 +848,7 @@ public class MainActivity extends Activity {
   card.addView(sw,new LinearLayout.LayoutParams(-1,(int)(cw*0.55f)));
   LinearLayout t=new LinearLayout(this);t.setOrientation(LinearLayout.VERTICAL);t.setPadding(dp(8),dp(5),dp(8),dp(7));
   TextView n=text(title,11,Color.WHITE);n.setTypeface(Typeface.DEFAULT_BOLD);n.setPadding(0,0,0,0);t.addView(n);
-  TextView s2=text(sub,9,0xff8B95A5);s2.setPadding(0,0,0,0);s2.setMaxLines(1);t.addView(s2);card.addView(t);
+  if(sub!=null&&!sub.isEmpty()){TextView s2=text(sub,9,0xff8B95A5);s2.setPadding(0,0,0,0);s2.setMaxLines(1);t.addView(s2);}card.addView(t);
   card.setOnClickListener(v->go.run());return card;
  }
  private View quickCard(String title,String sub,int[] cols,int cw,String tag,int glyph,Runnable go){

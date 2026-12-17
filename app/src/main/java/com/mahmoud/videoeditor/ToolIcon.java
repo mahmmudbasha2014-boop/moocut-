@@ -35,7 +35,7 @@ public class ToolIcon extends View {
    case TRIM:c.drawCircle(cx-5*d,cy+6*d,3.5f*d,p);c.drawCircle(cx+5*d,cy+6*d,3.5f*d,p);c.drawLine(cx-3*d,cy+3*d,cx+6*d,cy-9*d,p);c.drawLine(cx+3*d,cy+3*d,cx-6*d,cy-9*d,p);break;
    case CAPTIONS:{RectF b=new RectF(cx-r-1*d,cy-r+2*d,cx+r+1*d,cy+r-2*d);c.drawRoundRect(b,3*d,3*d,p);p.setStyle(Paint.Style.FILL);p.setTextSize(9*d);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);c.drawText("CC",cx,cy+3.5f*d,p);break;}
    case TEXT:p.setStyle(Paint.Style.FILL);p.setTextSize(24*d);p.setTypeface(Typeface.SERIF);p.setTextAlign(Paint.Align.CENTER);c.drawText("T",cx,cy+8*d,p);break;
-   case FILTER:c.drawCircle(cx-4*d,cy-3*d,6*d,p);c.drawCircle(cx+4*d,cy-3*d,6*d,p);c.drawCircle(cx,cy+4*d,6*d,p);break;
+   case FILTER:{c.drawCircle(cx,cy,r,p);c.drawArc(new RectF(cx-r*0.66f,cy-r*0.66f,cx+r*0.66f,cy+r*0.66f),140,110,false,p);c.drawLine(cx-6.4f*d,cy-6.4f*d,cx-2.6f*d,cy-2.6f*d,p);p.setStyle(Paint.Style.FILL);c.drawCircle(cx+3.4f*d,cy+3.4f*d,1.9f*d,p);p.setStyle(Paint.Style.STROKE);break;}
    case MASK:{RectF b=new RectF(cx-r,cy-r,cx+r,cy+r);p.setPathEffect(new DashPathEffect(new float[]{4*d,3*d},0));c.drawRoundRect(b,3*d,3*d,p);p.setPathEffect(null);c.drawCircle(cx,cy,5.5f*d,p);break;}
    case BG:c.drawCircle(cx,cy-4*d,4.5f*d,p);c.drawArc(new RectF(cx-9*d,cy+2*d,cx+9*d,cy+20*d),200,140,false,p);c.drawLine(cx-10*d,cy-10*d,cx+10*d,cy+10*d,p);break;
    case SPEED:c.drawArc(new RectF(cx-r,cy-r+3*d,cx+r,cy+r+3*d),180,180,false,p);c.drawLine(cx,cy+3*d,cx+6*d,cy-5*d,p);c.drawLine(cx-r,cy+3*d,cx+r,cy+3*d,p);break;

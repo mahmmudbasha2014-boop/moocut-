@@ -5,6 +5,7 @@
  <application android:icon="@mipmap/ic_launcher" android:label="moocut" android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true" android:allowBackup="false">
   <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize" >
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+   <intent-filter><action android:name="android.intent.action.VIEW"/><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="video/*"/></intent-filter>
   </activity>
   <activity android:name=".GalleryActivity" android:exported="false" android:configChanges="orientation|screenSize"/>
  </application>
