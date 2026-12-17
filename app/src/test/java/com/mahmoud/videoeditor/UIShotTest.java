@@ -53,6 +53,20 @@ public class UIShotTest {
       org.robolectric.shadows.ShadowLooper.idleMainLooper();
     }
     shot(decor, "editor-new");
+    // live colour preview: push the three sliders and capture the same frame again
+    try {
+      java.lang.reflect.Field fb = MainActivity.class.getDeclaredField("adjBBar");
+      java.lang.reflect.Field fc = MainActivity.class.getDeclaredField("adjCBar");
+      java.lang.reflect.Field fs = MainActivity.class.getDeclaredField("adjSBar");
+      fb.setAccessible(true); fc.setAccessible(true); fs.setAccessible(true);
+      ((android.widget.SeekBar) fb.get(a)).setProgress(170);
+      ((android.widget.SeekBar) fc.get(a)).setProgress(140);
+      ((android.widget.SeekBar) fs.get(a)).setProgress(40);
+      org.robolectric.shadows.ShadowLooper.idleMainLooper();
+      shot(decor, "editor-live-colour");
+    } catch (Throwable t) {
+      System.out.println("LIVECOLOUR " + t);
+    }
     Assert.assertEquals(View.VISIBLE, a.findViewById(android.R.id.content).findViewWithTag("editor").getVisibility());
   }
 }

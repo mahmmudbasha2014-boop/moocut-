@@ -23,7 +23,7 @@ public class ToolIcon extends View {
   int color=glyphOverride!=0?glyphOverride:(bare?0xffFFFFFF:!available()?0xff5C6B7C:selected?accent:0xffC2D0E0);
   if(selected&&!bare){
    p.setStyle(Paint.Style.FILL);
-   p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),0x3300D8F0,0x33B000E0,Shader.TileMode.CLAMP));
+   p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),0x2E22D3EE,0x1A22D3EE,Shader.TileMode.CLAMP));
    c.drawRoundRect(4*d,3*d,getWidth()-4*d,getHeight()-3*d,12*d,12*d,p);
    p.setShader(null);
    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f*d);p.setColor(0x9900D8F0);

@@ -24,9 +24,8 @@ public class MainActivity extends Activity {
   String v="0.12.0";
   try{ String n=getPackageManager().getPackageInfo(getPackageName(),0).versionName; if(n!=null) v=n; }catch(Exception ignored){}
   StringBuilder b=new StringBuilder();
-  // Arabic-Indic digits with a plain dot: the Arabic decimal separator (U+066B) renders as nothing
-  // in the app font, which turned 0.24.0 into "٠٢٤٠٠" on the home screen.
-  for(char c: v.toCharArray()){ if(c>='0'&&c<='9') b.append((char)('\u0660'+(c-'0'))); else b.append(c); }
+  // Version stays in Latin digits: with Arabic-Indic digits the dots nearly vanish on screen.
+  b.append(v);
   return b.toString();
  }
  private final Handler handler=new Handler(Looper.getMainLooper());
@@ -70,7 +69,20 @@ public class MainActivity extends Activity {
   thumbPosted=true;
   handler.postDelayed(()->{thumbPosted=false;long m=pendingThumbMs;pendingThumbMs=-1;if(m>=0&&!previewing){lastThumbAt=android.os.SystemClock.uptimeMillis();showFrame(m);}},Math.max(16,140-(now-lastThumbAt)));
  }
- private void showFrame(long ms){final Uri u=source;if(u==null)return;final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>720){b=android.graphics.Bitmap.createScaledBitmap(b,720,Math.max(1,b.getHeight()*720/b.getWidth()),true);}}catch(Exception e){frameRet=null;frameRetUri=null;}final android.graphics.Bitmap f=b;if(f==null&&seq==frameSeq.get()){runOnUiThread(()->{if(!isDestroyed()&&source==u&&!previewing)status.setText("مش قادر أجيب صورة من الفيديو ده على الموبايل. التايم لاين والقص ممكن ما يظهروش صح.");});}if(f==null||seq!=frameSeq.get())return;runOnUiThread(()->{if(!isDestroyed()&&source==u)thumb.setImageBitmap(f);});});}
+ /** Applies the current brightness/contrast/saturation to the preview frame immediately. */
+ private void applyPreviewColor(){
+  if(thumb==null)return;
+  if(ColorAdjust.isNeutral(adjB,adjC,adjS)){thumb.clearColorFilter();return;}
+  float[] m=ColorAdjust.matrix(adjB,adjC,adjS);
+  float[] cm=new float[20];
+  for(int row=0;row<4;row++){
+   for(int col=0;col<4;col++) cm[row*5+col]=m[col*4+row];
+   cm[row*5+4]=0f;
+  }
+  cm[4]=m[12]*255f;cm[9]=m[13]*255f;cm[14]=m[14]*255f;cm[19]=0f;
+  thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(cm)));
+ }
+ private void showFrame(long ms){final Uri u=source;if(u==null)return;final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>720){b=android.graphics.Bitmap.createScaledBitmap(b,720,Math.max(1,b.getHeight()*720/b.getWidth()),true);}}catch(Exception e){frameRet=null;frameRetUri=null;}final android.graphics.Bitmap f=b;if(f==null&&seq==frameSeq.get()){runOnUiThread(()->{if(!isDestroyed()&&source==u&&!previewing)status.setText("مش قادر أجيب صورة من الفيديو ده على الموبايل. التايم لاين والقص ممكن ما يظهروش صح.");});}if(f==null||seq!=frameSeq.get())return;runOnUiThread(()->{if(!isDestroyed()&&source==u){thumb.setImageBitmap(f);applyPreviewColor();}});});}
  void showEditorForTest(int i){android.graphics.Bitmap[] tb=new android.graphics.Bitmap[10];for(int k=0;k<10;k++){tb[k]=android.graphics.Bitmap.createBitmap(60,120,android.graphics.Bitmap.Config.ARGB_8888);tb[k].eraseColor(Color.rgb(40+k*18,90,160-k*10));}enterEditor();duration=32000;bar.setDuration(32000);bar.setRange(4000,24000);bar.setThumbs(tb);bar.setAudio("music.m4a",12000);bar.setPlayhead(8000);start.setText("4");end.setText("24");timecode.setText(clock(8000)+" / "+clock(32000));status.setText("اسحب المقبضين على الشريط لتحديد الجزء.");holes.clear();holes.add(new long[]{11000,14000});updateHoleUi();titleText.setText("");setReady(true);showPanel(i);}
  private final java.util.ArrayDeque<String[]> undoSt=new java.util.ArrayDeque<>(),redoSt=new java.util.ArrayDeque<>(); private String[] committed=new String[]{"0","0"}; private Button undoBtn,redoBtn;
  void resetHistory(){undoSt.clear();redoSt.clear();committed=new String[]{start.getText().toString(),end.getText().toString()};updateHistoryButtons();}
@@ -573,12 +585,12 @@ public class MainActivity extends Activity {
   adjSLabel=text("التشبع: ١٠٠٪",13,0xffcbd5e1);box.addView(adjSLabel);
   adjSBar=new android.widget.SeekBar(this);adjSBar.setMax(200);adjSBar.setProgress(100);box.addView(adjSBar,new LinearLayout.LayoutParams(-1,dp(34)));
   android.widget.SeekBar.OnSeekBarChangeListener adjListener=new android.widget.SeekBar.OnSeekBarChangeListener(){
-   public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){adjB=adjBBar.getProgress()-100;adjC=adjCBar.getProgress()-100;adjS=adjSBar.getProgress();
+   public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){adjB=adjBBar.getProgress()-100;adjC=adjCBar.getProgress()-100;adjS=adjSBar.getProgress();applyPreviewColor();
     adjBLabel.setText("السطوع: "+arabicNumber(adjB));adjCLabel.setText("التباين: "+arabicNumber(adjC));adjSLabel.setText("التشبع: "+arabicNumber(adjS)+"٪");
     if(fromUser&&!exporting&&!saving)discardOutput();}
    public void onStartTrackingTouch(android.widget.SeekBar sb){}
    public void onStopTrackingTouch(android.widget.SeekBar sb){}};
-  adjBBar.setOnSeekBarChangeListener(adjListener);adjCBar.setOnSeekBarChangeListener(adjListener);adjSBar.setOnSeekBarChangeListener(adjListener);
+  adjBBar.setOnSeekBarChangeListener(adjListener);adjCBar.setOnSeekBarChangeListener(adjListener);adjSBar.setOnSeekBarChangeListener(adjListener);applyPreviewColor();
   TextView adjReset=text("إرجاع التعديل للحالة الأصلية",13,0xff00D8F0);adjReset.setPadding(dp(4),dp(8),dp(4),dp(8));
   adjReset.setOnClickListener(v->{adjBBar.setProgress(100);adjCBar.setProgress(100);adjSBar.setProgress(100);discardOutput();status.setText("اتشال تعديل الصورة.");});box.addView(adjReset);
   box.addView(text("السطوع والتباين من -١٠٠ لـ١٠٠، والتشبع من ٠ (أبيض وأسود) لـ٢٠٠٪. القيم بتتحفظ مع المشروع وبتتطبق في التصدير.",12,0xff94a3b8));
