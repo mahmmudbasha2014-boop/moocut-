@@ -42,7 +42,7 @@ public class TrimBar extends View {
  static String ar(String v){if(v==null)return null;StringBuilder b=new StringBuilder(v.length());for(int i=0;i<v.length();i++){char c=v.charAt(i);if(c>='0'&&c<='9')b.append((char)('\u0660'+(c-'0')));else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
  String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;return ar((ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60));}
  // Zoomed all the way out: the whole clip fits the width, like a normal editor timeline. Never wider than 36 px per second.
- private float ppm(){float fit=(getWidth()-24*d)/Math.max(1f,duration);return Math.max(0.004f*d,Math.min(36*d/1000f,fit));}
+ private float ppm(){float fit=(getWidth()-24*d)/Math.max(1f,duration);return Math.max(0.004f*d,Math.min(400*d/1000f,fit));}
  private float left(){return (getWidth()-duration*ppm())/2f;}
  private float x(long ms){return left()+ms*ppm();}
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
@@ -101,7 +101,7 @@ public class TrimBar extends View {
   }else{p.setColor(0xff2c5f5b);c.drawRect(x0,top,x1,bot,p);}
   p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
   if(!audioName.isEmpty()){long ae=audioMs>0?Math.min(duration,audioMs):duration;float ax0=x(0),ax1=x(ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);float lx=Math.max(ax0,x0)+8*d;if(lx<0)lx=8*d;c.drawText("♪ "+audioName,lx,aBot-8*d,p);}
-  else{p.setColor(0xff9fb0c6);p.setTextSize(11*d);{float lx0=Math.max(x0,0)+8*d;c.drawText("مسار الصوت: مفيش موسيقى",lx0,aBot-6*d,p);}}
+  else{rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xff9fb0c6);p.setTextSize(11*d);float lx0=Math.max(x0,0)+10*d;c.drawText("مسار الصوت: مفيش موسيقى",lx0,aBot-6*d,p);}
   p.setColor(0xff16202c);c.drawRect(x0,tTop,x1,tBot,p);
   for(long[] h2:holes){float hx0=x(h2[0]),hx1=x(h2[1]);p.setColor(0xcc0f172a);c.drawRect(hx0,top,hx1,bot,p);p.setColor(0xffef4444);p.setStrokeWidth(2*d);c.drawLine(hx0,top,hx1,bot,p);c.drawLine(hx0,bot,hx1,top,p);c.drawRect(hx0-d,top,hx0+d,bot,p);c.drawRect(hx1-d,top,hx1+d,bot,p);}
   for(long sp2:splits){float sx=x(sp2);p.setColor(0xff0f172a);c.drawRect(sx-2.5f*d,top-4*d,sx+2.5f*d,bot+4*d,p);p.setColor(0xffffffff);c.drawRect(sx-0.75f*d,top-4*d,sx+0.75f*d,bot+4*d,p);}

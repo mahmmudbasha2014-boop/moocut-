@@ -355,7 +355,7 @@ public class MainActivity extends Activity {
  private void showHome(){renderProjects();homeScreen.setVisibility(View.VISIBLE);status.setText("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.");editor.setVisibility(View.GONE);toolBarWrap.setVisibility(View.GONE);}
  private void enterEditor(){homeScreen.setVisibility(View.GONE);editor.setVisibility(View.VISIBLE);toolBarWrap.setVisibility(View.VISIBLE);videoFrame.setVisibility(View.VISIBLE);topExport.setVisibility(View.VISIBLE);}
  /** Height of the bottom sheet that holds the open tool's controls, kept small on short screens. */
- private int panelHeight(){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(230),(int)(h*0.30f)));}
+ private int panelHeight(){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(170),Math.min(dp(300),(int)(h*0.38f)));}
  @Override protected void onResume(){super.onResume();if(homeScreen!=null&&homeScreen.getVisibility()==View.VISIBLE)renderProjects();}
  @Override public void onCreate(Bundle state){cleanOldCopies();
   super.onCreate(state);
@@ -389,16 +389,6 @@ public class MainActivity extends Activity {
   choose.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);choose.setPadding(dp(20),0,dp(16),0);
   choose.setOnClickListener(v->pickVideo());
   {LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,dp(78));clp.setMargins(dp(16),dp(12),dp(16),dp(8));editPane.addView(choose,clp);}
-  // a second card, dimmed, for the photo editor that is not built yet
-  {LinearLayout ph=new LinearLayout(this);ph.setOrientation(LinearLayout.HORIZONTAL);ph.setGravity(Gravity.CENTER_VERTICAL);ph.setPadding(dp(16),0,dp(16),0);
-   android.graphics.drawable.GradientDrawable pg=new android.graphics.drawable.GradientDrawable();pg.setCornerRadius(dp(18));pg.setColor(0xff161A21);ph.setBackground(pg);
-   ToolIcon gi=new ToolIcon(this,ToolIcon.FRAME,"",0);gi.setBare(true);gi.setIconScale(1.1f);gi.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);ph.addView(gi,new LinearLayout.LayoutParams(dp(44),dp(40)));
-   LinearLayout tx=new LinearLayout(this);tx.setOrientation(LinearLayout.VERTICAL);tx.setPadding(dp(14),0,0,0);
-   TextView h3=text("تعديل الصورة",13,0xffE7EEF6);h3.setTypeface(Typeface.DEFAULT_BOLD);tx.addView(h3);
-   tx.addView(text("قص وفلاتر وكتابة على الصورة · قريبًا",10,0xff6B7686));ph.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
-   ph.setAlpha(0.6f);
-   ph.setOnClickListener(v->status.setText("تعديل الصور لسه مش مدعوم في moocut. الفيديو شغال بالكامل."));
-   LinearLayout.LayoutParams pl2=new LinearLayout.LayoutParams(-1,dp(62));pl2.setMargins(dp(16),0,dp(16),dp(4));editPane.addView(ph,pl2);}
   // tools section: six working tools, three across
   {LinearLayout sh=new LinearLayout(this);sh.setOrientation(LinearLayout.HORIZONTAL);sh.setGravity(Gravity.CENTER_VERTICAL);sh.setPadding(dp(18),dp(10),dp(18),dp(4));
    TextView th=text("أدوات",13,0xffF2F3F5);th.setTypeface(Typeface.DEFAULT_BOLD);sh.addView(th,new LinearLayout.LayoutParams(0,-2,1));
@@ -406,12 +396,12 @@ public class MainActivity extends Activity {
   final int cw3=(getResources().getDisplayMetrics().widthPixels-dp(14*2)-dp(8*2))/3;
   Object[][] homeTools={{"قص","",0xff0EA5E9,0xff1E3A8A,ToolIcon.TRIM,0},{"كابشن","",0xffEC4899,0xff7C3AED,ToolIcon.CAPTIONS,1},{"فلتر","",0xffF59E0B,0xff9A3412,ToolIcon.FILTER,3},{"ماسك","",0xff22D3EE,0xffD946EF,ToolIcon.MASK,8},{"سرعة","",0xff34D399,0xff065F46,ToolIcon.SPEED,5},{"صوت","",0xffA78BFA,0xff4C1D95,ToolIcon.AUDIO,7}};
   {HorizontalScrollView hsTools=new HorizontalScrollView(this);hsTools.setHorizontalScrollBarEnabled(false);
-   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(dp(14),0,dp(14),0);
+   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(dp(10),0,dp(10),0);
    final int tw=dp(104);
    for(int k=0;k<homeTools.length;k++){final Object[] q=homeTools[k];
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(tw,-2);cp.setMargins(dp(5),dp(4),dp(5),dp(4));
     row.addView(tileCard((String)q[0],(String)q[1],new int[]{(Integer)q[2],(Integer)q[3]},tw,(Integer)q[4],()->{armTool((Integer)q[5]);pickVideo();}),cp);}
-   hsTools.addView(row);hsTools.post(()->hsTools.fullScroll(View.FOCUS_RIGHT));editPane.addView(hsTools,new LinearLayout.LayoutParams(-1,-2));}
+   hsTools.addView(row);editPane.addView(hsTools,new LinearLayout.LayoutParams(-1,-2));}
   buildRecentRow(editPane);
   buildTemplateStrip(editPane);
   searchBox=new EditText(this);searchBox.setHint("ابحث في مشاريعك");searchBox.setHintTextColor(0xff6B7686);searchBox.setTextColor(Color.WHITE);searchBox.setTextSize(13);searchBox.setSingleLine(true);searchBox.setPadding(dp(14),0,dp(14),0);searchBox.setBackground(roundBg(0xff171A21));
@@ -499,7 +489,7 @@ public class MainActivity extends Activity {
   java.util.ArrayList<ToolIcon> allToolBtns=new java.util.ArrayList<>();
   for(int row=0;row<1;row++){
    HorizontalScrollView toolScroll=new HorizontalScrollView(this);toolScroll.setHorizontalScrollBarEnabled(false);toolBarWrap.addView(toolScroll,new LinearLayout.LayoutParams(-1,-2));
-   LinearLayout strip=new LinearLayout(this);strip.setOrientation(LinearLayout.HORIZONTAL);strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(4),0,dp(4),0);toolScroll.addView(strip);
+   LinearLayout strip=new LinearLayout(this);strip.setOrientation(LinearLayout.HORIZONTAL);strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(12),0,dp(12),0);toolScroll.addView(strip);
    int[][] sp=concat(specs,specs2);String[] nm=concatStr(names,names2);
    for(int n=0;n<sp.length;n++){
     final ToolIcon t=new ToolIcon(this,sp[n][0],nm[n],sp[n][1]);allToolBtns.add(t);
@@ -618,14 +608,14 @@ public class MainActivity extends Activity {
   trimInfo=text("",15,0xff67e8f9);box.addView(trimInfo);box.addView(text("اسحب الشريط لحد المكان اللي عايزه (الخط الأبيض في النص)، وبعدين اضغط «قص البداية هنا» أو «قص النهاية هنا». أو اكتب الثواني:",13,0xff94a3b8));
   start=field("البداية بالثواني",row);end=field("النهاية بالثواني",row);
  box=panels[3];
+  box.addView(text("فلاتر (أنماط الألوان)",14,0xffcbd5e1));
+  { String[] fn=new String[FILTERS.length];for(int n=0;n<fn.length;n++)fn[n]=(String)FILTERS[n][0];filter=pickRow(box,fn,null,null,()->{applyFilterPreview();updateFilterCardSelection();if(!exporting&&!saving)discardOutput();}); }
+  hideChipStrip(filterChips);buildFilterPreviewRow(box);
   box.addView(text("قوالب جاهزة (فلتر + نمط كابشن + أبعاد)",14,0xffcbd5e1));
   { String[] tn=new String[TEMPLATES.length];for(int n=0;n<tn.length;n++)tn[n]=(String)TEMPLATES[n][0];tplPick=pickRow(box,tn,null,null,()->{});
     tplApply=new Runnable(){public void run(){}}; }
   hideChipStrip(tplChips);buildTemplateCoverRow(box);
   for(int n=0;n<TEMPLATES.length;n++){final int tn=n;tplChips[n].setBackground(roundBg(0xff334155));tplChips[n].setOnClickListener(v->applyTemplate(tn));}
-  box.addView(text("فلاتر (أنماط الألوان)",14,0xffcbd5e1));
-  { String[] fn=new String[FILTERS.length];for(int n=0;n<fn.length;n++)fn[n]=(String)FILTERS[n][0];filter=pickRow(box,fn,null,null,()->{applyFilterPreview();updateFilterCardSelection();if(!exporting&&!saving)discardOutput();}); }
-  hideChipStrip(filterChips);buildFilterPreviewRow(box);
   box.addView(text("الفلتر بيظهر في المعاينة تقريبًا، وبيتطبّق بدقة في الملف المُصدَّر (720p).",13,0xff94a3b8));
   box.addView(text("تعديل الصورة (بيتطبّق في الملف المُصدَّر)",14,0xffcbd5e1));
   adjBLabel=text("السطوع: ٠",13,0xffcbd5e1);box.addView(adjBLabel);
