@@ -367,6 +367,7 @@ public class MainActivity extends Activity {
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(tw,-2);cp.setMargins(dp(5),dp(4),dp(5),dp(4));
     row.addView(tileCard((String)q[0],(String)q[1],new int[]{(Integer)q[2],(Integer)q[3]},tw,(Integer)q[4],()->{armTool((Integer)q[5]);pickVideo();}),cp);}
    hsTools.addView(row);hsTools.post(()->hsTools.fullScroll(View.FOCUS_RIGHT));editPane.addView(hsTools,new LinearLayout.LayoutParams(-1,-2));}
+  buildRecentRow(editPane);
   searchBox=new EditText(this);searchBox.setHint("ابحث في مشاريعك");searchBox.setHintTextColor(0xff6B7686);searchBox.setTextColor(Color.WHITE);searchBox.setTextSize(13);searchBox.setSingleLine(true);searchBox.setPadding(dp(14),0,dp(14),0);searchBox.setBackground(roundBg(0xff171A21));
   searchBox.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence c,int a,int b,int d){}public void onTextChanged(CharSequence c,int a,int b,int d){renderProjects();}public void afterTextChanged(android.text.Editable e){}});
   {LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(40));sp.setMargins(dp(16),dp(4),dp(16),dp(4));editPane.addView(searchBox,sp);}
@@ -791,6 +792,45 @@ public class MainActivity extends Activity {
 
  private static int[][] concat(int[][] a,int[][] b){int[][] r=new int[a.length+b.length][];System.arraycopy(a,0,r,0,a.length);System.arraycopy(b,0,r,a.length,b.length);return r;}
  private static String[] concatStr(String[] a,String[] b){String[] r=new String[a.length+b.length];System.arraycopy(a,0,r,0,a.length);System.arraycopy(b,0,r,a.length,b.length);return r;}
+ /** Latest videos from the phone gallery, so a new project can start without leaving home. */
+ private void buildRecentRow(LinearLayout parent){
+  java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();
+  java.util.ArrayList<android.graphics.Bitmap> thumbs=new java.util.ArrayList<>();
+  try{
+   android.database.Cursor cur=getContentResolver().query(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+     new String[]{android.provider.MediaStore.Video.Media._ID},null,null,
+     android.provider.MediaStore.Video.Media.DATE_ADDED+" DESC");
+   if(cur!=null){
+    while(cur.moveToNext()&&uris.size()<10){
+     long id=cur.getLong(0);
+     Uri u=android.content.ContentUris.withAppendedId(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,id);
+     uris.add(u);
+    }
+    cur.close();
+   }
+  }catch(Throwable ignored){}
+  if(uris.isEmpty())return;
+  LinearLayout head=new LinearLayout(this);head.setOrientation(LinearLayout.HORIZONTAL);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(18),dp(12),dp(18),dp(4));
+  TextView th=text("آخر فيديوهاتك من المعرض",13,0xffF2F3F5);th.setTypeface(Typeface.DEFAULT_BOLD);head.addView(th,new LinearLayout.LayoutParams(0,-2,1));
+  parent.addView(head);
+  HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);
+  LinearLayout strip=new LinearLayout(this);strip.setOrientation(LinearLayout.HORIZONTAL);strip.setPadding(dp(14),0,dp(14),dp(6));
+  final int tw=dp(96),thh=dp(72);
+  for(int k=0;k<uris.size();k++){
+   final Uri u=uris.get(k);
+   ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+   android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setCornerRadius(dp(10));bg.setColor(0xff1C1D21);iv.setBackground(bg);iv.setClipToOutline(true);
+   try{
+    android.graphics.Bitmap b=null;
+    if(android.os.Build.VERSION.SDK_INT>=29)b=getContentResolver().loadThumbnail(u,new android.util.Size(240,240),null);
+    if(b!=null)iv.setImageBitmap(b);
+   }catch(Throwable ignored){}
+   iv.setOnClickListener(v->load(u,null,null));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(tw,thh);lp.setMargins(dp(5),0,dp(5),0);
+   strip.addView(iv,lp);
+  }
+  hs.addView(strip);parent.addView(hs,new LinearLayout.LayoutParams(-1,-2));
+ }
  private View tileCard(String title,String sub,int[] cols,int cw,int glyph,Runnable go){
   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setTag("home-tool-card");
   android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(14));g.setColor(0xff1C1D21);card.setBackground(g);card.setClipToOutline(true);

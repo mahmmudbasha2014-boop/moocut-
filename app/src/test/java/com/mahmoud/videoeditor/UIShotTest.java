@@ -42,8 +42,19 @@ public class UIShotTest {
     ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, "1080");
     ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, "1920");
     for (long us = 0; us <= 24000000L; us += 100000L) {
-      Bitmap b = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888);
-      b.eraseColor(Color.rgb((int) (us / 200000), 90, 140));
+      Bitmap b = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888);
+      Canvas bc = new Canvas(b);
+      // a scene with detail: sky gradient, sun, ground, colour patches and text
+      Paint pp = new Paint();
+      pp.setShader(new LinearGradient(0, 0, 0, 270, Color.rgb(38, 92, 160), Color.rgb(230, 170, 110), Shader.TileMode.CLAMP));
+      bc.drawRect(0, 0, 480, 270, pp);
+      pp.setShader(null);
+      pp.setColor(Color.rgb(255, 214, 120)); bc.drawCircle(370, 70, 34, pp);
+      pp.setColor(Color.rgb(60, 120, 70)); bc.drawRect(0, 190, 480, 270, pp);
+      pp.setColor(Color.rgb(200, 60, 60)); bc.drawRect(24, 150, 96, 222, pp);
+      pp.setColor(Color.rgb(60, 200, 200)); bc.drawRect(110, 150, 182, 222, pp);
+      pp.setColor(Color.WHITE); pp.setTextSize(34); pp.setFakeBoldText(true);
+      bc.drawText("moocut", 210, 200, pp);
       ShadowMediaMetadataRetriever.addFrame(ds, us, b);
     }
     a.load(uri, null, null);
@@ -61,7 +72,7 @@ public class UIShotTest {
       fb.setAccessible(true); fc.setAccessible(true); fs.setAccessible(true);
       ((android.widget.SeekBar) fb.get(a)).setProgress(170);
       ((android.widget.SeekBar) fc.get(a)).setProgress(140);
-      ((android.widget.SeekBar) fs.get(a)).setProgress(40);
+      ((android.widget.SeekBar) fs.get(a)).setProgress(180);
       org.robolectric.shadows.ShadowLooper.idleMainLooper();
       shot(decor, "editor-live-colour");
     } catch (Throwable t) {
