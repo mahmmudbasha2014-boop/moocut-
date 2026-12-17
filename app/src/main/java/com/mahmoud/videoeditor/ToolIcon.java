@@ -16,15 +16,15 @@ public class ToolIcon extends View {
  public void setSelected2(boolean s){selected=s;invalidate();}
  @Override protected void onMeasure(int w,int h){setMeasuredDimension((int)(62*d),(int)((bare?40:66)*d));}
  @Override protected void onDraw(Canvas c){
-  int accent=0xff00D8F0;
+  int accent=0xff2F6FED;
   if(bare)c.save();if(bare)c.scale(bareScale,bareScale,getWidth()/2f,20*d);
-  int color=bare?0xffFFFFFF:!available()?0xff5C6B7C:selected?accent:0xffC2D0E0;
+  int color=bare?0xff2F6FED:!available()?0xff9AA3B2:selected?accent:0xff5B6675;
   if(selected&&!bare){
    p.setStyle(Paint.Style.FILL);
-   p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),0x3300D8F0,0x33B000E0,Shader.TileMode.CLAMP));
+   p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),0x1F2F6FED,0x142F6FED,Shader.TileMode.CLAMP));
    c.drawRoundRect(4*d,3*d,getWidth()-4*d,getHeight()-3*d,12*d,12*d,p);
    p.setShader(null);
-   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f*d);p.setColor(0x9900D8F0);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f*d);p.setColor(0x552F6FED);
    c.drawRoundRect(4*d,3*d,getWidth()-4*d,getHeight()-3*d,12*d,12*d,p);
   }
   p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2*d);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
