@@ -82,12 +82,13 @@ public class MainActivity extends Activity {
   cm[4]=m[12]*255f;cm[9]=m[13]*255f;cm[14]=m[14]*255f;cm[19]=0f;
   thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(cm)));
  }
- private void showFrame(long ms){final Uri u=source;if(u==null)return;final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>720){b=android.graphics.Bitmap.createScaledBitmap(b,720,Math.max(1,b.getHeight()*720/b.getWidth()),true);}}catch(Exception e){frameRet=null;frameRetUri=null;}final android.graphics.Bitmap f=b;if(f==null&&seq==frameSeq.get()){runOnUiThread(()->{if(!isDestroyed()&&source==u&&!previewing)status.setText("مش قادر أجيب صورة من الفيديو ده على الموبايل. التايم لاين والقص ممكن ما يظهروش صح.");});}if(f==null||seq!=frameSeq.get())return;runOnUiThread(()->{if(!isDestroyed()&&source==u){thumb.setImageBitmap(f);applyPreviewColor();refreshCaptionPreview();}});});}
+ private void showFrame(long ms){final Uri u=source;if(u==null)return;final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>720){b=android.graphics.Bitmap.createScaledBitmap(b,720,Math.max(1,b.getHeight()*720/b.getWidth()),true);}}catch(Exception e){frameRet=null;frameRetUri=null;}final android.graphics.Bitmap f=b;if(f==null&&seq==frameSeq.get()){runOnUiThread(()->{if(!isDestroyed()&&source==u&&!previewing)status.setText("مش قادر أجيب صورة من الفيديو ده على الموبايل. التايم لاين والقص ممكن ما يظهروش صح.");});}if(f==null||seq!=frameSeq.get())return;runOnUiThread(()->{if(!isDestroyed()&&source==u){previewFrame=f;thumb.setImageBitmap(f);applyPreviewColor();refreshCaptionPreview();}});});}
  void showEditorForTest(int i){android.graphics.Bitmap[] tb=new android.graphics.Bitmap[10];for(int k=0;k<10;k++){tb[k]=android.graphics.Bitmap.createBitmap(60,120,android.graphics.Bitmap.Config.ARGB_8888);tb[k].eraseColor(Color.rgb(40+k*18,90,160-k*10));}enterEditor();duration=32000;bar.setDuration(32000);bar.setRange(4000,24000);bar.setThumbs(tb);bar.setAudio("music.m4a",12000);bar.setPlayhead(8000);start.setText("4");end.setText("24");timecode.setText(clock(8000)+" / "+clock(32000));status.setText("اسحب المقبضين على الشريط لتحديد الجزء.");holes.clear();holes.add(new long[]{11000,14000});updateHoleUi();titleText.setText("");setReady(true);showPanel(i);}
  private final java.util.ArrayDeque<String[]> undoSt=new java.util.ArrayDeque<>(),redoSt=new java.util.ArrayDeque<>(); private String[] committed=new String[]{"0","0"}; private Button undoBtn,redoBtn;
  void resetHistory(){undoSt.clear();redoSt.clear();committed=new String[]{start.getText().toString(),end.getText().toString()};updateHistoryButtons();}
  void commitTrim(){String[] now=new String[]{start.getText().toString(),end.getText().toString()};if(now[0].equals(committed[0])&&now[1].equals(committed[1]))return;undoSt.push(committed);if(undoSt.size()>50)undoSt.removeLast();redoSt.clear();committed=now;updateHistoryButtons();}
- Spinner capPreset,tplPick; Runnable tplApply; TextView[] tplChips=new TextView[8]; CaptionPreview capView; final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
+ Spinner capPreset,tplPick; Runnable tplApply; TextView[] tplChips=new TextView[8],filterChips=new TextView[16];
+ android.graphics.Bitmap previewFrame; java.util.ArrayList<View> filterCards=new java.util.ArrayList<>(); CaptionPreview capView; final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
  static final Object[][] FILTERS={{"بدون",1f,1f,1f,0f,0f,0f,0,0},{"أبيض وأسود",1f,1f,1f,0f,0f,0f,1,0},{"دافئ",1.1f,1f,0.88f,0f,0f,0f,0,0},{"بارد",0.9f,1f,1.12f,0f,0f,0f,0,0},{"زاهي",1f,1f,1f,45f,0.1f,0f,0,0},{"ريترو",1.08f,1f,0.85f,-30f,-0.05f,0f,0,0},{"سينمائي",1.05f,1f,0.95f,-10f,0.25f,0f,0,0},{"مشرق",1f,1f,1f,10f,0f,0.12f,0,0},{"درامي",1f,1f,1f,-15f,0.35f,-0.08f,0,0},{"معكوس",1f,1f,1f,0f,0f,0f,0,1}};
  /** Cover art index per template, so the picture matches the template name. */
  static final int[] TEMPLATE_COVER={1,2,6,5,4,3};
@@ -96,24 +97,66 @@ public class MainActivity extends Activity {
  void applyTemplate(int n){filter.setSelection((Integer)TEMPLATES[n][1]);capPreset.setSelection((Integer)TEMPLATES[n][2]);ratioSpin.setSelection((Integer)TEMPLATES[n][3]);status.setText("اتطبّق قالب «"+TEMPLATES[n][0]+"»: فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+"، نمط كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+"، وأبعاد جديدة. بيظهر كله في الملف المُصدَّر.");}
  /** Applies the preview colour matrix to the live video and to the still frame shown on top of it. */
  private void setPreviewMatrix(float[] a){if(video!=null)video.setColorMatrix(a);if(thumb!=null){if(a==null)thumb.clearColorFilter();else thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(a));}}
+ /** Colour matrix for one filter preset; the preview thumbnails and the live frame share it. */
+ android.graphics.ColorMatrix matrixForFilter(int f){
+  android.graphics.ColorMatrix m=new android.graphics.ColorMatrix();
+  if(f<=0)return m;
+  Object[] o=FILTERS[f];
+  if((Integer)o[8]==1)m.set(new float[]{-1,0,0,0,255,0,-1,0,0,255,0,0,-1,0,255,0,0,0,1,0});
+  else{m.setSaturation((Integer)o[7]==1?0f:Math.max(0f,1f+(Float)o[4]/100f));android.graphics.ColorMatrix g=new android.graphics.ColorMatrix(new float[]{(Float)o[1],0,0,0,0,0,(Float)o[2],0,0,0,0,0,(Float)o[3],0,0,0,0,0,1,0});m.postConcat(g);float c=1f+(Float)o[5],b=(Float)o[6]*255f,tr=127.5f*(1f-c)+b;m.postConcat(new android.graphics.ColorMatrix(new float[]{c,0,0,0,tr,0,c,0,0,tr,0,0,c,0,tr,0,0,0,1,0}));}
+  return m;}
  void applyFilterPreview(){if(video==null||filter==null)return;int f=filter.getSelectedItemPosition();float opa=Math.max(0,Math.min(100,opacityPct))/100f;
   if(f<=0&&opa>=1f){setPreviewMatrix(null);return;}
-  android.graphics.ColorMatrix m=new android.graphics.ColorMatrix();
-  if(f>0){Object[] o=FILTERS[f];
-   if((Integer)o[8]==1)m.set(new float[]{-1,0,0,0,255,0,-1,0,0,255,0,0,-1,0,255,0,0,0,1,0});
-   else{m.setSaturation((Integer)o[7]==1?0f:Math.max(0f,1f+(Float)o[4]/100f));android.graphics.ColorMatrix g=new android.graphics.ColorMatrix(new float[]{(Float)o[1],0,0,0,0,0,(Float)o[2],0,0,0,0,0,(Float)o[3],0,0,0,0,0,1,0});m.postConcat(g);float c=1f+(Float)o[5],b=(Float)o[6]*255f,tr=127.5f*(1f-c)+b;m.postConcat(new android.graphics.ColorMatrix(new float[]{c,0,0,0,tr,0,c,0,0,tr,0,0,c,0,tr,0,0,0,1,0}));}}
+  android.graphics.ColorMatrix m=matrixForFilter(f);
   if(opa<1f){android.graphics.ColorMatrix sc=new android.graphics.ColorMatrix();sc.setScale(opa,opa,opa,1f);m.postConcat(sc);}
   setPreviewMatrix(m.getArray());}
  void refreshCaptionPreview(){if(capView==null||capPreset==null||fontPicker==null)return;CaptionStyles.Preset ps=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];int f=fontPicker.getSelectedItemPosition();Typeface tf=faceFor(f>0?fontFiles[f-1]:ps.font);String txt=null;int wi=-1;
   if(!cues.isEmpty()&&captionStart>=0){long rel=lastHeadMs-captionStart;for(CaptionOverlay.Cue c:cues)if(rel>=c.startMs&&rel<c.endMs){txt=c.text;if(ps.hi!=0)wi=CaptionStyles.activeWord(c.text,rel,c.startMs,c.endMs);break;}}
   if(txt==null&&panels!=null&&panels[1].getVisibility()==View.VISIBLE)txt=cues.isEmpty()?"هذا مثال لشكل الكابشن":null;
   capView.set(txt,wi,video.videoW(),video.videoH(),ps,tf);}
+ /** The plain chip strip a spinner builds is hidden where a picture row replaces it. */
+ private void hideChipStrip(TextView[] chips){if(chips==null||chips.length==0||chips[0]==null)return;android.view.ViewParent p=chips[0].getParent();if(p instanceof View)((View)p).setVisibility(View.GONE);}
+ /** Template cards inside the filter panel, same picture cards as the home screen. */
+ private void buildTemplateCoverRow(LinearLayout box){
+  HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);
+  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(0,dp(4),0,dp(8));
+  final int cw=dp(104),chh=dp(138);
+  for(int n=0;n<TEMPLATES.length;n++){final int tn=n;
+   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(cw,chh);cp.setMargins(dp(4),0,dp(4),0);
+   row.addView(coverCard((String)TEMPLATES[tn][0],FILTERS[(Integer)TEMPLATES[tn][1]][0].toString(),TEMPLATE_COVER[tn]-1,cw,chh,"panel-template",()->{applyTemplate(tn);tplPick.setSelection(tn);}),cp);}
+  hs.addView(row);box.addView(hs,new LinearLayout.LayoutParams(-1,-2));}
+ /** One card per colour filter, each showing the current frame through that filter, like CapCut. */
+ private void buildFilterPreviewRow(LinearLayout box){
+  filterCards.clear();
+  HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);
+  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setPadding(0,dp(4),0,dp(8));
+  final int cw=dp(84),chh=dp(112);
+  for(int i=0;i<FILTERS.length;i++){final int fi=i;
+   FrameLayout card=new FrameLayout(this);card.setTag("filter-card-"+i);
+   android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(12));g.setColor(0xff1B2028);card.setBackground(g);card.setClipToOutline(true);
+   ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+   android.graphics.Bitmap base=previewFrame!=null?previewFrame:placeholderFrame();
+   iv.setImageBitmap(base);iv.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrixForFilter(i)));
+   card.addView(iv,new FrameLayout.LayoutParams(-1,-1));
+   View scrim=new View(this);scrim.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,new int[]{0xD9000000,0x22000000}));card.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
+   TextView nm=text((String)FILTERS[i][0],10,Color.WHITE);nm.setGravity(Gravity.CENTER);nm.setShadowLayer(dp(2),0,dp(1),0xCC000000);card.addView(nm,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+   card.setOnClickListener(v->{filter.setSelection(fi);applyFilterPreview();updateFilterCardSelection();if(!exporting&&!saving)discardOutput();status.setText("الفلتر: "+FILTERS[fi][0]+". المعاينة تقريبية والتصدير أدق.");});
+   filterCards.add(card);
+   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(cw,chh);cp.setMargins(dp(4),0,dp(4),0);row.addView(card,cp);}
+  hs.addView(row);box.addView(hs,new LinearLayout.LayoutParams(-1,-2));updateFilterCardSelection();}
+ /** A neutral frame for the filter cards before a video is picked. */
+ private android.graphics.Bitmap placeholderFrame(){android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(96,128,android.graphics.Bitmap.Config.ARGB_8888);android.graphics.Canvas c=new android.graphics.Canvas(b);android.graphics.Paint p=new android.graphics.Paint();p.setShader(new android.graphics.LinearGradient(0,0,96,128,new int[]{0xff2A3A4A,0xff7C8CA0,0xffD7E3EE},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(0,0,96,128,p);return b;}
+ /** Cyan outline on the chosen filter card. */
+ void updateFilterCardSelection(){
+  int sel=filter==null?0:filter.getSelectedItemPosition();
+  for(int i=0;i<filterCards.size();i++){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(12));g.setColor(i==sel?0xff0E7490:0xff1B2028);if(i==sel)g.setStroke(dp(2),0xff00D8F0);filterCards.get(i).setBackground(g);}}
  private Spinner pickRow(LinearLayout box,String[] labels,Typeface[] faces,int[] colors,Runnable hook){final TextView[] chips=new TextView[labels.length];
   final Spinner sp=new Spinner(this){@Override public void setSelection(int pos){super.setSelection(pos);for(int k=0;k<chips.length;k++)if(chips[k]!=null){chips[k].setBackground(roundBg(k==pos?0xff0e7490:0xff334155));}hook.run();}};
   sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
   HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);hs.addView(row);
   for(int k=0;k<labels.length;k++){final int kk=k;TextView c=new TextView(this);c.setText(labels[k]);c.setTextSize(15);c.setGravity(Gravity.CENTER);c.setSingleLine(true);c.setPadding(dp(14),0,dp(14),0);c.setTextColor(colors!=null?colors[k]:Color.WHITE);if(faces!=null&&faces[k]!=null)c.setTypeface(faces[k]);c.setBackground(roundBg(k==0?0xff0e7490:0xff334155));chips[k]=c;c.setOnClickListener(v->sp.setSelection(kk));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));lp.setMargins(dp(3),dp(4),dp(3),dp(6));row.addView(c,lp);}
   if(box==panels[3]&&tplPick==null&&labels.length==TEMPLATES.length)System.arraycopy(chips,0,tplChips,0,chips.length);
+  if(box==panels[3]&&filterChips!=null&&labels.length==FILTERS.length&&labels[0].equals(FILTERS[0][0]))System.arraycopy(chips,0,filterChips,0,chips.length);
   box.addView(hs);return sp;}
  private android.graphics.drawable.Drawable roundBg(int color){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setColor(color);g.setCornerRadius(dp(10));return g;}
  Spinner fadeSpin; Uri music; String musicName=""; Spinner musicVol; TextView musicInfo;
@@ -445,7 +488,7 @@ public class MainActivity extends Activity {
    panelOk=new TextView(this);panelOk.setText("\u2713");panelOk.setTextColor(0xff00D8F0);panelOk.setTextSize(22);panelOk.setGravity(Gravity.CENTER);panelOk.setContentDescription("تأكيد");panelOk.setOnClickListener(v->showPanel(-1));hr.addView(panelOk,new LinearLayout.LayoutParams(dp(44),dp(36)));
    panelSheet.addView(hr,new LinearLayout.LayoutParams(-1,dp(36)));}
   ScrollView ps=new ScrollView(this);panelSheet.addView(ps,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(16));ps.addView(host);panels=new LinearLayout[15];for(int n=0;n<15;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
+  LinearLayout host=new LinearLayout(this);host.setOrientation(LinearLayout.VERTICAL);host.setPadding(dp(12),0,dp(12),dp(26));ps.addView(host);panels=new LinearLayout[15];for(int n=0;n<15;n++){panels[n]=new LinearLayout(this);panels[n].setOrientation(LinearLayout.VERTICAL);host.addView(panels[n]);}
   // ===== bottom tool bar, pinned to the screen bottom =====
   toolBarWrap=new LinearLayout(this);toolBarWrap.setOrientation(LinearLayout.VERTICAL);toolBarWrap.setBackgroundColor(0xff10141A);toolBarWrap.setPadding(0,0,0,dp(4));toolBarWrap.setVisibility(View.GONE);outer.addView(toolBarWrap,new LinearLayout.LayoutParams(-1,-2));
   {View hair=new View(this);hair.setBackgroundColor(0xff1E2733);toolBarWrap.addView(hair,new LinearLayout.LayoutParams(-1,dp(1)));}
@@ -578,9 +621,11 @@ public class MainActivity extends Activity {
   box.addView(text("قوالب جاهزة (فلتر + نمط كابشن + أبعاد)",14,0xffcbd5e1));
   { String[] tn=new String[TEMPLATES.length];for(int n=0;n<tn.length;n++)tn[n]=(String)TEMPLATES[n][0];tplPick=pickRow(box,tn,null,null,()->{});
     tplApply=new Runnable(){public void run(){}}; }
+  hideChipStrip(tplChips);buildTemplateCoverRow(box);
   for(int n=0;n<TEMPLATES.length;n++){final int tn=n;tplChips[n].setBackground(roundBg(0xff334155));tplChips[n].setOnClickListener(v->applyTemplate(tn));}
   box.addView(text("فلاتر (أنماط الألوان)",14,0xffcbd5e1));
-  { String[] fn=new String[FILTERS.length];for(int n=0;n<fn.length;n++)fn[n]=(String)FILTERS[n][0];filter=pickRow(box,fn,null,null,()->{applyFilterPreview();if(!exporting&&!saving)discardOutput();}); }
+  { String[] fn=new String[FILTERS.length];for(int n=0;n<fn.length;n++)fn[n]=(String)FILTERS[n][0];filter=pickRow(box,fn,null,null,()->{applyFilterPreview();updateFilterCardSelection();if(!exporting&&!saving)discardOutput();}); }
+  hideChipStrip(filterChips);buildFilterPreviewRow(box);
   box.addView(text("الفلتر بيظهر في المعاينة تقريبًا، وبيتطبّق بدقة في الملف المُصدَّر (720p).",13,0xff94a3b8));
   box.addView(text("تعديل الصورة (بيتطبّق في الملف المُصدَّر)",14,0xffcbd5e1));
   adjBLabel=text("السطوع: ٠",13,0xffcbd5e1);box.addView(adjBLabel);
