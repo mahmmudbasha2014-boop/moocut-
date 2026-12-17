@@ -65,4 +65,5 @@ jobs:
             export-attempt*.png
             pretap*.png
             u5-attempt*.xml
+            u3.xml
             result-home.txt

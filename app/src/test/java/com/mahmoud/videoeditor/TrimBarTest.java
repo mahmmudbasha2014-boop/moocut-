@@ -18,7 +18,7 @@ public class TrimBarTest {
   b.setListener((s,e,ms,f)->{got[0]=s;got[1]=e;calls[0]++;fin[0]=f;});
   b.setDuration(10000);b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));b.layout(0,0,1080,b.getMeasuredHeight());
   // same mapping the bar uses: the whole clip is fitted to the width, capped at 36 px per second
-  float d3=3f,ppm=Math.min(36*d3/1000f,(1080-24*d3)/10000f),left=(1080-10000*ppm)/2f;
+  float d3=3f,ppm=Math.max(0.004f*d3,Math.min(400*d3/1000f,(1080-60*d3)/10000f)),left=(1080-10000*ppm)/2f;
   java.util.function.LongFunction<Float> xOf=ms->left+ms*ppm;
   b.setPlayhead(0);
   // start handle sits just left of x(0); drag it to 2000ms
