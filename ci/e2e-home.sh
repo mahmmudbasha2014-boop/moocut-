@@ -106,12 +106,15 @@ XY=$(tapBy /tmp/u4.xml 'text="تصدير"'); echo "export tab [$XY]" >> result-h
 adb shell input tap $XY; sleep 5
 dumpUi u5
 hideIme   # make sure no keypad covers the button
+sleep 3   # let the bottom sheet settle after the keyboard closes
 # tap the export button, then prove it took: the panel must change and the file must appear
 for attempt in 1 2 3; do
   adb shell uiautomator dump /sdcard/u5.xml >/dev/null 2>&1
   adb pull /sdcard/u5.xml /tmp/u5.xml >/dev/null 2>&1
+  cp /tmp/u5.xml u5-attempt$attempt.xml
+  adb exec-out screencap -p > pretap$attempt.png
   XY=$(tapBy /tmp/u5.xml 'text="جهّز الفيديو'); [ -z "$XY" ] && XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو')
-  echo "export attempt $attempt button [$XY]" >> result-home.txt
+  echo "export attempt $attempt button [$XY] (dump vs pretap$attempt.png)" >> result-home.txt
   [ -z "$XY" ] && break
   adb shell input tap $XY
   sleep 8

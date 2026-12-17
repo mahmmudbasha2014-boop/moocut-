@@ -63,4 +63,6 @@ jobs:
             wave.png
             failure.png
             export-attempt*.png
+            pretap*.png
+            u5-attempt*.xml
             result-home.txt
