@@ -40,7 +40,7 @@ public class TrimBar extends View {
  public long startMs(){return startMs;}public long endMs(){return endMs;}
  /** Text in the bubble above the playhead: mm:ss of the current position. */
  static String ar(String v){if(v==null)return null;StringBuilder b=new StringBuilder(v.length());for(int i=0;i<v.length();i++){char c=v.charAt(i);if(c>='0'&&c<='9')b.append((char)('\u0660'+(c-'0')));else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
- String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;return ar((ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60));}
+ String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;return (ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60);}
  // Zoomed all the way out: the whole clip fits the width, like a normal editor timeline. Never wider than 36 px per second.
  private float ppm(){float fit=(getWidth()-60*d)/Math.max(1f,duration);return Math.max(0.004f*d,Math.min(400*d/1000f,fit));}
  private float left(){return (getWidth()-duration*ppm())/2f;}
@@ -65,21 +65,29 @@ public class TrimBar extends View {
   rf.set(b,top-2*d,b+hw,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
   p.setColor(0xff0f172a);float cy=(top+bot)/2;c.drawRect(a-hw/2-d,cy-8*d,a-hw/2+d,cy+8*d,p);c.drawRect(b+hw/2-d,cy-8*d,b+hw/2+d,cy+8*d,p);
   float rulerTop=3*d;
-  p.setColor(0xffffffff);float px=playMs>=0?x(Math.min(playMs,duration)):getWidth()/2f;c.drawRect(px-d,rulerTop,px+d,getHeight()-2*d,p);
-  p.setColor(0xff22d3ee);rf.set(px-6*d,rulerTop,px+6*d,rulerTop+7*d);c.drawRoundRect(rf,2*d,2*d,p);
+  if(selA!=startMs||selB!=endMs){selA=startMs;selB=endMs;selCache="المختار "+ar(String.format(java.util.Locale.US,"%.1f",(endMs-startMs)/1000.0))+" ث";}
+  p.setTypeface(Typeface.DEFAULT);p.setTextSize(10*d);p.setTextAlign(Paint.Align.LEFT);
+  float sw2=p.measureText(selCache);
+  float sx2=getWidth()-sw2-8*d;if(sx2<x0)sx2=x0+4*d;
+  float px=playMs>=0?x(Math.min(playMs,duration)):getWidth()/2f;
   String tt=bubbleText();
-  p.setTextSize(10*d);p.setTypeface(Typeface.DEFAULT_BOLD);
-  float tw2=p.measureText(tt);
+  p.setTypeface(Typeface.DEFAULT_BOLD);float tw2=p.measureText(tt);
   float bx=px-tw2/2-4*d;bx=Math.max(2*d,Math.min(getWidth()-tw2-8*d,bx));
+  p.setTypeface(Typeface.DEFAULT);p.setTextSize(10*d);p.setColor(0xff94a3b8);
+  for(long t=0;t<=duration;t+=5000){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;String lb=(t/60000)+":"+String.format(java.util.Locale.US,"%02d",(t/1000)%60);float lx=tx+3*d;float lw=p.measureText(lb);
+   if(lx+lw>bx-2*d&&lx<bx+tw2+10*d)continue;
+   if(lx+lw>sx2-6*d&&lx<sx2+sw2+5*d)continue;
+   c.drawText(lb,lx,rulerTop+8*d,p);}
+  p.setColor(0xffffffff);c.drawRect(px-d,rulerTop,px+d,getHeight()-2*d,p);
+  p.setColor(0xff22d3ee);rf.set(px-6*d,rulerTop,px+6*d,rulerTop+7*d);c.drawRoundRect(rf,2*d,2*d,p);
+  p.setColor(0xff0f172a);c.drawRect(bx-1*d,rulerTop-1*d,bx+tw2+9*d,rulerTop+12*d,p);
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);
   rf.set(bx,rulerTop-1*d,bx+tw2+8*d,rulerTop+11*d);
   p.setColor(0xff22d3ee);c.drawRoundRect(rf,3*d,3*d,p);
   p.setColor(0xff0f172a);c.drawText(tt,bx+4*d,rulerTop+8*d,p);
   p.setTypeface(Typeface.DEFAULT);
-  if(selA!=startMs||selB!=endMs){selA=startMs;selB=endMs;selCache="المختار "+ar(String.format(java.util.Locale.US,"%.1f",(endMs-startMs)/1000.0))+" ث";}
-  p.setTextSize(10*d);float sw2=p.measureText(selCache);
-  float sx2=getWidth()-sw2-8*d;if(sx2<x0)sx2=x0+4*d;
-  rf.set(sx2-4*d,3*d,sx2+sw2+2*d,15*d);
-  p.setColor(0xcc0f172a);c.drawRoundRect(rf,3*d,3*d,p);
+  rf.set(sx2-5*d,1.5f*d,sx2+sw2+4*d,15.5f*d);
+  p.setColor(0xff0f172a);c.drawRoundRect(rf,3*d,3*d,p);
   p.setColor(0xffe2e8f0);c.drawText(selCache,sx2,12*d,p);
  }
  /** Everything that only changes when the clip, its marks or the zoom change. */
@@ -95,13 +103,13 @@ public class TrimBar extends View {
   float x0=x(0),x1=x(duration);
   p.setStyle(Paint.Style.FILL);p.setColor(0xff1e293b);c.drawRect(x0,top,x1,bot,p);
   p.setColor(0xff94a3b8);p.setTextSize(10*d);
-  for(long t=0;t<=duration;t+=1000){float tx=x(t);if(tx<-20*d||tx>w+20*d)continue;boolean five=t%5000==0;c.drawRect(tx-0.5f*d,five?rulerTop+6*d:rulerBot-6*d,tx+0.5f*d,rulerBot,p);if(five)c.drawText(ar((t/60000)+":"+String.format("%02d",(t/1000)%60)),tx+3*d,rulerTop+8*d,p);}
+  for(long t=0;t<=duration;t+=1000){float tx=x(t);if(tx<-20*d||tx>w+20*d)continue;boolean five=t%5000==0;c.drawRect(tx-0.5f*d,five?rulerTop+6*d:rulerBot-6*d,tx+0.5f*d,rulerBot,p);}
   if(thumbs!=null&&thumbs.length>0){float tw=(x1-x0)/thumbs.length;
    for(int i=0;i<thumbs.length;i++){if(thumbs[i]==null)continue;dst.set(Math.round(x0+i*tw),(int)top,Math.round(x0+(i+1)*tw),(int)bot);c.drawBitmap(thumbs[i],null,dst,null);}
   }else{p.setColor(0xff2c5f5b);c.drawRect(x0,top,x1,bot,p);}
   p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
-  if(!audioName.isEmpty()){long ae=audioMs>0?Math.min(duration,audioMs):duration;float ax0=x(0),ax1=x(ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);float lx=Math.max(ax0,x0)+8*d;if(lx<0)lx=8*d;c.drawText("♪ "+audioName,lx,aBot-8*d,p);}
-  else{rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xff9fb0c6);p.setTextSize(11*d);float lx0=Math.max(x0,0)+10*d;c.drawText("مسار الصوت: مفيش موسيقى",lx0,aBot-6*d,p);}
+  if(!audioName.isEmpty()){long ae=audioMs>0?Math.min(duration,audioMs):duration;float ax0=x(0),ax1=x(ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);String al="♪ "+audioName;float acx=Math.max(ax0,x0)+(Math.min(ax1,w)-Math.max(ax0,x0))/2f;float aw=p.measureText(al);if(aw>Math.min(ax1,w)-Math.max(ax0,x0)-8*d&&aw>0)p.setTextSize(Math.max(8*d,11*d*(Math.min(ax1,w)-Math.max(ax0,x0)-8*d)/aw));c.drawText(al,acx,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
+  else{rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xff9fb0c6);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);c.drawText("مسار الصوت: مفيش موسيقى",(Math.max(x0,0)+Math.min(x1,w))/2f,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
   p.setColor(0xff16202c);c.drawRect(x0,tTop,x1,tBot,p);
   for(long[] h2:holes){float hx0=x(h2[0]),hx1=x(h2[1]);p.setColor(0xcc0f172a);c.drawRect(hx0,top,hx1,bot,p);p.setColor(0xffef4444);p.setStrokeWidth(2*d);c.drawLine(hx0,top,hx1,bot,p);c.drawLine(hx0,bot,hx1,top,p);c.drawRect(hx0-d,top,hx0+d,bot,p);c.drawRect(hx1-d,top,hx1+d,bot,p);}
   for(long sp2:splits){float sx=x(sp2);p.setColor(0xff0f172a);c.drawRect(sx-2.5f*d,top-4*d,sx+2.5f*d,bot+4*d,p);p.setColor(0xffffffff);c.drawRect(sx-0.75f*d,top-4*d,sx+0.75f*d,bot+4*d,p);}

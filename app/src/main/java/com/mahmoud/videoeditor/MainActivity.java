@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
  ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private int fitPos=0; private Spinner fitSpin; private int transitionPos=0; private int transitionMs=500; private Spinner transitionSpin; private TextView transitionLabel; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
  private static final char[] AR_DIGITS={'\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'};
  static String arDigits(String s){if(s==null)return null;StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c>='0'&&c<='9')b.append(AR_DIGITS[c-'0']);else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
- private String clock(long ms){long s=ms/1000;return arDigits(String.format(Locale.US,"%02d:%02d",s/60,s%60));}
+ private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
  private void loadStrip(final Uri u,final long dur){final int n=10;new Thread(()->{MediaMetadataRetriever r=new MediaMetadataRetriever();android.graphics.Bitmap[] t=new android.graphics.Bitmap[n];try{r.setDataSource(this,u);for(int i=0;i<n;i++){if(isDestroyed()||source!=u)return;android.graphics.Bitmap f=r.getFrameAtTime(dur*1000L*i/n,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(f!=null){int h=120,w=Math.max(1,f.getWidth()*h/Math.max(1,f.getHeight()));t[i]=android.graphics.Bitmap.createScaledBitmap(f,w,h,true);}}}catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}runOnUiThread(()->{if(!isDestroyed()&&source==u)bar.setThumbs(t);});},"strip").start();}
  long lastHeadMs=0; private long lastTickMs=-1000; private boolean playingShown=false; private MediaMetadataRetriever frameRet; private Uri frameRetUri;
  /** While a handle is dragged the frame is decoded at most every 140 ms, and only the newest
@@ -469,7 +469,7 @@ public class MainActivity extends Activity {
   LinearLayout playRow=new LinearLayout(this);playRow.setOrientation(LinearLayout.HORIZONTAL);playRow.setGravity(Gravity.CENTER_VERTICAL);playRow.setPadding(dp(10),0,dp(10),0);editor.addView(playRow,new LinearLayout.LayoutParams(-1,dp(34)));
   play=new Button(this);play.setAllCaps(false);play.setText("▶");play.setTextSize(13);android.graphics.drawable.GradientDrawable pg=new android.graphics.drawable.GradientDrawable();pg.setShape(android.graphics.drawable.GradientDrawable.OVAL);pg.setColor(0xff00D8F0);play.setBackground(pg);play.setTextColor(0xff06121A);play.setPadding(0,0,0,0);play.setMinWidth(0);play.setMinimumWidth(0);play.setOnClickListener(v->togglePlay());
   playRow.addView(play,new LinearLayout.LayoutParams(dp(30),dp(30)));
-  timecode=text("00:00 / 00:00",13,0xffC9D6E4);timecode.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);timecode.setGravity(Gravity.CENTER);timecode.setPadding(0,0,0,0);playRow.addView(timecode,new LinearLayout.LayoutParams(0,-2,1));
+  timecode=text("00:00 / 00:00",13,0xffC9D6E4);timecode.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);timecode.setTextDirection(View.TEXT_DIRECTION_LTR);timecode.setGravity(Gravity.CENTER);timecode.setPadding(0,0,0,0);playRow.addView(timecode,new LinearLayout.LayoutParams(0,-2,1));
   metadata=text("",11,0xff7C8CA0);metadata.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);metadata.setPadding(0,0,0,0);playRow.addView(metadata);
   bar=new TrimBar(this);{LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,dp(84));blp.setMargins(dp(4),0,dp(4),0);editor.addView(bar,blp);}
   panelSheet=new LinearLayout(this);panelSheet.setOrientation(LinearLayout.VERTICAL);panelSheet.setBackgroundColor(0xff0F151D);editor.addView(panelSheet,new LinearLayout.LayoutParams(-1,panelHeight()));
@@ -492,10 +492,11 @@ public class MainActivity extends Activity {
    HorizontalScrollView toolScroll=new HorizontalScrollView(this);toolScroll.setHorizontalScrollBarEnabled(false);toolBarWrap.addView(toolScroll,new LinearLayout.LayoutParams(-1,-2));
    LinearLayout strip=new LinearLayout(this);strip.setOrientation(LinearLayout.HORIZONTAL);strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(12),0,dp(12),0);toolScroll.addView(strip);
    int[][] sp=concat(specs,specs2);String[] nm=concatStr(names,names2);
+   int toolW=Math.max(dp(34),(getResources().getDisplayMetrics().widthPixels-dp(24))/sp.length);
    for(int n=0;n<sp.length;n++){
-    final ToolIcon t=new ToolIcon(this,sp[n][0],nm[n],sp[n][1]);allToolBtns.add(t);
+    final ToolIcon t=new ToolIcon(this,sp[n][0],nm[n],sp[n][1]);allToolBtns.add(t);t.setFill(true);
     t.setOnClickListener(v->{if(t.available()){if(t.kind==ToolIcon.TRIM&&panels[0].getVisibility()==View.VISIBLE&&source!=null&&duration>0)splitHere();else showPanel(t.panel);}else status.setText(t.label+": لسه مش شغالة في moocut. هتتضاف بعدين، ومش هتظهر كأنها شغالة قبل كده.");});
-    strip.addView(t);
+    strip.addView(t,new LinearLayout.LayoutParams(toolW,-2));
    }
   }
   toolBtns=allToolBtns.toArray(new ToolIcon[0]);
@@ -705,7 +706,10 @@ public class MainActivity extends Activity {
   if(u==null){Object ex=it.getParcelableExtra(Intent.EXTRA_STREAM);if(ex instanceof Uri)u=(Uri)ex;}
   if(u==null)return;
   try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Throwable ignored){}
-  load(u,null,null);}
+  load(u,null,null);
+  // debug builds only: a demo Arabic title so an automated screenshot can show the title on real footage
+  final String demo=it.getStringExtra("mt_demo_title");
+  if(demo!=null&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||titleText==null)return;titleText.setText(demo);updateTitleSpan();refreshCaptionPreview();showPanel(2);},5000);}
  private Button topExport; private boolean inlineSettings=false;
  private TextView panelTitle,panelOk; private LinearLayout homeScreen,toolBarWrap,panelSheet; private Button changeBtn,closeBtn;
  private SeekBar opacityBar; private TextView opacityLabel; private int opacityPct=100;

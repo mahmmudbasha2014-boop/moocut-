@@ -16,7 +16,8 @@ public class ToolIcon extends View {
  public void setSelected2(boolean s){selected=s;invalidate();}
  private int glyphOverride=0;
  public void setGlyphColor(int c){glyphOverride=c;invalidate();}
- @Override protected void onMeasure(int w,int h){setMeasuredDimension((int)(62*d),(int)((bare?40:66)*d));}
+ private boolean fill;public void setFill(boolean f){fill=f;requestLayout();}
+ @Override protected void onMeasure(int w,int h){int mw=(fill&&MeasureSpec.getMode(w)==MeasureSpec.EXACTLY)?MeasureSpec.getSize(w):(int)(62*d);setMeasuredDimension(mw,(int)((bare?40:66)*d));}
  @Override protected void onDraw(Canvas c){
   int accent=0xff00D8F0;
   if(bare)c.save();if(bare)c.scale(bareScale,bareScale,getWidth()/2f,20*d);
@@ -52,7 +53,7 @@ public class ToolIcon extends View {
    case EXPORT:c.drawLine(cx-r,cy+2*d,cx-r,cy+r,p);c.drawLine(cx-r,cy+r,cx+r,cy+r,p);c.drawLine(cx+r,cy+r,cx+r,cy+2*d,p);c.drawLine(cx,cy+4*d,cx,cy-r,p);c.drawLine(cx,cy-r,cx-5*d,cy-r+5*d,p);c.drawLine(cx,cy-r,cx+5*d,cy-r+5*d,p);break;
   }
   if(bare){c.restore();return;}
-  p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTypeface(selected?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(11*d);
+  p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTypeface(selected?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);p.setTextAlign(Paint.Align.CENTER);float ts=11*d;p.setTextSize(ts);float tw2=p.measureText(label);float maxW=getWidth()-7*d;if(tw2>maxW&&tw2>0){ts=Math.max(8*d,ts*maxW/tw2);p.setTextSize(ts);}
   c.drawText(label,cx,44*d,p);
   if(!available()){p.setTypeface(Typeface.DEFAULT);p.setTextSize(9*d);c.drawText("قريبًا",cx,56*d,p);}
   if(selected){p.setColor(accent);c.drawCircle(cx,getHeight()-6*d,1.8f*d,p);}
