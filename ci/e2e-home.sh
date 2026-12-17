@@ -50,7 +50,8 @@ adb shell am force-stop com.mahmoud.videoeditor
 adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
-fail() { echo "FATAL: $*" >> result-home.txt; adb exec-out screencap -p > failure.png; adb logcat -d | tail -80 >> result-home.txt; exit 1; }
+hideIme() { if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then adb shell input keyevent 4 >/dev/null 2>&1; sleep 2; fi; }
+fail() { adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1; echo "FATAL: $*" >> result-home.txt; adb exec-out screencap -p > failure.png; adb logcat -d | tail -80 >> result-home.txt; exit 1; }
 ensureApp() {
   for k in 1 2 3; do
     adb shell uiautomator dump /sdcard/chk.xml >/dev/null 2>&1
@@ -68,6 +69,7 @@ tapBy() { # $1 xml file, $2 grep pattern -> prints "x y"
 }
 dumpUi() { adb shell uiautomator dump /sdcard/$1.xml >/dev/null 2>&1; adb pull /sdcard/$1.xml /tmp/$1.xml >> result-home.txt 2>&1; }
 
+adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1
 echo "== EDIT: filter" >> result-home.txt
 dumpUi u1
 ensureApp
@@ -98,12 +100,12 @@ adb exec-out screencap -p > edit-trim.png
 
 echo "== EXPORT" >> result-home.txt
 dumpUi u4
-adb shell input keyevent 4 >/dev/null 2>&1; sleep 2   # close the numeric keypad
+hideIme   # close the numeric keypad only if it is really up
 XY=$(tapBy /tmp/u4.xml 'text="تصدير"'); echo "export tab [$XY]" >> result-home.txt
 [ -z "$XY" ] && fail "export tab not found"
 adb shell input tap $XY; sleep 5
 dumpUi u5
-adb shell input keyevent 4 >/dev/null 2>&1; sleep 2   # make sure no keypad covers the button
+hideIme   # make sure no keypad covers the button
 adb shell uiautomator dump /sdcard/u5.xml >/dev/null 2>&1
 adb pull /sdcard/u5.xml /tmp/u5.xml >/dev/null 2>&1
 XY=$(tapBy /tmp/u5.xml 'text="جهّز الفيديو'); [ -z "$XY" ] && XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو')
