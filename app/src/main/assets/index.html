@@ -1,0 +1,200 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>وزني</title><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:sans-serif;background:#f1f5f4;color:#10312e;padding-bottom:76px}
+header{background:#0f766e;color:#fff;padding:14px 16px;font-size:20px;font-weight:bold}
+.c{background:#fff;border-radius:16px;margin:12px;padding:14px;box-shadow:0 1px 4px #0001}
+h3{margin:0 0 8px;font-size:16px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #d5e3e0}
+nav button{flex:1;border:0;background:none;padding:8px 0;font-size:11px;color:#5b7370}
+nav button svg{display:inline-block}
+nav button.on{color:#0f766e;font-weight:bold}
+button.p{background:#0f766e;color:#fff;border:0;border-radius:12px;padding:11px 16px;font-size:15px}
+a.s,button.s{background:#e3f1ef;color:#0f766e;border:0;border-radius:10px;padding:8px 12px;font-size:14px}
+input,select{width:100%;padding:10px;font-size:16px;border:1px solid #c5d6d3;border-radius:10px;margin:4px 0 10px;background:#fff}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.big{font-size:34px;font-weight:bold}.sm{font-size:13px;color:#5b7370}
+.bar{height:12px;border-radius:6px;background:#dbe9e6;overflow:hidden}.bar i{display:block;height:100%;background:#0f766e}
+.bar.over i{background:#d9480f}
+.item{padding:9px 0;border-bottom:1px solid #eef3f2}.item:last-child{border:0}
+.warn{background:#fff4e5;color:#7a4300;border-radius:12px;padding:10px;font-size:13px;margin:12px}
+.ex{display:none}
+.timer{font-size:64px;text-align:center;font-weight:bold;color:#0f766e}
+</style></head><body>
+<header id="hd">وزني</header><div id="v"></div>
+<nav id="nav"></nav>
+<script>
+const FOODS=[["بيض مسلوق",155,"173424","Egg, whole, cooked, hard-boiled",12.58],["أرز أبيض مطبوخ",130,"168878","Rice, white, long-grain, regular, enriched, cooked",2.69],["زبادي كامل الدسم سادة",61,"171284","Yogurt, plain, whole milk",3.47],["عدس مسلوق من غير ملح",116,"172421","Lentils, mature seeds, cooked, boiled, without salt",9.02],["فول (فاصوليا فافا) مسلوق",110,"173798","Broadbeans (fava beans), mature seeds, cooked, boiled, with salt",7.6],["موز",89,"173944","Bananas, raw",1.09],["برتقال",46,"169918","Oranges, raw, Florida",0.7],["تمر مجدول",277,"168191","Dates, medjool",1.81]];
+const RECIPES=[{"name": "فول مدمس بالطماطم والليمون", "kcal": 283, "protein": 16, "items": [{"n": "فول مسلوق (مطبوخ)", "g": 200, "id": "173798", "d": "Broadbeans (fava beans), mature seeds, cooked, boiled, with salt"}, {"n": "طماطم", "g": 80, "id": "170457", "d": "Tomatoes, red, ripe, raw, year round average"}, {"n": "زيت زيتون", "g": 5, "id": "171413", "d": "Oil, olive, salad or cooking"}, {"n": "عصير ليمون", "g": 10, "id": "167747", "d": "Lemon juice, raw"}, {"n": "بقدونس", "g": 5, "id": "170416", "d": "Parsley, fresh"}], "steps": ["سخّن الفول المطبوخ على نار هادية مع شوية مية لحد ما يسخن.", "هرس نص الفول بالشوكة.", "قطّع الطماطم والبقدونس وضيفهم.", "ضيف الزيت وعصير الليمون وملح وكمون حسب الذوق وقلّب."]}, {"name": "شوربة عدس بالخضار", "kcal": 371, "protein": 23, "items": [{"n": "عدس مسلوق", "g": 250, "id": "172421", "d": "Lentils, mature seeds, cooked, boiled, without salt"}, {"n": "بصل", "g": 50, "id": "170000", "d": "Onions, raw"}, {"n": "جزر", "g": 40, "id": "170393", "d": "Carrots, raw"}, {"n": "زيت زيتون", "g": 5, "id": "171413", "d": "Oil, olive, salad or cooking"}], "steps": ["سوّي البصل والجزر المقطّع في الزيت 3 دقايق.", "ضيف العدس المسلوق ونص لتر مية تقريبًا وسيبه يغلي 10 دقايق.", "اضرب الشوربة بالخلاط لو حبيت.", "ملح وكمون وعصير ليمون عند التقديم."]}, {"name": "صدر فراخ مشوي بالليمون والثوم مع سلطة", "kcal": 316, "protein": 36, "items": [{"n": "صدر فراخ نيّ بدون جلد وعضم (وزنه قبل الطبخ)", "g": 150, "id": "171077", "d": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw"}, {"n": "ثوم", "g": 3, "id": "169230", "d": "Garlic, raw"}, {"n": "عصير ليمون", "g": 15, "id": "167747", "d": "Lemon juice, raw"}, {"n": "زيت زيتون", "g": 10, "id": "171413", "d": "Oil, olive, salad or cooking"}, {"n": "خيار", "g": 100, "id": "168409", "d": "Cucumber, with peel, raw"}, {"n": "طماطم", "g": 100, "id": "170457", "d": "Tomatoes, red, ripe, raw, year round average"}, {"n": "خس", "g": 40, "id": "169247", "d": "Lettuce, cos or romaine, raw"}], "steps": ["اغسل إيدك وأدوات التحضير بعد لمس الفراخ النيّة ومتغسلش الفراخ نفسها. اخلط الثوم المهروس مع الليمون وملح وفلفل وجزء من الزيت وتبّل الصدر نص ساعة.", "اشوي الصدر في الفرن أو على الجريل. قيس حرارة أسمك نقطة جواه بترمومتر أكل لحد ما توصل 74 درجة مئوية (165 فهرنهايت) على الأقل. اللون لوحده مش دليل أمان.", "قطّع الخيار والطماطم والخس وتبّلهم بباقي الزيت وليمون وملح."]}, {"name": "سمك بلطي مشوي مع كوسة", "kcal": 227, "protein": 33, "items": [{"n": "سمك بلطي نيّ فيليه (وزنه قبل الطبخ)", "g": 150, "id": "175176", "d": "Fish, tilapia, raw"}, {"n": "كوسة مسلوقة", "g": 150, "id": "169292", "d": "Squash, summer, zucchini, includes skin, cooked, boiled, drained, without salt"}, {"n": "طماطم", "g": 80, "id": "170457", "d": "Tomatoes, red, ripe, raw, year round average"}, {"n": "زيت زيتون", "g": 5, "id": "171413", "d": "Oil, olive, salad or cooking"}, {"n": "عصير ليمون", "g": 10, "id": "167747", "d": "Lemon juice, raw"}], "steps": ["اغسل إيدك وأدوات التحضير بعد لمس السمك النيّ. تبّل السمك بملح وفلفل وكمون وليمون.", "اشويه في الفرن وقيس حرارة أسمك نقطة جواه بترمومتر أكل لحد ما توصل 63 درجة مئوية (145 فهرنهايت) على الأقل.", "اسلق الكوسة وقدّمها مع الطماطم المقطّعة وشوية زيت."]}, {"name": "شكشوكة", "kcal": 238, "protein": 15, "items": [{"n": "بيض (نيّ)", "g": 100, "id": "171287", "d": "Egg, whole, raw, fresh"}, {"n": "طماطم", "g": 150, "id": "170457", "d": "Tomatoes, red, ripe, raw, year round average"}, {"n": "بصل", "g": 40, "id": "170000", "d": "Onions, raw"}, {"n": "فلفل أخضر", "g": 40, "id": "170427", "d": "Peppers, sweet, green, raw"}, {"n": "زيت زيتون", "g": 5, "id": "171413", "d": "Oil, olive, salad or cooking"}], "steps": ["سوّي البصل والفلفل في الزيت 3 دقايق.", "ضيف الطماطم المقطّعة وملح وفلفل وسيبها 8 دقايق لحد ما تتسبك.", "اعمل فتحات وكسّر البيض فيها وغطّي وسيبه لحد ما بياضه وصفاره يتجمدوا تمامًا (الأمان: 71 درجة مئوية، 160 فهرنهايت، لأطباق البيض). متاكلش بيض سايح."]}, {"name": "زبادي بالشوفان والموز", "kcal": 313, "protein": 15, "items": [{"n": "زبادي قليل الدسم", "g": 170, "id": "170886", "d": "Yogurt, plain, low fat"}, {"n": "شوفان (جاف)", "g": 30, "id": "169705", "d": "Oats (Includes foods for USDA's Food Distribution Program)"}, {"n": "موز", "g": 100, "id": "173944", "d": "Bananas, raw"}], "steps": ["اخلط الزبادي مع الشوفان.", "قطّع الموز فوقه.", "سيبه في التلاجة 15 دقيقة لو حبيت الشوفان يلين."]}, {"name": "ملوخية بالفراخ", "kcal": 380, "protein": 35, "items": [{"n": "ملوخية مسلوقة (jute)", "g": 150, "id": "168420", "d": "Jute, potherb, cooked, boiled, drained, without salt"}, {"n": "صدر فراخ نيّ بدون جلد وعضم (وزنه قبل الطبخ)", "g": 120, "id": "171077", "d": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw"}, {"n": "ثوم", "g": 4, "id": "169230", "d": "Garlic, raw"}, {"n": "زيت زيتون", "g": 5, "id": "171413", "d": "Oil, olive, salad or cooking"}, {"n": "أرز مطبوخ", "g": 100, "id": "168878", "d": "Rice, white, long-grain, regular, enriched, cooked"}], "steps": ["اشوي أو اسلق الفراخ النيّة الأول. قيس حرارة أسمك نقطة بترمومتر أكل لحد 74 درجة مئوية (165 فهرنهايت) على الأقل، واغسل إيدك بعد لمسها.", "سخّن الملوخية المسلوقة مع شوية مية أو مرقة.", "حمّر الثوم المفروم في الزيت وضيفه عليها (التقلية).", "قدّمها مع الفراخ بعد ما تتقطع والأرز."]}, {"name": "أرز بالعدس والطماطم", "kcal": 366, "protein": 15, "items": [{"n": "أرز أبيض مطبوخ", "g": 120, "id": "168878", "d": "Rice, white, long-grain, regular, enriched, cooked"}, {"n": "عدس مسلوق", "g": 120, "id": "172421", "d": "Lentils, mature seeds, cooked, boiled, without salt"}, {"n": "بصل", "g": 30, "id": "170000", "d": "Onions, raw"}, {"n": "طماطم", "g": 80, "id": "170457", "d": "Tomatoes, red, ripe, raw, year round average"}, {"n": "زيت زيتون", "g": 5, "id": "171413", "d": "Oil, olive, salad or cooking"}], "steps": ["حمّر البصل في الزيت.", "ضيف الطماطم المقطّعة وسيبها تتسبك 5 دقايق.", "اخلط الأرز والعدس المطبوخين مع الصلصة وملح وكمون."]}, {"name": "بامية بالطماطم", "kcal": 118, "protein": 5, "items": [{"n": "بامية مسلوقة", "g": 200, "id": "169261", "d": "Okra, cooked, boiled, drained, without salt"}, {"n": "طماطم", "g": 100, "id": "170457", "d": "Tomatoes, red, ripe, raw, year round average"}, {"n": "بصل", "g": 30, "id": "170000", "d": "Onions, raw"}, {"n": "زيت زيتون", "g": 5, "id": "171413", "d": "Oil, olive, salad or cooking"}], "steps": ["حمّر البصل في الزيت.", "ضيف الطماطم والبامية المسلوقة ونص كوب مية.", "سيبها على نار هادية 10 دقايق مع ملح وثوم لو حبيت."]}, {"name": "جبنة قريش بالخيار مع عيش", "kcal": 293, "protein": 24, "items": [{"n": "جبنة قريش قليلة الدسم", "g": 150, "id": "167703", "d": "Cheese, cottage, lowfat, 1% milkfat, lactose reduced"}, {"n": "خيار", "g": 100, "id": "168409", "d": "Cucumber, with peel, raw"}, {"n": "طماطم", "g": 100, "id": "170457", "d": "Tomatoes, red, ripe, raw, year round average"}, {"n": "زيت زيتون", "g": 5, "id": "171413", "d": "Oil, olive, salad or cooking"}, {"n": "خبز بيتا قمح كامل", "g": 40, "id": "174916", "d": "Bread, pita, whole-wheat"}], "steps": ["قطّع الخيار والطماطم.", "اخلطهم مع الجبنة القريش وشوية زيت وملح ونعناع.", "قدّمها مع الخبز."]}];
+const SLOTS={b:"فطار",l:"غداء",d:"عشاء",s:"سناك"};
+const T0=new Date().toISOString().slice(0,10);
+let S=JSON.parse(localStorage.getItem("wazn2")||"null")||{p:{sex:"m",age:39,h:170,goal:70,act:null,tgt:null},weights:[{d:T0,w:88}],meals:{},water:{},ex:{},walk:{},recent:[]};
+if(!S.recent)S.recent=[];
+const save=()=>localStorage.setItem("wazn2",JSON.stringify(S));
+const today=()=>new Date().toISOString().slice(0,10);
+const $=(h)=>document.getElementById("v").innerHTML=h;
+let tab="home",sub=null;
+const ACT=[["قليل الحركة (شبه مفيش تمرين)",1.2],["نشاط خفيف (تمرين خفيف 1-3 أيام في الأسبوع)",1.375],["نشاط متوسط (تمرين متوسط 3-5 أيام في الأسبوع)",1.55]];
+function calc(){const p=S.p;const lastW=S.weights[S.weights.length-1].w;
+ const bmr=10*lastW+6.25*p.h-5*p.age+(p.sex=="m"?5:-161);const maint=p.act?Math.round(bmr*p.act):null;
+ return{lastW,bmr:Math.round(bmr),maint,bmi:lastW/Math.pow(p.h/100,2),tgt:p.tgt}}
+function protein(d){return Math.round((S.meals[d]||[]).reduce((a,m)=>a+(m.p||0),0))}
+function eaten(d){return(S.meals[d]||[]).reduce((a,m)=>a+m.k,0)}
+function burned(d){return 0}
+function dayAgo(n){const t=new Date();t.setDate(t.getDate()-n);const z=t.getTimezoneOffset()*60000;return new Date(t-z).toISOString().slice(0,10)}
+function weekStats(){let days=0,k=0,w=0,wd=0;for(let i=0;i<7;i++){const d=dayAgo(i);if((S.meals[d]||[]).length){days++;k+=eaten(d)}if(S.water[d]){wd++;w+=S.water[d]}}
+ return{days,avgK:days?Math.round(k/days):0,wd,avgW:wd?Math.round(w/wd*10)/10:0}}
+function weekCard(){const t=weekStats();if(!t.days&&!t.wd)return"";
+ return`<div class="c"><h3>آخر ٧ أيام</h3><div class="item row"><span>أيام سجلت فيها أكل</span><span>${t.days} من ٧</span></div>`+
+ (t.days?`<div class="item row"><span>متوسط السعرات في الأيام دي</span><span>${t.avgK}</span></div>`:"")+
+ (t.wd?`<div class="item row"><span>متوسط الماء (أيام سجلته)</span><span>${t.avgW} كوب</span></div>`:"")+
+ `<div class="sm" style="margin-top:6px">أرقام من اللي سجلته بس، الأيام الفاضية مش محسوبة.</div></div>`}
+function weightTrend(){const ws=S.weights;if(ws.length<2)return"";const last=ws[ws.length-1],lim=dayAgo(7);
+ let ref=null;for(const x of ws){if(x.d<=lim)ref=x}
+ if(!ref)return`<div class="sm" style="margin-top:6px">لما يعدي أسبوع على أول وزن هتظهر هنا مقارنة الأسبوع.</div>`;
+ const df=Math.round((last.w-ref.w)*10)/10;
+ return`<div class="sm" style="margin-top:6px">مقارنة بوزنك من ${ref.d}: ${df<0?"نزلت "+(-df):df>0?"زدت "+df:"ثابت"} ${df?"كجم":""}. الوزن بيتذبذب من يوم ليوم، فالاتجاه على أسبوعين أصدق من يوم واحد.</div>`}
+function delW(i){const ws=S.weights;if(ws.length<2)return alert("لازم يفضل وزن واحد على الأقل");const x=ws[i];if(!confirm("تمسح وزن "+x.w+" كجم بتاريخ "+x.d+"؟"))return;ws.splice(i,1);save();render()}
+function repeatYesterday(){const y=dayAgo(1),a=S.meals[y]||[];if(!a.length)return alert("مفيش أكل مسجل إمبارح");const d=today();
+ if(!confirm("تضيف "+a.length+" أكلة من إمبارح ("+a.reduce((t,m)=>t+m.k,0)+" سعرة) على النهارده؟"))return;
+ S.meals[d]=(S.meals[d]||[]).concat(a.map(m=>Object.assign({},m)));save();render()}
+function nav(){const IC={"home": "<path d=\"M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/>", "food": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"3.5\"/>", "wt": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M8 10a4 4 0 0 1 8 0M12 10l2-2\"/>", "ex": "<path d=\"M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12\"/>", "me": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7\"/>"};const t=[["home","","اليوم"],["food","","الأكل"],["wt","","الوزن"],["ex","","تمارين"],["me","","بياناتي"]];
+ document.getElementById("nav").innerHTML=t.map(x=>`<button class="${tab==x[0]?"on":""}" onclick="go('${x[0]}')"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[x[0]]}</svg><br>${x[2]}</button>`).join("")}
+function go(t){tab=t;sub=null;render()}
+function goBack(){if(sub=='rec'&&ri>=0){ri=-1;render();return true}if(sub){sub=null;render();return true}if(tab!="home"){go("home");return true}return false}
+function render(){nav();({home,food,wt,ex,me}[tab])()}
+function home(){const c=calc(),d=today(),e=eaten(d),b=burned(d);
+ const goalBox=c.tgt?(()=>{const left=c.tgt-e,pct=Math.min(100,e/c.tgt*100);return`<div class="sm">السعرات المتبقية اليوم (هدفك ${c.tgt})</div><div class="big">${left}</div><div class="bar ${left<0?"over":""}"><i style="width:${pct}%"></i></div>`})():`<div class="sm">سعرات اليوم</div><div class="big">${e}</div><div class="sm">لسه ما اخترتش هدف سعرات. افتح "بياناتي" واختار هدفك بنفسك.</div><br><button class="s" onclick="go('me')">اختار الهدف</button>`;
+ $(`<div class="c">${goalBox}<div class="sm" style="margin-top:6px">أكلت ${e} سعرة${protein(d)?` · بروتين مسجل ${protein(d)} جم (للأكلات اللي ليها بيانات بروتين بس)`:""}</div></div>
+ <div class="c"><div class="row"><div><h3>الماء</h3><div class="sm">${S.water[d]||0} كوب اليوم</div></div>
+ <div><button class="s" onclick="W(-1)">−</button> <button class="p" onclick="W(1)">+ كوب</button></div></div></div>
+ <div class="c"><div class="row"><div><h3>الوزن الحالي</h3><div class="big">${c.lastW} <span class="sm">كجم</span></div></div>
+ <div class="sm">هدفك ${S.p.goal} كجم<br>الفرق ${(c.lastW-S.p.goal).toFixed(1)} كجم</div></div></div>
+ ${weekCard()}<div class="c"><h3>وجبات اليوم</h3>${mealList(d)||'<div class="sm">لسه ما سجلتش حاجة. افتح تبويب الأكل.</div>'}</div>`)}
+function W(n){const d=today();S.water[d]=Math.max(0,(S.water[d]||0)+n);save();render()}
+function mealList(d){return(S.meals[d]||[]).map((m,i)=>`<div class="item row"><span>${SLOTS[m.s]}: ${m.n}</span><span>${m.k}${m.p>=0&&m.p!==undefined?" · ب "+m.p:""} <button class="s" onclick="delM('${d}',${i})">✕</button></span></div>`).join("")}
+function delM(d,i){S.meals[d].splice(i,1);save();render()}
+function food(){if(sub=="rec")return recipes();if(sub=="add")return addFood();if(sub=="sug")return sugg();const d=today();
+ $(`<div class="c"><div class="row"><h3>أكل اليوم · ${eaten(d)} سعرة</h3><button class="p" onclick="sub='add';render()">+ أضف</button></div>${mealList(d)||'<div class="sm">فاضي</div>'}${(S.meals[dayAgo(1)]||[]).length?'<div style="margin-top:8px"><button class="s" onclick="repeatYesterday()">كرر أكل إمبارح</button></div>':''}</div>
+ <div class="c"><h3>أفكار عامة</h3><div class="sm" style="margin-bottom:8px">أفكار أكل من غير كميات، مش خطة ومش مبنية على هدفك.</div><button class="p" onclick="sub='sug';sugIdx=0;render()">شوف أفكار</button></div>
+ <div class="c"><h3>وصفات</h3><div class="sm" style="margin-bottom:8px">${RECIPES.length} وصفة بسيطة بمقادير بالجرام وطريقة تحضير، وسعرات وبروتين الحصة من بيانات USDA.</div><button class="p" onclick="sub='rec';ri=-1;render()">شوف الوصفات</button></div>
+ <div class="c"><h3>معلومة عامة عن البروتين</h3><div class="sm" style="line-height:1.7">موقف الجمعية الدولية لتغذية الرياضة (ISSN) 2026 عن أنظمة نزول الوزن: للبالغين عمومًا ١.٢–١.٦ جم بروتين لكل كجم من وزن الجسم يوميًا مناسب لنزول الوزن والدهون، و١.٦–٢.٢ جم/كجم مع تمارين المقاومة قد تحسّن بناء العضلات. الأرقام دي لكل كجم من الوزن "المثالي أو الطبيعي"، والمصدر بيقول إن في حالة السمنة استخدام الوزن الحالي بيبالغ في التقدير. التطبيق ما بيحسبلك رقم شخصي. استشر دكتور أو أخصائي تغذية لتحديد كميتك، وخصوصًا لو عندك مرض في الكلى. المصدر: pmc.ncbi.nlm.nih.gov/articles/PMC13665703</div></div>
+ <div class="warn">الأكل المحسوب بالجرام بياخد قيمة السعرات لكل 100 جم من USDA. أكل البيت بيختلف حسب الزيت والطريقة، فالرقم تقريبي.</div>`)}
+//#region pure-quickadd
+const RECENT_MAX=5, MATCH_MAX=8;
+function normAr(v){return (v==null?"":String(v)).replace(/[\u064B-\u0652\u0670]/g,"").replace(/[\u0623\u0625\u0622]/g,"\u0627").replace(/\u0649/g,"\u064A").replace(/\u0629/g,"\u0647").replace(/\s+/g," ").trim().toLowerCase();}
+function filterFoods(list,query,max){const nq=normAr(query);const out=[];const cap=max||MATCH_MAX;for(let i=0;i<list.length;i++){if(!nq||normAr(list[i][0]).includes(nq)||normAr(list[i][3]).includes(nq)){out.push(i);if(out.length>=cap)break;}}return out;}
+function rememberRecent(recent,index,grams,max){const cap=max||RECENT_MAX;const out=[{i:index,g:grams}];for(const r of (recent||[])){if(!r||r.i===index)continue;out.push({i:r.i,g:r.g});if(out.length>=cap)break;}return out;}
+function recentOf(recent,list){return (recent||[]).filter(r=>r&&r.i>=0&&r.i<list.length);}
+function gramsFor(recent,index){for(const r of (recent||[]))if(r&&r.i===index)return r.g;return "";}
+//#endregion
+let slot="b",q="",fq="";
+let pick=0;
+function addFood(){
+ const rec=recentOf(S.recent,FOODS);
+ $(`<div class="c"><h3>إضافة أكل بالجرام</h3><div class="sm" style="margin-bottom:6px">السعرات لكل ١٠٠ جم من قاعدة بيانات USDA FoodData Central. اكتب الكمية بالجرام بعد الوزن.</div>
+ ${rec.length?`<div class="sm" style="margin-bottom:4px">آخر استخدام — ضغطة واحدة:</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${rec.map(r=>`<button class="s" onclick="quick(${r.i})">${FOODS[r.i][0]}${r.g?" · "+r.g+" جم":""}</button>`).join("")}</div>`:""}
+ <select id="sl" onchange="slot=this.value">${Object.entries(SLOTS).map(([k,v])=>`<option value="${k}" ${k==slot?"selected":""}>${v}</option>`).join("")}</select>
+ <input id="fq" placeholder="ابحث عن أكل (عربي أو إنجليزي)" value="${fq.replace(/"/g,"&quot;")}" oninput="fq=this.value;flist()">
+ <div id="fl" style="margin-bottom:8px"></div>
+ <input id="fg" type="number" placeholder="الكمية بالجرام" value="${gramsFor(S.recent,pick)}" oninput="fu()">
+ <div style="display:flex;gap:6px;margin-bottom:8px">${[100,150,200,250].map(g=>`<button class="s" onclick="setG(${g})">${g} جم</button>`).join("")}</div>
+ <div id="fk" class="sm" style="margin-bottom:8px"></div>
+ <button class="p" onclick="addG()">أضف</button><div class="sm" style="margin-top:8px">المصدر: FDC ID ${FOODS[pick][2]} · ${FOODS[pick][3]}</div></div>
+ <div class="c"><h3>أكل تاني (أنت تكتب السعرات)</h3><input id="cn" placeholder="الاسم"><input id="ck" type="number" placeholder="السعرات"><button class="s" onclick="addM(document.getElementById('cn').value||'أكل',+document.getElementById('ck').value||0)">أضف</button></div>`);flist()}
+function flist(){const box=document.getElementById("fl");if(!box)return;const ids=filterFoods(FOODS,fq,MATCH_MAX);box.innerHTML=ids.length?ids.map(i=>`<div class="item row" style="cursor:pointer" onclick="pickFood(${i})"><span>${FOODS[i][0]}<br><span class="sm">${FOODS[i][1]} سعرة / 100 جم</span></span><span>${i===pick?"✓":"›"}</span></div>`).join(""):'<div class="sm">مفيش نتائج — جرّب كلمة تانية</div>'}
+function setG(g){const el=document.getElementById("fg");if(el){el.value=g;fu()}}
+function pickFood(i){pick=i;const g=gramsFor(S.recent,i);const el=document.getElementById("fg");if(el&&g)el.value=g;fu();flist()}
+function quick(i){pick=i;const g=gramsFor(S.recent,i);const el=document.getElementById("fg");if(el&&g)el.value=g;fu();flist()}
+function fu(){const g=+document.getElementById("fg").value||0;document.getElementById("fk").textContent=g?(Math.round(FOODS[pick][1]*g/100)+" سعرة"):""}
+let ri=-1;
+function recipes(){if(ri>=0){const r=RECIPES[ri];return $(`<div class="c"><h3>${r.name}</h3><div class="sm">حصة واحدة · تقريبًا ${r.kcal} سعرة · ${r.protein} جم بروتين</div>
+ <div class="item"><b>المكونات</b>${r.items.map(i=>`<div class="row sm" style="margin-top:4px"><span>${i.n}</span><span>${i.g} جم</span></div>`).join("")}</div>
+ <div class="item"><b>الطريقة</b><ol style="padding-right:18px;line-height:1.8;margin:6px 0">${r.steps.map(x=>`<li>${x}</li>`).join("")}</ol></div>
+ <select id="rs" onchange="slot=this.value">${Object.entries(SLOTS).map(([k,v])=>`<option value="${k}" ${k==slot?"selected":""}>${v}</option>`).join("")}</select>
+ <button class="p" onclick="logR(${ri})">سجّل الحصة في أكلي</button></div>
+ <div class="warn"><b>الأوزان:</b> كل وزن هو حالة المكوّن المكتوبة جنبه: "نيّ (قبل الطبخ)" أو مطبوخ/مسلوق. الفراخ والسمك والبيض محسوبة نيّة.<br>الزيت أو التتبيلة اللي مش مكتوبة مش محسوبة، والوزن بيتغير بالطبخ.<br><b>الأمان:</b> استخدم ترمومتر أكل في أسمك نقطة. اللون لوحده مش دليل.<ul style="margin:4px 0;padding-right:18px;line-height:1.8"><li>الفراخ: <bdi dir="ltr">74°C (165°F)</bdi></li><li>السمك: <bdi dir="ltr">63°C (145°F)</bdi></li><li>أطباق البيض: <bdi dir="ltr">71°C (160°F)</bdi></li></ul><span class="sm">المصدر: foodsafety.gov. الأرقام الغذائية من USDA SR Legacy (FDC IDs: ${r.items.map(i=>i.id).join("، ")}). الطريقة وصفة عامة بسيطة مش من شيف أو أخصائي.</span></div>`)}
+ $(`<div class="c"><h3>وصفات</h3>${RECIPES.map((r,i)=>`<div class="item row" onclick="ri=${i};render()"><span>${r.name}<br><span class="sm">${r.kcal} سعرة · ${r.protein} جم بروتين</span></span><span>›</span></div>`).join("")}</div>
+ <div class="warn">الأرقام للحصة الواحدة بالمقادير المكتوبة، تقريبية. مش خطة غذائية.</div>`)}
+function logR(i){const r=RECIPES[i];slot=document.getElementById("rs").value;addM(r.name,r.kcal,r.protein)}
+function addG(){const g=+document.getElementById("fg").value;if(!g||g<=0||g>3000)return alert("اكتب الكمية بالجرام");slot=document.getElementById("sl").value;S.recent=rememberRecent(S.recent,pick,g);addM(FOODS[pick][0]+" "+g+" جم",Math.round(FOODS[pick][1]*g/100),Math.round(FOODS[pick][4]*g)/100)}
+function addM(n,k,pr){if(!(k>=0))return alert("سعرات غير صحيحة");const d=today();const m={s:slot,n,k};if(pr>=0)m.p=pr;(S.meals[d]=S.meals[d]||[]).push(m);save();sub=null;q="";render()}
+const OPT={b:["فول وسلطة وعيش","بيض وزبادي","شوفان بلبن وفاكهة"],l:["فراخ مشوية وأرز وسلطة","سمك مشوي وخضار","ملوخية وأرز وفراخ"],d:["شوربة عدس وسلطة","زبادي وفاكهة","بيض وخضار"],s:["فاكهة","مكسرات (حفنة صغيرة)","زبادي"]};
+let sugIdx=0,ex1={};
+function sugg(){Object.keys(OPT).forEach(k=>{if(!ex1[k]||!sugIdx)ex1[k]=OPT[k][Math.random()*OPT[k].length|0]});sugIdx=1;
+ $(`<div class="c"><h3>أفكار عامة للأكل</h3><div class="sm" style="margin-bottom:8px">أفكار من أكل مصري معتاد من غير كميات أو سعرات. سجّل اللي أكلته فعلًا بالجرام.</div>${Object.keys(SLOTS).map(k=>`<div class="item"><b>${SLOTS[k]}</b>: ${ex1[k]}</div>`).join("")}
+ <div style="margin-top:10px"><button class="p" onclick="sugIdx=0;render()">أفكار تانية</button></div></div>
+ <div class="warn">مش خطة غذائية. لو عندك مرض أو بتاخد دوا أو عندك حساسية أكل استشر دكتور أو أخصائي تغذية قبل ما تغير أكلك.</div>`)}
+function wt(){const c=calc(),ws=S.weights;
+ $(`<div class="c"><h3>سجّل وزنك</h3><input id="nw" type="number" step="0.1" placeholder="الوزن بالكجم"><button class="p" onclick="addW()">حفظ</button></div>
+ <div class="c"><h3>التقدم</h3>${chart(ws)}<div class="sm">من ${ws[0].w} إلى ${c.lastW} كجم · هدفك ${S.p.goal} · مؤشر كتلة الجسم ${c.bmi.toFixed(1)}</div>${weightTrend()}</div>
+ <div class="c"><h3>السجل</h3>${ws.slice().reverse().map((x,i)=>`<div class="item row"><span>${x.d}</span><span>${x.w} كجم <button class="s" onclick="delW(${ws.length-1-i})">✕</button></span></div>`).join("")}</div>`)}
+function addW(){const w=+document.getElementById("nw").value;if(!w||w<30||w>300)return alert("اكتب وزن صحيح");const d=today();const i=S.weights.findIndex(x=>x.d==d);if(i>=0)S.weights[i].w=w;else S.weights.push({d,w});save();render()}
+function chart(ws){if(ws.length<2)return'<div class="sm">سجّل وزنك كام مرة وهيظهر الرسم هنا.</div>';const W=300,H=130,mn=Math.min(S.p.goal,...ws.map(x=>x.w))-1,mx=Math.max(...ws.map(x=>x.w))+1;
+ const X=i=>10+i*(W-20)/(ws.length-1),Y=v=>H-10-(v-mn)/(mx-mn)*(H-20);
+ return`<svg viewBox="0 0 ${W} ${H}" style="width:100%"><line x1="0" x2="${W}" y1="${Y(S.p.goal)}" y2="${Y(S.p.goal)}" stroke="#d9480f" stroke-dasharray="4"/><polyline fill="none" stroke="#0f766e" stroke-width="3" points="${ws.map((x,i)=>X(i)+","+Y(x.w)).join(" ")}"/>${ws.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.w)}" r="4" fill="#0f766e"/>`).join("")}</svg>`}
+/* exercise: moves from NHS "Strength exercises" page */
+const EX=[["قيام من الكرسي (Sit-to-stand)","اقعد على حرف كرسي ثابت وقدميك بعرض الحوض، وميل لقدام شوية. قوم ببطء بعضلات رجليك مش إيديك، وبص لقدام. اقعد ببطء. ٥ مرات، وكل ما كان أبطأ كان أفضل."],
+["سكوات خفيف (Mini-squat)","ايدك على ضهر كرسي، وقدميك بعرض الحوض. اثني ركبك ببطء لحد ما تحس بالراحة، وركبك لقدام وضهرك مفرود. قوم وشد المؤخرة. ٥ مرات."],
+["رفع الكعبين (Calf raise)","ايدك على ضهر كرسي. ارفع كعبيك عن الأرض لحد ما تحس بالراحة، حركة بطيئة ومتحكم فيها. ٥ مرات."],
+["رفع الرجل للجنب","ايدك على ضهر كرسي. ارفع رجلك اليمين للجنب لحد ما تحس بالراحة، وضهرك وحوضك مفرودين من غير ميل. وبعدين الشمال. ٥ مرات لكل رجل."],
+["رفع الرجل للخلف","ايدك على ضهر كرسي. ارفع رجلك الشمال للخلف وهي مفرودة من غير ما تقوس ضهرك، وامسك لحد ٥ ثواني. ٥ مرات لكل رجل."],
+["ضغط على الحيطة (Wall press-up)","قف على بعد ذراع من الحيطة، كفوفك على مستوى الصدر وصوابعك لفوق. اثني دراعاتك ببطء وكوعك جنبك، وارجع ببطء. ٣ مجموعات من ٥ إلى ١٠ مرات."]];
+let xi=null;
+function ex(){if(xi===-1)return sessUI();if(xi!==null)return xUI();const d=today();
+ $(`<div class="c"><h3>تمارين قوة في البيت من غير أدوات</h3><div class="sm">نفس تمارين دليل NHS (nhs.uk/live-well/exercise/strength-exercises) للمبتدئين. اعملها مرتين في الأسبوع على الأقل، وزوّد التكرار بالتدريج. محتاج كرسي ثابت من غير عجلات وحيطة فاضية. لو عندك مرض أو إصابة أو ألم استشر دكتور قبل ما تبدأ، ووقّف لو حسيت بألم أو دوخة.</div><br><button class="p" onclick="xi=0;render()">ابدأ التمارين</button></div>
+ <div class="c"><h3>فيديو شرح: قيام من الكرسي</h3><div class="sm" style="line-height:1.8">فيديو NHS بيشرح حركة <bdi dir="ltr">Sit to stand</bdi> (من غير أدوات، بس كرسي ثابت). بالإنجليزي ومحتاج إنترنت.<br>هيفتح صفحة NHS برا التطبيق، وفيها فيديوهات تانية بعضها محتاج أدوات (زي بار الشد). دور على <bdi dir="ltr">Sit to stand</bdi> بس.</div><br><a class="s" style="display:inline-block;text-decoration:none" href="https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/">افتح صفحة NHS</a><div class="sm" style="margin-top:6px">لو حسيت بألم أو دوخة وقّف.</div></div>
+ <div class="c"><h3>سجّل جلسة قوة</h3><button class="p" onclick="xi=-1;render()">سجّل تكرارات النهارده</button>${sessHist()}</div>
+ <div class="c"><h3>إرشاد النشاط العام</h3><div class="sm">CDC: البالغين محتاجين ١٥٠ دقيقة نشاط متوسط في الأسبوع (زي ٣٠ دقيقة × ٥ أيام) ويومين تقوية عضلات. لو لسه مش بتتحرك ابدأ بالتدريج.</div></div>
+ <div class="c"><h3>سجّل مشي</h3><input id="wm" type="number" placeholder="دقايق المشي"><button class="s" onclick="logW()">سجّل</button><div class="sm" style="margin-top:6px">اليوم: ${S.walk[d]||0} دقيقة مشي</div></div>
+ <div class="c"><h3>سجّل جلسة تمرين</h3><input id="xm" type="number" placeholder="الزمن بالدقايق"><button class="s" onclick="logX()">سجّل</button><div class="sm" style="margin-top:6px">بيتسجل الزمن بس. مفيش حساب لسعرات الحرق عشان أي رقم هيكون تخمين.</div>${(S.ex[d]||[]).map(x=>`<div class="item row"><span>${x.n}</span></div>`).join("")}</div>`)}
+function sessHist(){const a=(S.sess||[]).slice(-5).reverse();if(!a.length)return'<div class="sm" style="margin-top:8px">لسه ما سجلتش جلسات.</div>';return'<div style="margin-top:8px">'+a.map(x=>`<div class="item sm"><b>${x.d}</b><br>${x.items.map(i=>i.n.split(" (")[0]+": "+i.sets+"×"+i.reps).join(" · ")}</div>`).join("")+'</div>'}
+function sessUI(){const last=(S.sess||[]).slice(-1)[0];
+ $(`<div class="c"><h3>جلسة قوة</h3><div class="sm" style="margin-bottom:8px">اكتب المجموعات والتكرارات اللي عملتها فعلًا. سيب اللي ما عملتوش فاضي. NHS بتقول زوّد التكرارات بالتدريج مع الوقت.</div>
+ ${EX.map((e,i)=>{const l=last&&last.items.find(x=>x.n==e[0]);return`<div class="item"><b>${e[0].split(" (")[0]}</b>${l?`<span class="sm"> · آخر مرة ${l.sets}×${l.reps}</span>`:""}<div class="row"><input id="ss${i}" type="number" placeholder="مجموعات" min="0"><input id="sr${i}" type="number" placeholder="تكرارات" min="0"></div></div>`}).join("")}
+ <div class="row"><button class="p" onclick="saveSess()">حفظ الجلسة</button><button class="s" onclick="xi=null;render()">رجوع</button></div></div>`)}
+function saveSess(){const items=[];EX.forEach((e,i)=>{const a=+document.getElementById("ss"+i).value,b=+document.getElementById("sr"+i).value;if(a>0&&b>0&&a<50&&b<500)items.push({n:e[0],sets:a,reps:b})});if(!items.length)return alert("اكتب مجموعات وتكرارات لتمرين واحد على الأقل");(S.sess=S.sess||[]).push({d:today(),items});save();xi=null;render()}
+function logW(){const m=+document.getElementById("wm").value;if(!m||m<0)return;const d=today();S.walk[d]=(S.walk[d]||0)+m;save();render()}
+function logX(){const m=+document.getElementById("xm").value;if(!m||m<1||m>300)return;const d=today();(S.ex[d]=S.ex[d]||[]).push({n:"تمارين بيت "+m+" دقيقة",k:0});save();render()}
+function xUI(){const e=EX[xi];$(`<div class="c"><div class="sm">تمرين ${xi+1} من ${EX.length}</div><h3>${e[0]}</h3><div style="line-height:1.8">${e[1]}</div><div class="row" style="margin-top:14px"><button class="s" onclick="xi=Math.max(0,xi-1);render()">السابق</button>${xi<EX.length-1?'<button class="p" onclick="xi++;render()">التالي</button>':'<button class="p" onclick="xi=null;render()">خلصت</button>'}</div></div><div class="warn">لو حسيت بألم أو دوخة وقّف.</div>`)}
+const _gb=goBack;goBack=function(){if(xi!==null){xi=null;render();return true}return _gb()};
+function me(){const p=S.p,c=calc();
+ const opts=c.maint?[250,500].map(df=>`<label class="item row" style="display:flex"><span><b>${c.maint-df} سعرة</b><br><span class="sm">أقل من احتياجك بـ ${df}</span></span><input type="radio" name="tg" style="width:auto" ${p.tgt==c.maint-df?"checked":""} onclick="setT(${c.maint-df})"></label>`).join(""):"";
+ $(`<div class="c"><h3>بياناتي</h3>
+ <label>النوع</label><select id="f_sex"><option value="m" ${p.sex=="m"?"selected":""}>ذكر</option><option value="f" ${p.sex=="f"?"selected":""}>أنثى</option></select>
+ <label>السن</label><input id="f_age" type="number" value="${p.age}"><label>الطول (سم)</label><input id="f_h" type="number" value="${p.h}">
+ <label>الوزن المستهدف (كجم)</label><input id="f_goal" type="number" value="${p.goal}">
+ <label>مستوى نشاطك</label><select id="f_act"><option value="">اختار...</option>${ACT.map(a=>`<option value="${a[1]}" ${a[1]==p.act?"selected":""}>${a[0]}</option>`).join("")}</select>
+ <button class="p" onclick="saveP()">حفظ</button></div>
+ ${c.maint?`<div class="c"><h3>تقدير احتياجك اليومي</h3><div class="item row"><span>حرق الراحة (BMR)</span><span>${c.bmr}</span></div><div class="item row"><span>تقدير الحفاظ على وزنك</span><span><b>${c.maint}</b></span></div><div class="sm" style="margin-top:6px">تقدير عام بمعادلة Mifflin-St Jeor مضروب في معامل النشاط اللي اخترته. الفعلي بيختلف من شخص لشخص.</div></div>
+ <div class="c"><h3>اختار هدف السعرات بنفسك</h3><div class="sm" style="margin-bottom:6px">مفيش اختيار جاهز. NIH بتقول إن الأكل أقل بحوالي ٥٠٠ سعرة من احتياجك هو اللي بيدي نزول تدريجي، وCDC بتقول إن النزول التدريجي حوالي ٠.٥ إلى ١ كجم في الأسبوع أنسب لمعظم البالغين.</div>${opts}
+ <label>أو اكتب رقم تاني</label><input id="ct" type="number" value="${opts&&[c.maint-250,c.maint-500].includes(p.tgt)?"":(p.tgt||"")}"><button class="s" onclick="setT(+document.getElementById('ct').value)">استخدم الرقم ده</button>
+ <div class="warn" style="margin:10px 0 0">أي هدف سعرات تختاره تقدير عام. استشر دكتور أو أخصائي تغذية قبل ما تحدد أو تقلل السعرات، وخصوصًا لو عندك مرض أو بتاخد دوا.</div></div>`:'<div class="warn">اختار مستوى نشاطك عشان يظهر تقدير احتياجك اليومي.</div>'}
+ ${backupCard()}<div class="warn">دي تقديرات عامة مش نصيحة طبية. لو عندك مرض أو بتاخد دوا أو عندك إصابة أو حساسية أكل استشر دكتور. المصادر: Mifflin وآخرين، Am J Clin Nutr 1990 (PubMed 2305711)، معاملات النشاط من nasm.org/resources/calorie-calculator، cdc.gov/healthy-weight-growth/losing-weight، newsinhealth.nih.gov.</div>`)}
+function backupCard(){const n=S.weights.length,m=Object.values(S.meals).reduce((a,x)=>a+x.length,0);
+ return`<div class="c"><h3>نسخة احتياطية لبياناتك</h3><div class="sm" style="margin-bottom:8px">بياناتك محفوظة على موبايلك بس. لو مسحت التطبيق أو غيرت الموبايل بتضيع، فاحفظ نسخة قبل كده. دلوقتي عندك ${n} تسجيل وزن و${m} أكلة مسجلة.<br><b>تحت التجربة:</b> زر الحفظ والمشاركة والاسترجاع لسه ما اتجربوش على موبايلك. بعد ما تحفظ نسخة، اتأكد إن الملف ظهر في التنزيلات قبل ما تعتمد عليه.</div>
+ <button class="p" onclick="exportData()">احفظ نسخة في التنزيلات</button> <button class="s" onclick="shareData()">شارك النسخة كنص</button>
+ <div style="margin-top:10px"><label class="sm">استرجاع من ملف نسخة</label><input id="imp" type="file" accept=".json,application/json,text/plain" onchange="importFile(this)"></div><div id="bk" class="sm"></div></div>`}
+function pack(){return JSON.stringify({app:"wazn",format:1,exportedAt:new Date().toISOString(),data:S})}
+function bkMsg(t){const e=document.getElementById("bk");if(e)e.textContent=t;else alert(t)}
+function exportData(){const name="wazn-backup-"+today()+".json",j=pack();
+ if(window.Android&&Android.saveBackup){const r=Android.saveBackup(name,j);if(r==="ok")return bkMsg("اتحفظ الملف "+name+" في مجلد التنزيلات.");return bkMsg("ما قدرتش أحفظ الملف ("+r+"). جرّب زر المشاركة كنص.")}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([j],{type:"application/json"}));a.download=name;a.click();bkMsg("تم التنزيل: "+name)}
+function shareData(){const j=pack();if(window.Android&&Android.shareText)Android.shareText(j);else bkMsg("المشاركة متاحة في التطبيق بس")}
+function validate(o){if(!o||o.app!=="wazn"||o.format!==1||!o.data)throw"الملف مش نسخة وزني";const d=o.data;
+ if(!d.p||typeof d.p!=="object"||!Array.isArray(d.weights)||!d.weights.length)throw"بيانات الوزن ناقصة";
+ d.weights.forEach(x=>{if(typeof x.d!=="string"||!(x.w>20&&x.w<400))throw"قيمة وزن غير صحيحة"});
+ if(d.sess!==undefined&&!Array.isArray(d.sess))throw"جلسات غير صحيحة";["meals","water","ex","walk"].forEach(k=>{if(!d[k]||typeof d[k]!=="object"||Array.isArray(d[k]))throw"بيانات "+k+" غير صحيحة"});
+ Object.values(d.meals).forEach(a=>{if(!Array.isArray(a))throw"أكل غير صحيح";a.forEach(m=>{if(typeof m.n!=="string"||!(m.k>=0))throw"أكلة غير صحيحة"})});
+ const p=d.p;if(!(p.age>0&&p.age<120&&p.h>100&&p.h<250&&p.goal>20&&p.goal<400))throw"بيانات البروفايل غير صحيحة";return d}
+function importText(t){let o,d;try{o=JSON.parse(t)}catch(e){return bkMsg("الملف مش قابل للقراءة")}
+ try{d=validate(o)}catch(e){return bkMsg("ما استرجعتش: "+e)}
+ const nm=Object.values(d.meals).reduce((a,x)=>a+x.length,0),last=d.weights[d.weights.length-1];
+ if(!confirm("هترجّع نسخة بتاريخ "+(o.exportedAt||"").slice(0,10)+": "+d.weights.length+" وزن (آخر وزن "+last.w+" كجم) و"+nm+" أكلة. ده هيستبدل البيانات الحالية. تكمل؟"))return bkMsg("اتلغى الاسترجاع");
+ S=d;save();bkMsg("اتسترجعت النسخة.");setTimeout(render,600)}
+function importFile(el){const f=el.files&&el.files[0];if(!f)return;if(f.size>5e6)return bkMsg("الملف كبير");const r=new FileReader();r.onload=()=>importText(r.result);r.onerror=()=>bkMsg("ما قدرتش أقرأ الملف");r.readAsText(f)}
+function setT(v){if(!v||v<500)return alert("اكتب رقم صحيح");S.p.tgt=Math.round(v);save();render()}
+function saveP(){const g=i=>document.getElementById(i).value;const oa=S.p.act;S.p.sex=g("f_sex");S.p.age=+g("f_age");S.p.h=+g("f_h");S.p.goal=+g("f_goal");S.p.act=g("f_act")?+g("f_act"):null;if(oa!==S.p.act)S.p.tgt=null;save();render()}
+render();
+</script></body></html>
