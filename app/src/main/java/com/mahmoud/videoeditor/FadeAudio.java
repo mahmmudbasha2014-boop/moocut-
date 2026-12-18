@@ -18,9 +18,26 @@ final class FadeAudio extends BaseAudioProcessor {
   private long fadeFrames;
   private long totalFrames;
 
+  private final boolean fadeIn, fadeOut;
+
   FadeAudio(long totalMs, long fadeMs) {
+    this(totalMs, fadeMs, true, true);
+  }
+
+  FadeAudio(long totalMs, long fadeMs, boolean fadeIn, boolean fadeOut) {
     this.totalMs = Math.max(0, totalMs);
     this.fadeMs = Math.max(0, fadeMs);
+    this.fadeIn = fadeIn;
+    this.fadeOut = fadeOut;
+  }
+
+  /** 0..1 gain for one frame, honouring which ends this instance fades. */
+  float gainAt(long index, long total, long fade) {
+    if (fade <= 0 || total <= 0) return 1f;
+    if (index < fade) return fadeIn ? index / (float) fade : 1f;
+    long tail = total - index;
+    if (tail < fade) return fadeOut ? Math.max(0f, tail / (float) fade) : 1f;
+    return 1f;
   }
 
   /** 0..1 gain for a frame at {@code index} of a clip of {@code total} frames with a {@code fade} ramp. */
@@ -42,7 +59,7 @@ final class FadeAudio extends BaseAudioProcessor {
 
   @Override
   public boolean isActive() {
-    return fadeMs > 0 && totalMs > 0;
+    return fadeMs > 0 && totalMs > 0 && (fadeIn || fadeOut);
   }
 
   @Override
@@ -51,7 +68,7 @@ final class FadeAudio extends BaseAudioProcessor {
     int frames = input.remaining() / (2 * channels);
     ByteBuffer out = replaceOutputBuffer(input.remaining());
     for (int i = 0; i < frames; i++) {
-      float g = gain(frame + i, totalFrames, fadeFrames);
+      float g = gainAt(frame + i, totalFrames, fadeFrames);
       for (int ch = 0; ch < channels; ch++) {
         short s = input.getShort();
         int v = Math.round(s * g);

@@ -1185,13 +1185,17 @@ public class MainActivity extends Activity {
       // A muted clip keeps its (silent) audio track: dropping the track makes media3 reject a sequence whose first item has no audio when a later one does ("The preceding MediaItem does not contain any track of type 1", export error 1001).
       float gain=eff==0f?0.0001f:eff;
       if(gain!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(gain));au.add(mx);}
+      if(fadeAudio&&segs.size()>1){int idx=segs.indexOf(sg);boolean in=idx>0||(fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2);boolean out=idx<segs.size()-1||(fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2);au.add(new FadeAudio((long)(sg.lengthMs()/sp),Math.max(1,transitionMs),in,out));}
       MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
       items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(false).setEffects(new Effects(au,itemEffects)).build());
      }
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
      java.util.List<androidx.media3.common.Effect> compEffects=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.audio.AudioProcessor> compAudio=new java.util.ArrayList<>();
-     if(fadeAudio){long outAll=0;for(Clips.Seg s0:segs)outAll+=(long)(s0.lengthMs()/sp);compAudio.add(new FadeAudio(outAll,Math.max(1,transitionMs)));}
+     /* A multi-clip export fades each junction: the end of every segment except the last, and the
+        start of every segment except the first. The first and last ends fade only when the chosen
+        mode also fades the clip itself. */
+     if(fadeAudio){boolean whole=fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2;}
      // The overlay goes first and the speed change last: drawn in source time the captions land in the right
      // place, and a composition overlay placed after the speed effect makes the muxer fail (7002).
      if(!compOverlays.isEmpty())compEffects.add(new androidx.media3.effect.OverlayEffect(compOverlays));
