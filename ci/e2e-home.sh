@@ -47,7 +47,7 @@ if [ -n "$XY" ]; then adb shell input tap $XY; sleep 12; fi
 adb exec-out screencap -p > tools.png
 echo "== TITLE" >> result-home.txt
 adb shell am force-stop com.mahmoud.videoeditor
-adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
 hideIme() { if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then adb shell input keyevent 4 >/dev/null 2>&1; sleep 2; fi; }

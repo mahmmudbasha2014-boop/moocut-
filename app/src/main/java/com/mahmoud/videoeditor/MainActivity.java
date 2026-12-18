@@ -716,6 +716,8 @@ public class MainActivity extends Activity {
   final String demo=it.getStringExtra("mt_demo_title");
   if(demo!=null&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||titleText==null)return;titleText.setText(demo);updateTitleSpan();refreshCaptionPreview();showPanel(2);},5000);
   // debug builds only: pick a fade mode so an automated export can be checked for a real fade in the file
+  final int demoSplit=it.getIntExtra("mt_demo_split",-1);
+  if(demoSplit>0&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||bar==null)return;lastHeadMs=demoSplit;bar.setPlayhead(demoSplit);splitHere();},7000);
   final int demoFilter=it.getIntExtra("mt_demo_filter",-1);
   if(demoFilter>=0&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||filter==null)return;filter.setSelection(Math.max(0,Math.min(filter.getCount()-1,demoFilter)));},5500);
   final int demoFade=it.getIntExtra("mt_demo_fade",-1);
