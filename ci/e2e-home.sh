@@ -159,14 +159,16 @@ adb exec-out screencap -p > export-attempt1.png
 N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
 echo "after step2: export files=$N" >> result-home.txt
-for i in $(seq 1 30); do
+PREV=-1
+for i in $(seq 1 40); do
   sleep 6
-  adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1
-adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
-N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
-  echo "poll $i: export files=$N" >> result-home.txt
-  if [ "$N" -ge 1 ]; then break; fi
+  SZ=$(adb shell run-as com.mahmoud.videoeditor ls -l cache 2>/dev/null | grep 'export-' | awk '{print $4}' | sort -n | tail -1)
+  SZ=${SZ:-0}
+  echo "poll $i: newest export size=$SZ" >> result-home.txt
+  if [ "$SZ" -gt 10000 ] && [ "$SZ" = "$PREV" ]; then break; fi
+  PREV=$SZ
 done
+
 adb exec-out screencap -p > export-done.png
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
