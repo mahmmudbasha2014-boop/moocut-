@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ابوباشا للمنظفات</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="appbar"><span id="appbar-title">ابوباشا للمنظفات</span><span id="cash-chip" title="رصيد الخزينة"></span></header>
+
+<main id="screens">
+
+  <!-- بيع -->
+  <section id="screen-sale" class="screen active">
+    <div class="row gap">
+      <input id="sale-search" type="search" placeholder="ابحث بالاسم أو امسح باركود" autocomplete="off">
+      <button class="btn icon" id="sale-scan">📷</button>
+    </div>
+    <div id="sale-results" class="list"></div>
+    <h3 class="sect">الفاتورة</h3>
+    <div id="cart" class="list"></div>
+    <div class="totalbar"><span>الإجمالي</span><b id="cart-total">0</b></div>
+    <div class="row gap" style="align-items:center">
+      <label class="check" style="flex:none;margin:6px 0"><input type="checkbox" id="sale-credit"> بيع آجل</label>
+      <input id="sale-party" type="text" placeholder="اسم العميل" list="party-list" style="display:none;margin:6px 0">
+      <input id="sale-upfront" type="text" inputmode="decimal" placeholder="دفعة مقدمة (اختياري)" style="display:none;margin:6px 0;width:130px;flex:none">
+    </div>
+    <button class="btn primary big" id="sale-confirm">تسجيل البيع</button>
+    <datalist id="party-list"></datalist>
+  </section>
+
+  <!-- المشتريات -->
+  <section id="screen-purch" class="screen">
+    <div class="row gap">
+      <input id="purch-search" type="search" placeholder="ابحث بالاسم أو امسح باركود" autocomplete="off">
+      <button class="btn icon" id="purch-scan">📷</button>
+    </div>
+    <div id="purch-results" class="list"></div>
+    <h3 class="sect">فاتورة الشراء</h3>
+    <div id="pcart" class="list"></div>
+    <div class="totalbar"><span>الإجمالي</span><b id="pcart-total">0</b></div>
+    <select id="purch-paymode">
+      <option value="cash">نقدي من الخزينة</option>
+      <option value="credit">آجل — دين مستحق للمورد</option>
+    </select>
+    <input id="purch-party" type="text" placeholder="اسم المورد" list="party-list">
+    <input id="purch-upfront" type="text" inputmode="decimal" placeholder="دفعة مقدمة للمورد (اختياري)" style="display:none">
+    <button class="btn primary big" id="purch-confirm">تسجيل الشراء</button>
+    <h3 class="sect">فواتير الشراء السابقة</h3>
+    <div id="purch-list" class="list"></div>
+  </section>
+
+  <!-- المنتجات -->
+  <section id="screen-products" class="screen">
+    <button class="btn primary big" id="prod-add-open">+ إضافة صنف جديد</button>
+    <div class="row gap"><input id="prod-search" type="search" placeholder="ابحث في الأصناف"></div>
+    <div id="prod-list" class="list"></div>
+  </section>
+
+  <!-- الخزينة -->
+  <section id="screen-cash" class="screen">
+    <div class="balance-card"><div>رصيد الخزينة</div><b id="cash-balance">0</b></div>
+    <div class="row gap">
+      <button class="btn primary half" id="cash-in-open">إيداع</button>
+      <button class="btn danger half" id="cash-out-open">سحب</button>
+    </div>
+    <h3 class="sect">الحركات</h3>
+    <div id="moves-list" class="list"></div>
+  </section>
+
+  <!-- مصروفات -->
+  <section id="screen-exp" class="screen">
+    <div class="card">
+      <input id="exp-amount" type="text" inputmode="decimal" placeholder="المبلغ">
+      <input id="exp-note" type="text" placeholder="البيان (إيجار، عمالة، نقل...)">
+      <button class="btn danger big" id="exp-add">تسجيل مصروف</button>
+    </div>
+    <div id="exp-list" class="list"></div>
+  </section>
+
+  <!-- الآجل -->
+  <section id="screen-debts" class="screen">
+    <div class="row gap">
+      <div class="balance-card" style="flex:1"><div>لنا عند العملاء</div><b id="debt-recv" style="font-size:24px">0</b></div>
+      <div class="balance-card" style="flex:1;background:#8e44ad"><div>علينا للموردين</div><b id="debt-pay" style="font-size:24px">0</b></div>
+    </div>
+    <h3 class="sect">العملاء والموردون</h3>
+    <div class="row gap"><input id="debt-search" type="search" placeholder="ابحث باسم العميل أو المورد" autocomplete="off"></div>
+    <div id="debt-list" class="list"></div>
+  </section>
+
+  <!-- تقارير -->
+  <section id="screen-report" class="screen">
+    <div class="card" id="today-report"></div>
+    <h3 class="sect">أصناف قربت تخلص</h3>
+    <div id="low-list" class="list"></div>
+    <button class="btn big" id="share-low" style="display:none;margin:8px 0 14px">مشاركة قائمة النواقص</button>
+    <h2>الأصناف الأكثر مبيعا</h2>
+    <div id="top-list" class="list"></div>
+    <div class="card">
+      <h3 style="margin-bottom:6px">تقرير فترة</h3>
+      <div class="row gap">
+        <label style="flex:1;font-size:13px;color:#555">من<input id="per-from" type="date" style="font-size:15px"></label>
+        <label style="flex:1;font-size:13px;color:#555">إلى<input id="per-to" type="date" style="font-size:15px"></label>
+      </div>
+      <div id="per-report"></div>
+      <button class="btn big" id="per-share">مشاركة تقرير الفترة</button>
+    </div>
+    <div class="card">
+      <button class="btn big" id="rep-share">مشاركة تقرير اليوم</button>
+      <button class="btn big" id="rep-share-week">مشاركة ملخص آخر 7 أيام</button>
+      <button class="btn big" id="backup-export">تصدير نسخة احتياطية</button>
+      <button class="btn big" id="backup-import">استرجاع نسخة احتياطية</button>
+      <button class="btn danger big" id="reset-open" style="margin-top:14px">بدء من جديد (مسح كل البيانات)</button>
+      <p style="text-align:center;color:#999;font-size:12px;margin-top:10px">الإصدار 1.13</p>
+    </div>
+  </section>
+</main>
+
+<nav id="bottomnav">
+  <button data-screen="sale" class="active">بيع</button>
+  <button data-screen="purch">شراء</button>
+  <button data-screen="products">أصناف</button>
+  <button data-screen="cash">خزينة</button>
+  <button data-screen="exp">مصروف</button>
+  <button data-screen="debts">آجل</button>
+  <button data-screen="report">تقارير</button>
+</nav>
+
+<!-- نافذة صنف -->
+<div class="modal" id="modal-product">
+  <div class="modal-body">
+    <h3 id="prod-form-title">إضافة صنف</h3>
+    <div class="pf-l">اسم الصنف</div>
+    <input id="pf-name" type="text" placeholder="اسم الصنف">
+    <div class="pf-l">الباركود (اختياري)</div>
+    <div class="row gap">
+      <input id="pf-barcode" type="text" placeholder="الباركود (اختياري)">
+      <button class="btn icon" id="pf-scan">📷</button>
+    </div>
+    <div class="pf-l">وحدة البيع</div>
+    <select id="pf-unit">
+      <option value="piece">قطعة</option>
+      <option value="kg">كيلو</option>
+      <option value="l">لتر</option>
+    </select>
+    <div class="pf-l">سعر الشراء (للوحدة)</div>
+    <input id="pf-buy" type="text" inputmode="decimal" placeholder="سعر الشراء">
+    <div class="pf-l">سعر البيع (للوحدة)</div>
+    <input id="pf-sell" type="text" inputmode="decimal" placeholder="سعر البيع">
+    <div class="pf-l">الكمية الحالية في المخزن</div>
+    <input id="pf-stock" type="text" inputmode="decimal" placeholder="الكمية الحالية">
+    <div class="pf-l">حد التنبيه عند النقص (اختياري، الافتراضي 5)</div>
+    <input id="pf-min" type="text" inputmode="decimal" placeholder="حد التنبيه عند النقص (اختياري، الافتراضي 5)">
+    <div class="row gap">
+      <button class="btn primary half" id="pf-save">حفظ</button>
+      <button class="btn half" data-close>إلغاء</button>
+    </div>
+    <button class="btn danger big" id="pf-delete" style="display:none">حذف الصنف</button>
+    <button class="btn big" id="pf-unarchive" style="display:none">استرجاع من الأرشيف</button>
+  </div>
+</div>
+
+<!-- نافذة إضافة مخزون -->
+<div class="modal" id="modal-restock">
+  <div class="modal-body">
+    <h3 id="rs-title">إضافة مخزون</h3>
+    <input id="rs-qty" type="text" inputmode="decimal" placeholder="الكمية الواردة">
+    <input id="rs-cost" type="text" inputmode="decimal" placeholder="إجمالي التكلفة">
+    <label class="check"><input type="checkbox" id="rs-paid" checked> مدفوعة من الخزينة</label>
+    <div id="rs-credit-box" style="display:none">
+      <select id="rs-kind">
+        <option value="free">بدون دين — مخزون لم يُدفع من الخزينة (من جيبي/بضاعة قديمة)</option>
+        <option value="credit">شراء آجل — دين مستحق للمورد</option>
+      </select>
+      <input id="rs-party" type="text" placeholder="اسم المورد" list="party-list" style="display:none">
+      <input id="rs-upfront" type="text" inputmode="decimal" placeholder="دفعة مقدمة للمورد (اختياري)" style="display:none">
+    </div>
+    <div class="row gap">
+      <button class="btn primary half" id="rs-save">حفظ</button>
+      <button class="btn half" data-close>إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة حركة خزينة -->
+<div class="modal" id="modal-esale">
+    <div class="modal-body">
+      <h3 id="es-title">تعديل فاتورة</h3>
+      <p style="font-size:13px;color:#666">عدّل الكمية أو السعر أو احذف سطرا — المخزون والخزينة يتسوّيان تلقائيا بالفرق</p>
+      <div id="es-lines"></div>
+      <button class="btn big" id="es-save">حفظ التعديل</button>
+      <button class="btn big" data-close style="margin-top:8px">إلغاء</button>
+    </div>
+  </div>
+  <div class="modal" id="modal-return">
+    <div class="modal-body">
+      <h3 id="ret-title">مرتجع</h3>
+      <p style="font-size:13px;color:#666">حدد كمية كل صنف تريد إرجاعها (بحد أقصى المتاح من الفاتورة الأصلية)</p>
+      <div id="ret-lines"></div>
+      <button class="btn big danger" id="ret-save">تسجيل المرتجع</button>
+      <button class="btn big" data-close style="margin-top:8px">إلغاء</button>
+    </div>
+  </div>
+  <div class="modal" id="modal-epurch">
+    <div class="modal-body">
+      <h3 id="ep-title">تعديل فاتورة شراء</h3>
+      <p style="font-size:13px;color:#666">عدّل الكمية أو سعر الشراء أو احذف سطرا — المخزون والخزينة ودين المورد يتسوّيان تلقائيا بالفرق</p>
+      <div id="ep-lines"></div>
+      <button class="btn big" id="ep-save">حفظ التعديل</button>
+      <button class="btn big" data-close style="margin-top:8px">إلغاء</button>
+    </div>
+  </div>
+  <div class="modal" id="modal-preturn">
+    <div class="modal-body">
+      <h3 id="pret-title">مرتجع شراء</h3>
+      <p style="font-size:13px;color:#666">حدد الكميات الراجعة للمورد (بحد أقصى المتاح من الفاتورة الأصلية، وبشرط وجودها في المخزون)</p>
+      <div id="pret-lines"></div>
+      <button class="btn big danger" id="pret-save">تسجيل المرتجع</button>
+      <button class="btn big" data-close style="margin-top:8px">إلغاء</button>
+    </div>
+  </div>
+  <div class="modal" id="modal-cashchoice">
+    <div class="modal-body">
+      <h3 id="cc-title">فرق مالي</h3>
+      <p id="cc-msg" style="font-size:14px;color:#444;line-height:1.8"></p>
+      <button class="btn primary big" id="cc-cash"></button>
+      <button class="btn big" id="cc-credit" style="margin-top:8px"></button>
+      <button class="btn big" id="cc-abort" style="margin-top:8px">تراجع عن العملية كلها</button>
+    </div>
+  </div>
+  <div class="modal" id="modal-cash">
+  <div class="modal-body">
+    <h3 id="cm-title">إيداع</h3>
+    <input id="cm-amount" type="text" inputmode="decimal" placeholder="المبلغ">
+    <input id="cm-note" type="text" placeholder="البيان">
+    <div class="row gap">
+      <button class="btn primary half" id="cm-save">حفظ</button>
+      <button class="btn half" data-close>إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- الماسح -->
+<!-- نافذة إعادة الضبط -->
+<div class="modal" id="modal-reset">
+  <div class="modal-body">
+    <h3 style="color:var(--red)">مسح كل بيانات المحل نهائيا</h3>
+    <p style="font-size:14px;color:#444;line-height:1.7">
+      سيُمسح نهائيا: <b>الأصناف والمخزون، كل الفواتير (بيع وشراء)، ديون الآجل والتسديدات، المصروفات، وكل حركات الخزينة.</b><br>
+      لا يمكن التراجع بعد المسح. التطبيق نفسه يبقى مثبتا كما هو.
+    </p>
+    <button class="btn big" id="reset-backup">📤 تصدير نسخة احتياطية أولا</button>
+    <p style="font-size:13px;color:#666;margin-top:10px">للتأكيد اكتب كلمة <b>مسح</b> في الخانة:</p>
+    <input id="reset-word" type="text" autocomplete="off" placeholder="مسح">
+    <button class="btn danger big" id="reset-confirm">مسح كل البيانات نهائيا</button>
+    <button class="btn big" data-close>إلغاء</button>
+  </div>
+</div>
+
+<!-- نافذة طرف آجل -->
+<div class="modal" id="modal-party">
+  <div class="modal-body">
+    <h3 id="pty-title"></h3>
+    <div id="pty-debts" class="list"></div>
+    <button class="btn big" id="pty-share">مشاركة كشف حساب</button>
+    <div class="row gap" style="align-items:center">
+      <input id="pty-amount" type="text" inputmode="decimal" placeholder="مبلغ الدفعة" style="margin:6px 0">
+      <button class="btn primary" id="pty-save" style="flex:none">تسجيل قبض</button>
+    </div>
+    <button class="btn big" data-close>إغلاق</button>
+  </div>
+</div>
+
+<div class="modal" id="modal-scan">
+  <div class="modal-body scan">
+    <div id="scan-view"></div>
+    <p style="text-align:center;color:#567;font-size:14px;margin:8px 4px">وجّه الكاميرا نحو الباركود الطويل (الخطوط) المطبوع على العبوة، وليس رموز QR المربعة</p>
+    <button class="btn big" data-close>إغلاق</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="html5-qrcode.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
