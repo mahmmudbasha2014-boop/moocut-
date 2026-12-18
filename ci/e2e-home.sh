@@ -108,6 +108,13 @@ typeInto() { # $1 field index, $2 value - closes the keyboard first so the layou
 typeInto 1 "0.8"
 typeInto 2 "5.0"
 hideIme; sleep 3
+# split the clip once at the playhead so the export really has two segments (the junction fade needs one)
+adb shell input tap 540 1210; sleep 2
+adb shell uiautomator dump /sdcard/us.xml >/dev/null 2>&1
+adb pull /sdcard/us.xml /tmp/us.xml >/dev/null 2>&1
+SP=$(grep -o '<node[^>]*text="[^"]*قسّم هنا[^"]*"[^>]*>' /tmp/us.xml | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+echo "split button [$SP]" >> result-home.txt
+if [ -n "$SP" ]; then adb shell input tap $SP; sleep 3; adb shell uiautomator dump /sdcard/ut2.xml >/dev/null 2>&1; adb pull /sdcard/ut2.xml /tmp/ut2.xml >/dev/null 2>&1; echo "split status: $(grep -o 'text="[^"]*اتقسم[^"]*"' /tmp/ut2.xml | head -1)" >> result-home.txt; fi
 adb shell uiautomator dump /sdcard/ut.xml >/dev/null 2>&1
 adb pull /sdcard/ut.xml /tmp/ut.xml >/dev/null 2>&1
 cp /tmp/ut.xml u3-after.xml
