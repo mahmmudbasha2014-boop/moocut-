@@ -17,6 +17,11 @@ final class ProjectStore {
     String name = "";
     String uri = "";
     String musicUri = "";
+    /** Second video lane: a clip that plays over the base one. Empty means no overlay lane. */
+    String overlayUri = "";
+    long overlayStartMs = 0;
+    long overlayLenMs = 0;
+    long overlayInMs = 0;
     long updatedAt;
     long durationMs;
     long startMs;
