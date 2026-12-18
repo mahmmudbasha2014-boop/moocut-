@@ -1206,8 +1206,10 @@ public class MainActivity extends Activity {
       if(mv[musicVol.getSelectedItemPosition()]!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mm=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mm.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(mv[musicVol.getSelectedItemPosition()]));mau.add(mm);}
       MediaItem mi2=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(endMs).build()).build();
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(new EditedMediaItem.Builder(mi2).setRemoveVideo(true).setEffects(new Effects(mau,new java.util.ArrayList<>())).build()).build());}
+     android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size());
      transformer.start(new Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
+    android.util.Log.i("MOOCUTPATH","single fadeAudio="+fadeAudio+" audio="+audio.size()+" effects="+effects.size());
     transformer.start(new EditedMediaItem.Builder(item).setRemoveAudio(eff0==0f).setEffects(new Effects(audio,withFrameDrop(effects))).build(),output.getAbsolutePath());handler.post(progressTick);}
   }catch(Exception e){lastExportError="start "+e;cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
  }
