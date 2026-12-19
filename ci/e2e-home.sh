@@ -193,7 +193,8 @@ fi
 sleep 8
 adb exec-out screencap -p > export-attempt1.png
 N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
-adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
+adb shell run-as com.mahmoud.videoeditor ls -la cache >> result-home.txt 2>&1
+adb shell run-as com.mahmoud.videoeditor id >> result-home.txt 2>&1
 echo "after step2: export files=$N" >> result-home.txt
 PREV=-1
 for i in $(seq 1 40); do
