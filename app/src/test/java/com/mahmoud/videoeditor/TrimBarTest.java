@@ -159,6 +159,30 @@ public class TrimBarTest {
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
   new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-text-block.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
  }
+ /** Captions are blocks on the text lane, and they move by absolute position, not inside the selection. */
+ @Test public void captionBlocksAreDrawnAndDragged()throws Exception{
+  TrimBar b=new TrimBar(RuntimeEnvironment.getApplication());
+  final int[] moved={-1};final long[] at={-1};b.setCueMover((i,q)->{moved[0]=i;at[0]=q;});
+  long dur=20000;b.setDuration(dur);b.setCues(new long[][]{{0,2000},{6000,8000}},0);
+  b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+  b.layout(0,0,1080,b.getMeasuredHeight());
+  float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
+  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur),left=(1080-dur*ppm)/2f;
+  Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
+  float y=(20*d3+40*d3+3*d3+16*d3+3*d3+18*d3+3*d3)+8*d3;
+  int hit=0;for(int x=(int)(left+1000*ppm);x<(int)(left+1900*ppm);x++){if(bmp.getPixel(x,(int)y)==0xff8b5cf6)hit++;}
+  int gap=0;for(int x=(int)(left+2600*ppm);x<(int)(left+5900*ppm);x++){if(bmp.getPixel(x,(int)y)==0xff8b5cf6)gap++;}
+  Assert.assertTrue("first caption block missing",hit>20);
+  Assert.assertEquals("caption blocks overlap the gap",0,gap);
+  // drag the second caption 3 s to the right
+  long t=SystemClock.uptimeMillis();
+  MotionEvent dn=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,left+7000*ppm,y,0);b.dispatchTouchEvent(dn);dn.recycle();
+  MotionEvent mv=MotionEvent.obtain(t,t+10,MotionEvent.ACTION_MOVE,left+10000*ppm,y,0);b.dispatchTouchEvent(mv);mv.recycle();
+  MotionEvent up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,left+10000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
+  Assert.assertEquals(1,moved[0]);
+  Assert.assertEquals(9000,at[0],80);
+  new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-captions.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
+ }
  @Test public void homeHidesEditorUntilVideoLoaded(){
   MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
   View e=a.findViewById(android.R.id.content).findViewWithTag("editor");Assert.assertNotNull(e);Assert.assertEquals(View.GONE,e.getVisibility());

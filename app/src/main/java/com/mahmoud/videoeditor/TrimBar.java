@@ -102,6 +102,14 @@ public class TrimBar extends View {
  private boolean ovDrag=false; private float ovDragX=0; private long ovDragStart=0;
  private boolean auDrag=false; private float auDragX=0; private long auDragStart=0;
  private boolean txDrag=false; private float txDragX=0; private long txDragStart=0;
+ /* Captions as blocks on the text lane: {start,end} in source time, plus the offset they were made at.
+    They sit by absolute position on the timeline, not inside the selection. */
+ private long[][] cueSpans; private long cueBase=0; private int cueDrag=-1; private long cueDragStart=0;
+ public interface CueMover{void onCueMoved(int index,long newStartMs);}
+ private CueMover cueMover;
+ public void setCueMover(CueMover m){cueMover=m;}
+ public void setCues(long[][] spans,long baseMs){cueSpans=spans;cueBase=Math.max(0,baseMs);baseDirty=true;invalidate();}
+ private int cueAt(float x){if(cueSpans==null)return -1;for(int i=0;i<cueSpans.length;i++){float a=x(cueBase+cueSpans[i][0]),b=x(cueBase+cueSpans[i][1]);if(x>=a-2*d&&x<=b+2*d)return i;}return -1;}
  /** True when the touch lands on the music block, so it can be dragged along the timeline. */
  /** True when the touch lands on the text block, so it can be dragged along the timeline. */
  private boolean inTitleRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d;float tTop=(hasOv?aBot+3*d+16*d:aBot)+3*d;return y>=tTop-3*d&&y<=getHeight();}
@@ -215,6 +223,9 @@ public class TrimBar extends View {
   p.setColor(0xff16202c);c.drawRect(x0,tTop,x1,tBot,p);
   for(long[] h2:holes){float hx0=x(h2[0]),hx1=x(h2[1]);p.setColor(0xcc0f172a);c.drawRect(hx0,top,hx1,bot,p);p.setColor(0xffef4444);p.setStrokeWidth(2*d);c.drawLine(hx0,top,hx1,bot,p);c.drawLine(hx0,bot,hx1,top,p);c.drawRect(hx0-d,top,hx0+d,bot,p);c.drawRect(hx1-d,top,hx1+d,bot,p);}
   for(long sp2:splits){float sx=x(sp2);p.setColor(0xff0f172a);c.drawRect(sx-2.5f*d,top-4*d,sx+2.5f*d,bot+4*d,p);p.setColor(0xffffffff);c.drawRect(sx-0.75f*d,top-4*d,sx+0.75f*d,bot+4*d,p);}
+  if(cueSpans!=null)for(int i=0;i<cueSpans.length;i++){long a2=cueBase+cueSpans[i][0],b2=cueBase+cueSpans[i][1];
+    if(b2<=a2)continue;float cx0=x(a2),cx1=x(b2);rf.set(cx0,tTop+2*d,Math.max(cx1,cx0+16*d),tBot-2*d);
+    p.setColor(0xff8b5cf6);c.drawRoundRect(rf,5*d,5*d,p);p.setColor(0xffffffff);p.setTextSize(10*d);c.drawText("كابشن",cx0+4*d,tBot-8*d,p);}
   if(titleA>=0&&titleB>titleA){float tx0=x(Math.max(0,titleA)),tx1=x(Math.min(duration,titleB));rf.set(tx0,tTop+2*d,Math.max(tx1,tx0+22*d),tBot-2*d);p.setColor(0xff7c3aed);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);c.drawText("نص",tx0+6*d,tBot-8*d,p);}
   baseDirty=false;
  }
@@ -223,7 +234,11 @@ public class TrimBar extends View {
   float ex=e.getX();
   switch(e.getActionMasked()){
    case MotionEvent.ACTION_DOWN:{
-    if(titleA>=0&&inTitleRow(e.getY())){txDrag=true;txDragX=ex;txDragStart=titleA;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
+    if(inTitleRow(e.getY())){
+      int ci=cueAt(ex);
+      if(ci>=0){cueDrag=ci;cueDragStart=cueSpans[ci][0];txDragX=ex;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
+      if(titleA>=0){txDrag=true;txDragX=ex;txDragStart=titleA;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
+    }
     if(hasOv&&inOverlayRow(e.getY())){ovDrag=true;ovDragX=ex;ovDragStart=ovStartMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     if(!audioName.isEmpty()&&inAudioRow(e.getY())){auDrag=true;auDragX=ex;auDragStart=audioStartMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     float ds=Math.abs(ex-(x(startMs)-7*d)),de=Math.abs(ex-(x(endMs)+7*d));
@@ -235,6 +250,9 @@ public class TrimBar extends View {
     if(ovDrag){long q=LaneGap.clampStart(ovStartMs+(long)((ex-ovDragX)/ppm()),duration,ovLenMs);if(q!=ovStartMs){ovStartMs=q;baseDirty=true;invalidate();}return true;}
     /* The title's timing is measured from the selection, so its block must stay inside the selection:
        pushed past it, the export reads a start after the end and refuses to run. */
+    if(cueDrag>=0){long len=Math.max(100,cueSpans[cueDrag][1]-cueSpans[cueDrag][0]);
+      long q=cueDragStart+(long)((ex-txDragX)/ppm());q=Math.max(0,Math.min(Math.max(0,duration-cueBase-len),q));
+      if(q!=cueSpans[cueDrag][0]){cueSpans[cueDrag][0]=q;cueSpans[cueDrag][1]=q+len;baseDirty=true;invalidate();}return true;}
     if(txDrag){long len=Math.max(100,titleB-titleA);long lo=startMs,hi=Math.max(startMs,endMs-len);
       long q=txDragStart+(long)((ex-txDragX)/ppm());q=Math.max(lo,Math.min(hi,q));if(q!=titleA){long shift=q-titleA;titleA=q;titleB=q+len;baseDirty=true;invalidate();}return true;}
     if(auDrag){long len=Math.max(100,Math.min(audioMs>0?audioMs:duration,duration-auDragStart));long q=LaneGap.clampStart(audioStartMs+(long)((ex-auDragX)/ppm()),duration,len);if(q!=audioStartMs){audioStartMs=q;baseDirty=true;invalidate();}return true;}
@@ -246,6 +264,10 @@ public class TrimBar extends View {
    case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:{
     /* Take the release point too: the last move event can sit a few pixels behind the finger, and the
        block would land short of where it was dropped. */
+    if(cueDrag>=0){int ci=cueDrag;cueDrag=-1;long len=Math.max(100,cueSpans[ci][1]-cueSpans[ci][0]);
+      long q=cueDragStart+(long)((ex-txDragX)/ppm());q=Math.max(0,Math.min(Math.max(0,duration-cueBase-len),q));
+      cueSpans[ci][0]=q;cueSpans[ci][1]=q+len;baseDirty=true;invalidate();
+      if(cueMover!=null)cueMover.onCueMoved(ci,q);return true;}
     if(txDrag){txDrag=false;long len=Math.max(100,titleB-titleA);long lo=startMs,hi=Math.max(startMs,endMs-len);
       long q=txDragStart+(long)((ex-txDragX)/ppm());q=Math.max(lo,Math.min(hi,q));if(q!=titleA){titleA=q;titleB=q+len;baseDirty=true;invalidate();}
       if(titleMover!=null)titleMover.onTitleMoved(titleA);return true;}

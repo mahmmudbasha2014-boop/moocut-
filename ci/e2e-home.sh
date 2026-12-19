@@ -65,7 +65,7 @@ if [ -n "$XY" ]; then adb shell input tap $XY; sleep 12; fi
 adb exec-out screencap -p > tools.png
 echo "== TITLE" >> result-home.txt
 adb shell am force-stop com.mahmoud.videoeditor
-adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_title_end 2 --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --es mt_demo_music_uri "content://media/external/video/media/$AUID" --ei mt_demo_music_start 2000 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_title_end 2 --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --es mt_demo_music_uri "content://media/external/video/media/$AUID" --ei mt_demo_music_start 2000 --es mt_demo_cues "500,2500|4000,6000" --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
 # Drag the text block. Its row is found in the screenshot (the violet 0x7c3aed band) instead of a
@@ -96,6 +96,7 @@ if [ "$TY" -gt 0 ] 2>/dev/null; then
   sleep 2
 fi
 adb exec-out screencap -p > text-drag.png
+echo "cue log: $(adb logcat -d | grep -a MOOCUTCUES | tail -2 | tr '\n' ' ')" >> result-home.txt
 # drag left by 200 px, then by 500 px: the block must stop at the selection's start, not leave the strip
 if [ "$TY" -gt 0 ] 2>/dev/null; then
   adb shell input motionevent DOWN 500 $TY >/dev/null 2>&1

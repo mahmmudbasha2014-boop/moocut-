@@ -306,9 +306,17 @@ public class MainActivity extends Activity {
   },"silence-cuts").start();
  }
  private void holeUndoClick(){if(holeStart>=0)holeStart=-1;else if(!holes.isEmpty())holes.remove(holes.size()-1);discardOutput();updateHoleUi();updateTitleSpan();}
+ /** Hands the caption cues to the timeline as blocks, so they can be seen and dragged. */
+ void syncCueBlocks(){
+  if(bar==null)return;
+  if(cues.isEmpty()){bar.setCues(null,0);return;}
+  long[][] spans=new long[cues.size()][2];
+  for(int i=0;i<cues.size();i++){spans[i][0]=cues.get(i).startMs;spans[i][1]=cues.get(i).endMs;}
+  bar.setCues(spans,captionStart<0?0:captionStart);
+ }
  private void updateTitleSpan(){if(bar==null||titleText==null)return;try{if(holes.isEmpty()&&titleText.getText().toString().trim().length()>0&&duration>0){TrimRange t=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(bar.endMs()-bar.startMs()):titleEnd.getText().toString(),Math.max(1,bar.endMs()-bar.startMs()));bar.setTitleSpan(bar.startMs()+t.startMs,bar.startMs()+t.endMs);}else bar.setTitleSpan(-1,-1);}catch(Exception e){bar.setTitleSpan(-1,-1);}}
  private int previewHeight(float frac){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(340),(int)(h*frac)));}
- private void showPanel(int i){updateQualityChip();if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
+ private void showPanel(int i){syncCueBlocks();updateQualityChip();if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
  private void togglePlay(){if(source==null)return;if(video.isPlaying()){video.pause();previewing=false;return;}if(clips.size()>1){startProjectPlayback();return;}TrimRange r=range();if(r==null)return;int p=video.getCurrentPosition();if(p<r.startMs||p>=r.endMs-100)video.seekTo((int)r.startMs);playingRange=r;previewing=true;video.start();handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);handler.removeCallbacks(playTick);handler.post(playTick);}
  private final Runnable playTick=new Runnable(){public void run(){if(clips.size()>1&&previewing){projectTick();return;}if(source==null)return;int p=video.getCurrentPosition();if(video.isPlaying()&&!order.isEmpty()&&reordered()){java.util.List<long[]> cl=clipList();if(curClip<0||curClip>=cl.size()||p<cl.get(curClip)[0]-300||p>cl.get(curClip)[1]+300)curClip=clipIndexAt(cl,p);if(curClip>=0&&p>=cl.get(curClip)[1]-60){if(curClip+1<cl.size()){curClip++;video.seekTo((int)cl.get(curClip)[0]);p=(int)cl.get(curClip)[0];}else{video.pause();previewing=false;}}}else if(video.isPlaying()&&!holes.isEmpty()){int q=(int)Segments.skip(p,holes);if(q!=p){video.seekTo(q);p=q;}}if(video.isPlaying()){lastHeadMs=p;refreshSegment();if(!cues.isEmpty())refreshCaptionPreview();}if(Math.abs(p-lastTickMs)>=40){lastTickMs=p;timecode.setText(clock(p)+" / "+clock(duration));}if(video.isPlaying()){waits=0;thumb.setVisibility(View.GONE);bar.setPlayhead(p);if(!playingShown){playingShown=true;play.setText("⏸");}handler.postDelayed(this,100);}else if(previewing&&++waits<30){handler.postDelayed(this,100);}else{waits=0;playingShown=false;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(p);}}};
  /** Plays the whole project in clip order. The preview jumps between files, so there may be a short gap at a cut; the exported file has no gap. */
@@ -477,6 +485,7 @@ public class MainActivity extends Activity {
   timecode=text("00:00 / 00:00",13,0xffC9D6E4);timecode.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);timecode.setTextDirection(View.TEXT_DIRECTION_LTR);timecode.setGravity(Gravity.CENTER);timecode.setPadding(0,0,0,0);playRow.addView(timecode,new LinearLayout.LayoutParams(0,-2,1));
   metadata=text("",11,0xff7C8CA0);metadata.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);metadata.setPadding(0,0,0,0);playRow.addView(metadata);
   bar=new TrimBar(this);{LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,dp(84));blp.setMargins(dp(4),0,dp(4),0);editor.addView(bar,blp);
+   bar.setCueMover((i,q)->{if(i>=0&&i<cues.size()){CaptionOverlay.Cue c=cues.get(i);long len=Math.max(100,c.endMs-c.startMs);cues.set(i,new CaptionOverlay.Cue(q,q+len,c.text));discardOutput();syncCueBlocks();status.setText("الكابشن بقى يبدأ عند "+clock(captionStart+q)+".");}});
    bar.setTitleMover(s0->{long len=Math.max(100,bar.endMs()-bar.startMs());long block=Math.max(100,bar.titleEnd()-bar.titleStart());
      if(titleText==null||titleText.getText().toString().trim().isEmpty()){status.setText("مفيش نص على الشريط تتحرك. اكتب عنوان الأول.");return;}
      long rel=Math.max(0,Math.min(len-block,s0-bar.startMs()));
@@ -735,6 +744,9 @@ public class MainActivity extends Activity {
   // debug builds only: pick a fade mode so an automated export can be checked for a real fade in the file
   final String demoOverlayUri=it.getStringExtra("mt_demo_overlay_uri");
   if(demoOverlayUri!=null&&!demoOverlayUri.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;overlayUri=Uri.parse(demoOverlayUri);overlayStartMs=it.getIntExtra("mt_demo_overlay_start",0);overlayInMs=0;overlayLenMs=1500;if(bar!=null)bar.setOverlay(true,overlayStartMs,overlayLenMs);android.util.Log.i("MOOCUTLANE","overlay from uri "+demoOverlayUri);},8000);
+  final String demoCues=it.getStringExtra("mt_demo_cues");
+  if(demoCues!=null&&!demoCues.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;
+    try{cues.clear();int n=0;for(String part:demoCues.split("\\|")){String[] ab=part.split(",");cues.add(new CaptionOverlay.Cue(Long.parseLong(ab[0].trim()),Long.parseLong(ab[1].trim()),"سطر "+(++n)));}captionStart=0;captionEnd=duration;syncCueBlocks();android.util.Log.i("MOOCUTCUES","blocks="+cues.size());}catch(Exception e){android.util.Log.e("MOOCUTCUES","parse",e);}},10000);
   final String demoMusic=it.getStringExtra("mt_demo_music_uri");
   if(demoMusic!=null&&!demoMusic.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;music=Uri.parse(demoMusic);musicName="نغمة تجربة";musicStartMs=it.getIntExtra("mt_demo_music_start",0);updateMusicInfo();android.util.Log.i("MOOCUTAUDIO","music from uri start="+musicStartMs);},9000);
   final int demoOverlay=it.getIntExtra("mt_demo_overlay",-1);
