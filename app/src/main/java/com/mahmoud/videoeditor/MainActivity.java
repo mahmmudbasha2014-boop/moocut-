@@ -17,7 +17,7 @@ import androidx.media3.transformer.*;
 
 @androidx.media3.common.util.UnstableApi
 public class MainActivity extends Activity {
- private static final int PICK=10,SAVE=11,MODEL=12,MUSIC=13;
+ private static final int PICK=10,SAVE=11,MODEL=12,MUSIC=13,OVERLAY=14;
 
  /** The installed version with Arabic-Indic digits, so the home label never drifts from the build. */
  private String arabicVersion(){
@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
   if(box==panels[3]&&filterChips!=null&&labels.length==FILTERS.length&&labels[0].equals(FILTERS[0][0]))System.arraycopy(chips,0,filterChips,0,chips.length);
   box.addView(hs);return sp;}
  private android.graphics.drawable.Drawable roundBg(int color){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setColor(color);g.setCornerRadius(dp(10));return g;}
- Spinner fadeSpin; Uri music; String musicName=""; Uri overlayUri; long overlayStartMs=0, overlayLenMs=0, overlayInMs=0; Spinner musicVol; TextView musicInfo;
+ Spinner fadeSpin; TextView overlayInfo; Uri music; String musicName=""; Uri overlayUri; long overlayStartMs=0, overlayLenMs=0, overlayInMs=0; Spinner musicVol; TextView musicInfo;
  final java.util.ArrayList<Long> order=new java.util.ArrayList<>(); int curClip=-1; TextView clipInfo;
  // ---- the project is a list of clips; each clip is a range of its own file ----
  final java.util.ArrayList<Clips.Clip> clips=new java.util.ArrayList<>(); int clipSel=0;
@@ -477,7 +477,7 @@ public class MainActivity extends Activity {
   timecode=text("00:00 / 00:00",13,0xffC9D6E4);timecode.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);timecode.setTextDirection(View.TEXT_DIRECTION_LTR);timecode.setGravity(Gravity.CENTER);timecode.setPadding(0,0,0,0);playRow.addView(timecode,new LinearLayout.LayoutParams(0,-2,1));
   metadata=text("",11,0xff7C8CA0);metadata.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);metadata.setPadding(0,0,0,0);playRow.addView(metadata);
   bar=new TrimBar(this);{LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,dp(84));blp.setMargins(dp(4),0,dp(4),0);editor.addView(bar,blp);
-   bar.setOverlayMover(s0->{overlayStartMs=s0;discardOutput();status.setText("الطبقة بتبدأ عند "+clock(s0)+" — التصدير هيمشي على المكان ده.");});}
+   bar.setOverlayMover(s0->{overlayStartMs=s0;discardOutput();updateOverlayInfo();status.setText("الطبقة بتبدأ عند "+clock(s0)+" — التصدير هيمشي على المكان ده.");});}
   panelSheet=new LinearLayout(this);panelSheet.setOrientation(LinearLayout.VERTICAL);panelSheet.setBackgroundColor(0xff0F151D);editor.addView(panelSheet,new LinearLayout.LayoutParams(-1,panelHeight()));
   {View handle=new View(this);android.graphics.drawable.GradientDrawable hg=new android.graphics.drawable.GradientDrawable();hg.setCornerRadius(dp(2));hg.setColor(0xff26313E);handle.setBackground(hg);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(34),dp(3));hp.gravity=Gravity.CENTER_HORIZONTAL;hp.setMargins(0,dp(5),0,dp(4));panelSheet.addView(handle,hp);}
   {LinearLayout hr=new LinearLayout(this);hr.setOrientation(LinearLayout.HORIZONTAL);hr.setGravity(Gravity.CENTER_VERTICAL);hr.setPadding(dp(14),0,dp(8),0);
@@ -599,6 +599,17 @@ public class MainActivity extends Activity {
    public void onStopTrackingTouch(android.widget.SeekBar sb){}});
   box.addView(text("المدة من ١٠٠ لـ٨٠٠ مللي ثانية. الانتقال بيحصل عند حدود الأجزاء، ولو مفيش تقسيم مش هيبان.",12,0xff94a3b8));
  box=panels[0];
+  /* Second video lane: a clip that plays over the base one from wherever the playhead is. */
+  box.addView(text("الطبقة الثانية — فيديو فوق الفيديو",15,0xffcbd5e1));
+  {LinearLayout ovRow=new LinearLayout(this);ovRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(ovRow);
+   Button addOv=new Button(this);addOv.setAllCaps(false);styleBtn(addOv,false);addOv.setText("+ ضيف طبقة فيديو");
+   Button rmOv=new Button(this);rmOv.setAllCaps(false);styleBtn(rmOv,false);rmOv.setText("شيل الطبقة");
+   LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(0,dp(44),1);op.setMargins(dp(4),0,dp(4),dp(4));
+   ovRow.addView(addOv,op);ovRow.addView(rmOv,new LinearLayout.LayoutParams(op));
+   addOv.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(i,OVERLAY);});
+   rmOv.setOnClickListener(v->{overlayUri=null;overlayLenMs=0;overlayStartMs=0;overlayInMs=0;if(bar!=null)bar.setOverlay(false,0,0);discardOutput();updateOverlayInfo();status.setText("اتشالت الطبقة. التصدير هيرجع فيديو واحد.");});}
+  overlayInfo=text("",13,0xff94a3b8);box.addView(overlayInfo);updateOverlayInfo();
+  box.addView(text("الطبقة بتبدأ من مكان المؤشر على التايم لاين، وطولها بطول الفيديو اللي تختاره لحد آخر المقطع. اسحب البلوك البنفسجي على الشريط لتغيير بدايته.",12,0xff94a3b8));
   {LinearLayout links=new LinearLayout(this);links.setOrientation(LinearLayout.HORIZONTAL);box.addView(links);
    int[] targets={12,8,9,5,11};String[] labels={"مقاطع","ماسك","شفافية","سرعة","قوالب"};
    for(int n=0;n<targets.length;n++){final int target=targets[n];TextView chip=text(labels[n],12,0xffC2D0E0);chip.setGravity(Gravity.CENTER);chip.setBackground(roundBg(0xff1B2531));chip.setPadding(0,dp(6),0,dp(6));
@@ -1039,7 +1050,7 @@ public class MainActivity extends Activity {
    cues.clear();for(int i=0;i<p.cues.size();i++)cues.add(new CaptionOverlay.Cue(p.cues.get(i)[0],p.cues.get(i)[1],p.cueText.get(i)));
    captionStart=bar.startMs();captionEnd=bar.endMs();
    if(!p.musicUri.isEmpty()){music=Uri.parse(p.musicUri);musicName="ملف محفوظ في المشروع";updateMusicInfo();}
-   overlayUri=p.overlayUri==null||p.overlayUri.isEmpty()?null:Uri.parse(p.overlayUri);overlayStartMs=p.overlayStartMs;overlayLenMs=p.overlayLenMs;overlayInMs=p.overlayInMs;
+   overlayUri=p.overlayUri==null||p.overlayUri.isEmpty()?null:Uri.parse(p.overlayUri);overlayStartMs=p.overlayStartMs;overlayLenMs=p.overlayLenMs;overlayInMs=p.overlayInMs;if(bar!=null)bar.setOverlay(overlayUri!=null&&overlayLenMs>0,overlayStartMs,overlayLenMs);updateOverlayInfo();
    if(p.endMs>p.startMs){bar.setRange(p.startMs,p.endMs);bar.setPlayhead(p.startMs);lastHeadMs=p.startMs;}
    refreshSegment();updateHoleUi();updateTitleSpan();updateTrimInfo();applyFilterPreview();showFrame(lastHeadMs);
    status.setText("فتحت المشروع: "+p.name+". التعديلات رجعت زي ما سيبتها.");
@@ -1258,6 +1269,13 @@ public class MainActivity extends Activity {
   android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());
   return new EditedMediaItemSequence.Builder(items).build();
  }
+ /** One line under the lane buttons: where the second clip starts and stops on the timeline. */
+ private void updateOverlayInfo(){
+  if(overlayInfo==null)return;
+  if(overlayUri==null||overlayLenMs<=0){overlayInfo.setText("مفيش طبقة. الفيديو هيتصدّر مسار واحد.");return;}
+  long[] sp=LaneGap.span(overlayStartMs,overlayLenMs,duration);
+  overlayInfo.setText("الطبقة: تبدأ عند "+clock(sp[0])+" وتقف عند "+clock(sp[1])+" — فوق الفيديو الأصلي.");
+ }
  /** A fully transparent 2x2 PNG, written once, used as the empty space in front of a late lane clip. */
  private Uri padStill(){
   try{
@@ -1383,7 +1401,12 @@ public class MainActivity extends Activity {
   },"copy-clips").start();
  }
  @Override protected void onPause(){super.onPause();saveProject();}
- @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(req==MODEL){importSpeechModel(uri);return;}if(req==MUSIC){try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}music=uri;musicName="";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())musicName=c.getString(0);}catch(Exception ignored){}if(musicName==null||musicName.isEmpty())musicName="ملف صوت";updateMusicInfo();discardOutput();status.setText("اتضاف ملف الصوت. هيتخلط في الملف المُصدَّر.");return;}if(req==PICK){java.util.ArrayList<Uri> picked=null;try{picked=data.getParcelableArrayListExtra(GalleryActivity.EXTRA_URIS);}catch(Exception ignored){}if(picked==null||picked.isEmpty()){picked=new java.util.ArrayList<>();picked.add(uri);}for(Uri u:picked){try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}}copyThenLoad(picked);}else if(req==SAVE&&output!=null){save.setEnabled(false);saving=true;setReady(false);status.setText("جاري حفظ النسخة…");File f=output;new Thread(()->{boolean ok=false;try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException();byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);ok=true;}catch(Exception ignored){try{getContentResolver().delete(uri,null,null);}catch(Exception ignored2){}}boolean success=ok;runOnUiThread(()->{saving=false;if(isDestroyed())return;setReady(source!=null);save.setEnabled(true);status.setText(success?"تم حفظ نسخة MP4 في المكان اللي اخترته. افتحها وراجع الصورة والصوت.":"الحفظ ماكملش. جرّب مكان تاني واتأكد من المساحة المتاحة.");});}).start();}}
+ @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(req==MODEL){importSpeechModel(uri);return;}if(req==MUSIC){try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}music=uri;musicName="";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())musicName=c.getString(0);}catch(Exception ignored){}if(musicName==null||musicName.isEmpty())musicName="ملف صوت";updateMusicInfo();discardOutput();status.setText("اتضاف ملف الصوت. هيتخلط في الملف المُصدَّر.");return;}if(req==OVERLAY){long len=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,uri);len=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
+   if(len<=0){status.setText("مش عارف أقرا طول الفيديو ده. جرّب ملف تاني.");return;}
+   overlayUri=uri;overlayInMs=0;overlayStartMs=LaneGap.clampStart(lastHeadMs,duration,len);overlayLenMs=Math.min(len,Math.max(100,duration-overlayStartMs));
+   if(bar!=null)bar.setOverlay(true,overlayStartMs,overlayLenMs);discardOutput();updateOverlayInfo();
+   status.setText("اتضافت الطبقة: "+seconds(overlayLenMs)+" ثانية من "+clock(overlayStartMs)+" فوق الفيديو الأصلي.");return;}
+  if(req==PICK){java.util.ArrayList<Uri> picked=null;try{picked=data.getParcelableArrayListExtra(GalleryActivity.EXTRA_URIS);}catch(Exception ignored){}if(picked==null||picked.isEmpty()){picked=new java.util.ArrayList<>();picked.add(uri);}for(Uri u:picked){try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}}copyThenLoad(picked);}else if(req==SAVE&&output!=null){save.setEnabled(false);saving=true;setReady(false);status.setText("جاري حفظ النسخة…");File f=output;new Thread(()->{boolean ok=false;try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException();byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);ok=true;}catch(Exception ignored){try{getContentResolver().delete(uri,null,null);}catch(Exception ignored2){}}boolean success=ok;runOnUiThread(()->{saving=false;if(isDestroyed())return;setReady(source!=null);save.setEnabled(true);status.setText(success?"تم حفظ نسخة MP4 في المكان اللي اخترته. افتحها وراجع الصورة والصوت.":"الحفظ ماكملش. جرّب مكان تاني واتأكد من المساحة المتاحة.");});}).start();}}
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("title",titleText.getText().toString());out.putString("titleStart",titleStart.getText().toString());out.putString("titleEnd",titleEnd.getText().toString());out.putInt("titleSize",titleSize.getSelectedItemPosition());out.putInt("titleColor",titleColor.getSelectedItemPosition());out.putInt("titlePosition",titlePosition.getSelectedItemPosition());out.putBoolean("titleBg",titleBackground.isChecked());if(source!=null){out.putString("source",source.toString());out.putString("start",start.getText().toString());out.putString("end",end.getText().toString());}}
  @Override protected void onStop(){super.onStop();video.pause();previewing=false;if(exporting)cancelExport();}
  @Override protected void onDestroy(){loadId++;if(loadThread!=null)loadThread.interrupt();frameSeq.incrementAndGet();frameExec.execute(()->{if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=null;});frameExec.shutdown();handler.removeCallbacksAndMessages(null);if(asrThread!=null)asrThread.interrupt();if(importThread!=null)importThread.interrupt();if(transformer!=null)transformer.cancel();video.stopPlayback();super.onDestroy();}

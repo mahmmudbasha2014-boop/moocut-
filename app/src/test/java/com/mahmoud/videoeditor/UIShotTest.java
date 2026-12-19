@@ -80,4 +80,29 @@ public class UIShotTest {
     }
     Assert.assertEquals(View.VISIBLE, a.findViewById(android.R.id.content).findViewWithTag("editor").getVisibility());
   }
+
+  /** The trim panel must offer the second video lane, and say where the lane sits. */
+  @Test public void trimPanelShowsLaneButtons() throws Exception {
+    MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+    View decor = a.getWindow().getDecorView();
+    Uri uri = Uri.parse("content://media/external/video/9");
+    DataSource ds = DataSource.toDataSource(a, uri);
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, "24000");
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, "1080");
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, "1920");
+    Bitmap b = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888);
+    new Canvas(b).drawColor(Color.rgb(60, 120, 70));
+    ShadowMediaMetadataRetriever.addFrame(ds, 0L, b);
+    a.load(uri, null, null);
+    long end = System.currentTimeMillis() + 6000;
+    while (System.currentTimeMillis() < end && a.findViewById(android.R.id.content).findViewWithTag("editor").getVisibility() != View.VISIBLE) {
+      Thread.sleep(50);
+      org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    }
+    java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("showPanel", int.class);
+    m.setAccessible(true);
+    m.invoke(a, 0);
+    org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    shot(decor, "panel-trim-lane");
+  }
 }
