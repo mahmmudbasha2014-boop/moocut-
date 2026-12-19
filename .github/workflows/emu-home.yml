@@ -36,6 +36,9 @@ jobs:
               ffmpeg -y -f lavfi -i testsrc2=duration=6:size=1280x720:rate=24 -pix_fmt yuv420p /tmp/v$n.mp4 >/dev/null 2>&1
             fi
           done
+          # a five minute clip: the timeline has to hold up on a real long file, not only on a five second one
+          command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffmpeg -y -f lavfi -i testsrc2=duration=300:size=1280x720:rate=24 -pix_fmt yuv420p /tmp/vlong.mp4 >/dev/null 2>&1
           ls -l /tmp/v*.mp4
       - name: emu
         uses: reactivecircus/android-emulator-runner@v2
@@ -61,6 +64,7 @@ jobs:
             export-done.png
             exported.mp4
             exported-nofilter.mp4
+            long.png
             second-nofilter.png
             wave.png
             wave-silent.png

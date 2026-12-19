@@ -215,4 +215,21 @@ if [ -n "$SVID" ]; then
   echo "silent screenshot taken" >> result-home.txt
 fi
 
+# == LONG CLIP: five minutes, opened like a person would open it from the gallery
+echo "== LONG" >> result-home.txt
+adb push /tmp/vlong.mp4 /sdcard/Movies/vlong.mp4 >> result-home.txt 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/vlong.mp4 >/dev/null 2>&1
+sleep 6
+LID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null | grep vlong | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+echo "long video id [$LID]" >> result-home.txt
+if [ -n "$LID" ]; then
+  adb shell am force-stop com.mahmoud.videoeditor
+  adb shell am start -a android.intent.action.VIEW -d "content://media/external/video/media/$LID" -t video/mp4 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
+  sleep 20
+  adb exec-out screencap -p > long.png
+  dumpUi ulong
+  echo "long ruler: $(grep -o 'text="[0-9]:[0-9][0-9]"' /tmp/ulong.xml | head -12 | tr '\n' ' ')" >> result-home.txt
+  echo "long selected chip: $(grep -o 'text="[^"]*المختار[^"]*"' /tmp/ulong.xml | head -2 | tr '\n' ' ')" >> result-home.txt
+fi
+
 exit 0

@@ -109,9 +109,11 @@ public class TrimBar extends View {
   p.setColor(0xff0f172a);float cy=(top+bot)/2;c.drawRect(a-hw/2-d,cy-8*d,a-hw/2+d,cy+8*d,p);c.drawRect(b+hw/2-d,cy-8*d,b+hw/2+d,cy+8*d,p);
   float rulerTop=3*d;
   if(selA!=startMs||selB!=endMs){selA=startMs;selB=endMs;selCache="المختار "+ar(String.format(java.util.Locale.US,"%.1f",(endMs-startMs)/1000.0))+" ث";}
-  p.setTypeface(Typeface.DEFAULT);p.setTextSize(10*d);p.setTextAlign(Paint.Align.LEFT);
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);p.setTextAlign(Paint.Align.LEFT);
+  /* Measured with the same bold face it is drawn with: measuring regular and drawing bold made the
+     badge wider than the space reserved for it, so its last word ran off the screen. */
   float sw2=p.measureText(selCache);
-  float sx2=getWidth()-sw2-8*d;if(sx2<x0)sx2=x0+4*d;
+  float sx2=getWidth()-sw2-8*d;if(sx2<x0+4*d)sx2=x0+4*d;
   /* Until a position is known, no playhead is drawn: a line in the middle with a 0:00 bubble reads as a
      place the clip is not, and it does not share the ruler's coordinates. */
   boolean head=playMs>=0;
@@ -136,7 +138,7 @@ public class TrimBar extends View {
   }
   rf.set(sx2-5*d,1.5f*d,sx2+sw2+4*d,15.5f*d);
   p.setColor(0xff0f172a);c.drawRoundRect(rf,3*d,3*d,p);
-  p.setColor(0xffe2e8f0);c.drawText(selCache,sx2,12*d,p);
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);p.setColor(0xffe2e8f0);c.drawText(selCache,sx2,12*d,p);p.setTypeface(Typeface.DEFAULT);
  }
  /** Everything that only changes when the clip, its marks or the zoom change. */
  private void rebuildBase(){
