@@ -155,10 +155,29 @@ public class TrimBar extends View {
   p.setTypeface(Typeface.DEFAULT_BOLD);float tw2=p.measureText(tt);
   float bx=px-tw2/2-4*d;if(head)bx=Math.max(2*d,Math.min(getWidth()-tw2-8*d,bx));
   p.setTypeface(Typeface.DEFAULT);p.setTextSize(10*d);p.setColor(0xff94a3b8);
-  for(long t=0;t<=duration;t+=labelStep()){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;String lb=(t/60000)+":"+String.format(java.util.Locale.US,"%02d",(t/1000)%60);float lx=tx+3*d;float lw=p.measureText(lb);
+  /* The last mark is placed first, nudged left until it clears the badge: a ruler whose final mark is
+     missing lies about where the clip ends. Earlier labels then keep clear of it. */
+  long step=labelStep();long lastT=(duration/step)*step;float lastLw,lastLx;
+  String lastLb;
+  /* When the last mark has to be nudged left to clear the badge and would then land on the mark before it,
+     the step doubles instead of the label going missing: 0:00 · 0:10 · 0:20, never 0:00 · 0:05 · 0:10 · 0:20. */
+  for(int guard=0;;guard++){
+   lastT=(duration/step)*step;
+   lastLb=(lastT/60000)+":"+String.format(java.util.Locale.US,"%02d",(lastT/1000)%60);
+   lastLw=p.measureText(lastLb);lastLx=x(lastT)+3*d;
+   if(lastLx+lastLw>badgeL-4*d)lastLx=Math.max(x0,badgeL-4*d-lastLw);
+   long prevT=lastT-step;
+   if(prevT>0&&guard<6){String pl=(prevT/60000)+":"+String.format(java.util.Locale.US,"%02d",(prevT/1000)%60);
+    if(x(prevT)+3*d+p.measureText(pl)>lastLx-4*d){step*=2;if(step>duration)break;continue;}}
+   break;}
+  boolean lastDrawn=false;
+  if(!(lastLx+lastLw>bx-2*d&&lastLx<bx+tw2+10*d)){c.drawText(lastLb,lastLx,rulerTop+8*d,p);lastDrawn=true;}
+  float lastLabelR=-1e9f;
+  for(long t=0;t<lastT;t+=step){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;String lb=(t/60000)+":"+String.format(java.util.Locale.US,"%02d",(t/1000)%60);float lx=tx+3*d;float lw=p.measureText(lb);
    if(lx+lw>bx-2*d&&lx<bx+tw2+10*d)continue;
-   if(lx+lw>badgeL-4*d&&lx<badgeR+5*d)continue;
-   c.drawText(lb,lx,rulerTop+8*d,p);}
+   if(lastDrawn&&lx+lw>lastLx-4*d)continue;
+   if(lx<lastLabelR+4*d)continue;
+   c.drawText(lb,lx,rulerTop+8*d,p);lastLabelR=lx+lw;}
   if(head){
    /* The playhead is drawn before the handles so a handle at 0:00 stays visible instead of being
       covered by the line. */
