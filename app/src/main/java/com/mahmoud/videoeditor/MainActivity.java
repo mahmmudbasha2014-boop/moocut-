@@ -731,7 +731,7 @@ public class MainActivity extends Activity {
   load(u,null,null);
   // debug builds only: a demo Arabic title so an automated screenshot can show the title on real footage
   final String demo=it.getStringExtra("mt_demo_title");
-  if(demo!=null&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||titleText==null)return;titleText.setText(demo);updateTitleSpan();refreshCaptionPreview();showPanel(2);},5000);
+  if(demo!=null&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||titleText==null)return;titleText.setText(demo);final int te=it.getIntExtra("mt_demo_title_end",0);if(te>0){titleStart.setText("0");titleEnd.setText(String.valueOf(te));}updateTitleSpan();refreshCaptionPreview();showPanel(2);},5000);
   // debug builds only: pick a fade mode so an automated export can be checked for a real fade in the file
   final String demoOverlayUri=it.getStringExtra("mt_demo_overlay_uri");
   if(demoOverlayUri!=null&&!demoOverlayUri.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;overlayUri=Uri.parse(demoOverlayUri);overlayStartMs=it.getIntExtra("mt_demo_overlay_start",0);overlayInMs=0;overlayLenMs=1500;if(bar!=null)bar.setOverlay(true,overlayStartMs,overlayLenMs);android.util.Log.i("MOOCUTLANE","overlay from uri "+demoOverlayUri);},8000);
