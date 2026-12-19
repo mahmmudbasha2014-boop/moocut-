@@ -204,19 +204,6 @@ for r in "0.2 1.8" "2.3 3.8"; do
   echo "tone $1-$2 mean_volume=$V dB" >> result-home.txt
 done
 
-# Same title, same overlay, same trim, but no music: tells us whether the music is what breaks the export.
-echo "== THIRD EXPORT: no music" >> result-home.txt
-adb shell am force-stop com.mahmoud.videoeditor
-sleep 8
-adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
-sleep 26
-ensureApp
-dumpUi u7
-XY=$(tapBy /tmp/u7.xml 'content-desc="قص"'); echo "third trim tool [$XY]" >> result-home.txt
-if [ -n "$XY" ]; then adb shell input tap $XY; sleep 5; typeInto 1 "0.8"; typeInto 2 "5.0"; hideIme; sleep 2; fi
-ensureApp; sleep 3
-exportNow exported-nomusic.mp4
-
 # Same trim, same title, filter off: the pair exported.mp4 / exported-nofilter.mp4 is the filter proof.
 echo "== SECOND EXPORT: filter off" >> result-home.txt
 adb shell am force-stop com.mahmoud.videoeditor
