@@ -114,6 +114,11 @@ for attempt in 1 2 3; do
   done
   adb exec-out screencap -p > export-attempt$attempt.png
   echo "attempt $attempt new export [$NEW]" >> result-home.txt
+  if [ -z "$NEW" ]; then
+    # a silent no-file is a dead end: name what the app said on screen instead
+    dumpUi ust
+    echo "app status after export tap: $(grep -o 'text="[^"]*"' /tmp/ust.xml | grep -E 'اتغيرت|الكابشن|مش|محتاج' | head -3 | tr '\n' ' ')" >> result-home.txt
+  fi
   [ -n "$NEW" ] && break
 done
 PREV=-1
