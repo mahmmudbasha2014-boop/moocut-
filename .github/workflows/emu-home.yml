@@ -70,6 +70,7 @@ jobs:
             export-done.png
             exported.mp4
             exported-nofilter.mp4
+            exported-nomusic.mp4
             long.png
             second-nofilter.png
             wave.png
