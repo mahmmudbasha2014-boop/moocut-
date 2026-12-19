@@ -243,7 +243,12 @@ public class TrimBar extends View {
     if(dragging==1)startMs=Math.min(t,endMs-MIN_MS);else if(dragging==2)endMs=Math.max(t,startMs+MIN_MS);else return false;
     startMs=Math.max(0,startMs);endMs=Math.min(duration,endMs);
     invalidate();if(listener!=null)listener.onChanged(startMs,endMs,dragging==1,false);return true;}
-   case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:{if(txDrag){txDrag=false;if(titleMover!=null)titleMover.onTitleMoved(titleA);return true;}
+   case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:{
+    /* Take the release point too: the last move event can sit a few pixels behind the finger, and the
+       block would land short of where it was dropped. */
+    if(txDrag){txDrag=false;long len=Math.max(100,titleB-titleA);long lo=startMs,hi=Math.max(startMs,endMs-len);
+      long q=txDragStart+(long)((ex-txDragX)/ppm());q=Math.max(lo,Math.min(hi,q));if(q!=titleA){titleA=q;titleB=q+len;baseDirty=true;invalidate();}
+      if(titleMover!=null)titleMover.onTitleMoved(titleA);return true;}
     if(auDrag){auDrag=false;if(audioMover!=null)audioMover.onAudioMoved(audioStartMs);return true;}
     if(ovDrag){ovDrag=false;if(ovMover!=null)ovMover.onOverlayMoved(ovStartMs);return true;}
     if(scrubbing){scrubbing=false;return true;}

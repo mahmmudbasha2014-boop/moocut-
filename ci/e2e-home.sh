@@ -26,8 +26,15 @@ echo "silent video id [$SVID]" >> result-home.txt
 adb push /tmp/tone.mp4 /sdcard/Movies/tone.mp4 >> result-home.txt 2>&1
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/tone.mp4 >/dev/null 2>&1
 sleep 4
-AUID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null | grep tone | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+AUID=""
+for k in 1 2 3 4 5 6 7 8 9 10; do
+  AUID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null | grep tone | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+  [ -n "$AUID" ] && break
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/tone.mp4 >/dev/null 2>&1
+  sleep 3
+done
 echo "tone clip id [$AUID]" >> result-home.txt
+[ -z "$AUID" ] && { echo "FATAL: the tone never appeared in the media store" >> result-home.txt; exit 1; }
 adb shell content query --uri content://media/external/video/media --projection _id:_display_name >> result-home.txt 2>&1
 adb shell wm size >> result-home.txt 2>&1
 adb shell am start -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
@@ -78,8 +85,15 @@ print((min(rows)+max(rows))//2 if rows else -1)
 ")
 echo "text row y [$TY]" >> result-home.txt
 if [ "$TY" -gt 0 ] 2>/dev/null; then
-  adb shell input swipe 700 $TY 900 $TY 500 >/dev/null 2>&1
-  sleep 3
+  adb shell input motionevent DOWN 700 $TY >/dev/null 2>&1
+  sleep 1
+  adb shell input motionevent MOVE 800 $TY >/dev/null 2>&1
+  sleep 1
+  adb shell input motionevent MOVE 900 $TY >/dev/null 2>&1
+  sleep 1
+  adb exec-out screencap -p > text-mid.png      # finger still down
+  adb shell input motionevent UP 900 $TY >/dev/null 2>&1
+  sleep 2
 fi
 adb exec-out screencap -p > text-drag.png
 dumpUi utxt

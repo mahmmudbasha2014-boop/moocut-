@@ -149,6 +149,13 @@ public class TrimBarTest {
   up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,left+12000*ppm+50000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
   Assert.assertEquals("title block left the selection",20000,b.titleStart());
   Assert.assertEquals(30000,b.titleEnd());
+  // the release point counts: a drop 3 s further than the last move must land there, not short
+  b.setRange(0,30000);b.setTitleSpan(5000,10000);
+  t=SystemClock.uptimeMillis();
+  dn=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,left+6000*ppm,y,0);b.dispatchTouchEvent(dn);dn.recycle();
+  mv=MotionEvent.obtain(t,t+10,MotionEvent.ACTION_MOVE,left+9000*ppm,y,0);b.dispatchTouchEvent(mv);mv.recycle();
+  up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,left+12000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
+  Assert.assertEquals("drop point ignored",11000,b.titleStart(),60);
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
   new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-text-block.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
  }

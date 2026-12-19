@@ -70,6 +70,7 @@ jobs:
             tools.png
             title.png
             text-drag.png
+            text-mid.png
             edit-filter.png
             edit-trim.png
             export-done.png
