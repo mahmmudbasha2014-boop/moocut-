@@ -44,7 +44,8 @@ jobs:
           else
             ffmpeg -y -f lavfi -i testsrc2=duration=300:size=1280x720:rate=24 -pix_fmt yuv420p /tmp/vlong.mp4 >/dev/null 2>&1
           fi
-          ls -l /tmp/v*.mp4
+          ffmpeg -y -f lavfi -i "sine=frequency=440:duration=10" -c:a aac -b:a 128k /tmp/tone.m4a >/dev/null 2>&1
+          ls -l /tmp/v*.mp4 /tmp/tone.m4a
       - name: emu
         uses: reactivecircus/android-emulator-runner@v2
         with:

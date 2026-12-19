@@ -731,6 +731,8 @@ public class MainActivity extends Activity {
   // debug builds only: pick a fade mode so an automated export can be checked for a real fade in the file
   final String demoOverlayUri=it.getStringExtra("mt_demo_overlay_uri");
   if(demoOverlayUri!=null&&!demoOverlayUri.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;overlayUri=Uri.parse(demoOverlayUri);overlayStartMs=it.getIntExtra("mt_demo_overlay_start",0);overlayInMs=0;overlayLenMs=1500;if(bar!=null)bar.setOverlay(true,overlayStartMs,overlayLenMs);android.util.Log.i("MOOCUTLANE","overlay from uri "+demoOverlayUri);},8000);
+  final String demoMusic=it.getStringExtra("mt_demo_music_uri");
+  if(demoMusic!=null&&!demoMusic.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;music=Uri.parse(demoMusic);musicName="نغمة تجربة";musicStartMs=it.getIntExtra("mt_demo_music_start",0);updateMusicInfo();android.util.Log.i("MOOCUTAUDIO","music from uri start="+musicStartMs);},9000);
   final int demoOverlay=it.getIntExtra("mt_demo_overlay",-1);
   if(demoOverlay>0&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||source==null)return;overlayUri=source;overlayStartMs=0;overlayInMs=(long)(duration*0.6);overlayLenMs=demoOverlay;android.util.Log.i("MOOCUTLANE","overlay set "+demoOverlay+"ms");},8000);
   final int demoSplit=it.getIntExtra("mt_demo_split",-1);

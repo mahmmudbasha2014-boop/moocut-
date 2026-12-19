@@ -22,6 +22,11 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 sleep 4
 SVID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null | grep silent | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
 echo "silent video id [$SVID]" >> result-home.txt
+adb push /tmp/tone.m4a /sdcard/Movies/tone.m4a >> result-home.txt 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/tone.m4a >/dev/null 2>&1
+sleep 4
+AUID=$(adb shell content query --uri content://media/external/audio/media --projection _id:_display_name 2>/dev/null | grep tone | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+echo "tone audio id [$AUID]" >> result-home.txt
 adb shell content query --uri content://media/external/video/media --projection _id:_display_name >> result-home.txt 2>&1
 adb shell wm size >> result-home.txt 2>&1
 adb shell am start -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
@@ -52,7 +57,7 @@ if [ -n "$XY" ]; then adb shell input tap $XY; sleep 12; fi
 adb exec-out screencap -p > tools.png
 echo "== TITLE" >> result-home.txt
 adb shell am force-stop com.mahmoud.videoeditor
-adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --es mt_demo_music_uri "content://media/external/audio/media/$AUID" --ei mt_demo_music_start 2000 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
 hideIme() { if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then adb shell input keyevent 4 >/dev/null 2>&1; sleep 2; fi; }
@@ -188,6 +193,12 @@ if [ -n "$OUT" ]; then adb exec-out run-as com.mahmoud.videoeditor cat "cache/$O
 
 }
 exportNow exported.mp4
+# the music block sat at 2.0 s: the 440 Hz tone must be absent before it and present after it
+for r in "0.2 1.8" "2.3 3.8"; do
+  set -- $r
+  V=$(ffmpeg -hide_banner -i exported.mp4 -af "atrim=$1:$2,bandpass=f=440:w=100,volumedetect" -f null - 2>&1 | grep -m1 mean_volume | awk '{print $5}')
+  echo "tone $1-$2 mean_volume=$V dB" >> result-home.txt
+done
 
 # Same trim, same title, filter off: the pair exported.mp4 / exported-nofilter.mp4 is the filter proof.
 echo "== SECOND EXPORT: filter off" >> result-home.txt
