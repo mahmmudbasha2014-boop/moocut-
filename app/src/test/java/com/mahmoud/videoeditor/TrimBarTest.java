@@ -83,6 +83,32 @@ public class TrimBarTest {
   int whiteAtLeft=0;for(int yy=60;yy<b.getHeight()-6;yy++){if(bmp2.getPixel((int)left,yy)==0xffffffff)whiteAtLeft++;}
   Assert.assertTrue("playhead is not on the strip's left edge",whiteAtLeft>10);
  }
+ /** The music block never leaves the clip: it stops at the start and at the end, and keeps its length. */
+ @Test public void musicBlockStopsAtTheEdges()throws Exception{
+  TrimBar b=new TrimBar(RuntimeEnvironment.getApplication());
+  final long[] moved={-1};b.setAudioMover(m->moved[0]=m);
+  long dur=60000;b.setDuration(dur);b.setAudio("music.m4a",20000,0);
+  b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+  b.layout(0,0,1080,b.getMeasuredHeight());
+  float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
+  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur),left=(1080-dur*ppm)/2f;
+  float y=(20*d3+40*d3+3*d3+16*d3+3*d3)+9*d3;   // middle of the audio row
+  long t=SystemClock.uptimeMillis();
+  // drag far past the end: the block must stop with its tail on the last moment of the clip
+  MotionEvent dn=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,left+10,y,0);b.dispatchTouchEvent(dn);dn.recycle();
+  MotionEvent mv=MotionEvent.obtain(t,t+10,MotionEvent.ACTION_MOVE,left+10+50000*ppm,y,0);b.dispatchTouchEvent(mv);mv.recycle();
+  MotionEvent up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,left+10+50000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
+  Assert.assertEquals(40000,moved[0],50);          // 60 s clip, 20 s block
+  // and far before the start: it stops at zero
+  t=SystemClock.uptimeMillis();
+  dn=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,left+600*ppm,y,0);b.dispatchTouchEvent(dn);dn.recycle();
+  mv=MotionEvent.obtain(t,t+10,MotionEvent.ACTION_MOVE,left+600*ppm-90000*ppm,y,0);b.dispatchTouchEvent(mv);mv.recycle();
+  up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,left+600*ppm-90000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
+  System.out.println("MUSICDBG after second drag moved="+moved[0]+" start="+b.audioStartMs()+" left="+left+" ppm="+ppm+" y="+y);
+  Assert.assertEquals(0,moved[0]);
+  Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
+  new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-music-block.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
+ }
  @Test public void homeHidesEditorUntilVideoLoaded(){
   MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
   View e=a.findViewById(android.R.id.content).findViewWithTag("editor");Assert.assertNotNull(e);Assert.assertEquals(View.GONE,e.getVisibility());

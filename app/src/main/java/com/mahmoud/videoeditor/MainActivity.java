@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
   if(box==panels[3]&&filterChips!=null&&labels.length==FILTERS.length&&labels[0].equals(FILTERS[0][0]))System.arraycopy(chips,0,filterChips,0,chips.length);
   box.addView(hs);return sp;}
  private android.graphics.drawable.Drawable roundBg(int color){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setColor(color);g.setCornerRadius(dp(10));return g;}
- Spinner fadeSpin; TextView overlayInfo; Uri music; String musicName=""; Uri overlayUri; long overlayStartMs=0, overlayLenMs=0, overlayInMs=0; Spinner musicVol; TextView musicInfo;
+ Spinner fadeSpin; TextView overlayInfo; Uri music; String musicName=""; Uri overlayUri; long overlayStartMs=0, overlayLenMs=0, overlayInMs=0, musicStartMs=0; Spinner musicVol; TextView musicInfo;
  final java.util.ArrayList<Long> order=new java.util.ArrayList<>(); int curClip=-1; TextView clipInfo;
  // ---- the project is a list of clips; each clip is a range of its own file ----
  final java.util.ArrayList<Clips.Clip> clips=new java.util.ArrayList<>(); int clipSel=0;
@@ -253,7 +253,7 @@ public class MainActivity extends Activity {
   }
  }
  void updateMusicInfo(){if(musicInfo!=null)musicInfo.setText(music==null?"مفيش ملف صوت مضاف.":"ملف الصوت: "+musicName);
-  if(bar!=null){if(music==null)bar.setAudio("",0);else{long md=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}bar.setAudio(musicName,md);}}}
+  if(bar!=null){if(music==null)bar.setAudio("",0);else{long md=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}bar.setAudio(musicName,md,musicStartMs);}}}
  TextView trimInfo,splitUndo; final java.util.ArrayList<Long> splits=new java.util.ArrayList<>();
  void refreshSegment(){if(bar==null)return;updateClipInfo();bar.setSplits(splits);long[] sg=segAt(lastHeadMs);bar.setSegment(splits.isEmpty()?-1:sg[0],splits.isEmpty()?-1:sg[1]);if(splitUndo!=null){splitUndo.setText(splits.isEmpty()?"":"↶ تراجع عن آخر قسم ("+splits.size()+" قسم)");}}
  long[] segAt(long pos){long a=bar.startMs(),b=bar.endMs();for(long s:splits){if(s<=pos&&s>a)a=s;if(s>pos&&s<b)b=s;}return new long[]{a,b};}
@@ -477,6 +477,7 @@ public class MainActivity extends Activity {
   timecode=text("00:00 / 00:00",13,0xffC9D6E4);timecode.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);timecode.setTextDirection(View.TEXT_DIRECTION_LTR);timecode.setGravity(Gravity.CENTER);timecode.setPadding(0,0,0,0);playRow.addView(timecode,new LinearLayout.LayoutParams(0,-2,1));
   metadata=text("",11,0xff7C8CA0);metadata.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);metadata.setPadding(0,0,0,0);playRow.addView(metadata);
   bar=new TrimBar(this);{LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,dp(84));blp.setMargins(dp(4),0,dp(4),0);editor.addView(bar,blp);
+   bar.setAudioMover(s0->{musicStartMs=s0;discardOutput();updateMusicInfo();status.setText("الموسيقى بتبدأ عند "+clock(s0)+" — التصدير هيمشي على المكان ده.");});
    bar.setOverlayMover(s0->{overlayStartMs=s0;discardOutput();updateOverlayInfo();status.setText("الطبقة بتبدأ عند "+clock(s0)+" — التصدير هيمشي على المكان ده.");});}
   panelSheet=new LinearLayout(this);panelSheet.setOrientation(LinearLayout.VERTICAL);panelSheet.setBackgroundColor(0xff0F151D);editor.addView(panelSheet,new LinearLayout.LayoutParams(-1,panelHeight()));
   {View handle=new View(this);android.graphics.drawable.GradientDrawable hg=new android.graphics.drawable.GradientDrawable();hg.setCornerRadius(dp(2));hg.setColor(0xff26313E);handle.setBackground(hg);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(34),dp(3));hp.gravity=Gravity.CENTER_HORIZONTAL;hp.setMargins(0,dp(5),0,dp(4));panelSheet.addView(handle,hp);}
@@ -513,7 +514,7 @@ public class MainActivity extends Activity {
  panels[7].addView(text("«صوت المقطع المفتوح» بيخص المقطع اللي فاتحه دلوقتي بس، واللي فوقه بيخص كل المشروع. المعاينة بتسمّعك الكتم والـ٥٠٪، والـ١٥٠٪ بتتطبق في الملف المُصدَّر.",13,0xff94a3b8));
  panels[7].addView(text("موسيقى أو تعليق صوتي",15,0xffcbd5e1));
  {Button addMusic=button("+ ضيف ملف صوت من الموبايل",panels[7]);addMusic.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,MUSIC);});
-  Button rmMusic=button("شيل ملف الصوت",panels[7]);rmMusic.setOnClickListener(v->{music=null;musicName="";updateMusicInfo();discardOutput();});}
+  Button rmMusic=button("شيل ملف الصوت",panels[7]);rmMusic.setOnClickListener(v->{music=null;musicName="";musicStartMs=0;updateMusicInfo();discardOutput();});}
  musicInfo=text("مفيش ملف صوت مضاف.",14,0xff67e8f9);panels[7].addView(musicInfo);
  musicVol=setting(panels[7],"مستوى الموسيقى",new String[]{"٢٥٪","٥٠٪","١٠٠٪"});musicVol.setSelection(1);
  panels[7].addView(text("الموسيقى بتبدأ مع أول الفيديو وبتتقص عند آخره، وبتتخلط مع صوت الفيديو. الملف بيفضل على الموبايل، مفيش رفع. مش بتظهر في المعاينة.",13,0xff94a3b8));
@@ -806,7 +807,7 @@ public class MainActivity extends Activity {
   p.id=projectId;
   if(projectName==null||projectName.isEmpty())projectName=nextProjectName();p.name=projectName;
   p.uri=source.toString();
-  p.musicUri=music==null?"":music.toString();
+  p.musicUri=music==null?"":music.toString();p.musicStartMs=musicStartMs;
   p.overlayUri=overlayUri==null?"":overlayUri.toString();p.overlayStartMs=overlayStartMs;p.overlayLenMs=overlayLenMs;p.overlayInMs=overlayInMs;
   p.durationMs=duration;p.startMs=bar.startMs();p.endMs=bar.endMs();
   if(clips.size()>1||anyClipVolume())p.clipsJson=clipsJson();
@@ -1049,7 +1050,7 @@ public class MainActivity extends Activity {
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
    cues.clear();for(int i=0;i<p.cues.size();i++)cues.add(new CaptionOverlay.Cue(p.cues.get(i)[0],p.cues.get(i)[1],p.cueText.get(i)));
    captionStart=bar.startMs();captionEnd=bar.endMs();
-   if(!p.musicUri.isEmpty()){music=Uri.parse(p.musicUri);musicName="ملف محفوظ في المشروع";updateMusicInfo();}
+   if(!p.musicUri.isEmpty()){music=Uri.parse(p.musicUri);musicName="ملف محفوظ في المشروع";musicStartMs=p.musicStartMs;updateMusicInfo();}
    overlayUri=p.overlayUri==null||p.overlayUri.isEmpty()?null:Uri.parse(p.overlayUri);overlayStartMs=p.overlayStartMs;overlayLenMs=p.overlayLenMs;overlayInMs=p.overlayInMs;if(bar!=null)bar.setOverlay(overlayUri!=null&&overlayLenMs>0,overlayStartMs,overlayLenMs);updateOverlayInfo();
    if(p.endMs>p.startMs){bar.setRange(p.startMs,p.endMs);bar.setPlayhead(p.startMs);lastHeadMs=p.startMs;}
    refreshSegment();updateHoleUi();updateTitleSpan();updateTrimInfo();applyFilterPreview();showFrame(lastHeadMs);
@@ -1222,10 +1223,25 @@ public class MainActivity extends Activity {
      if(prov!=null){android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);compAudio.add(cpr.first);compEffects.add(cpr.second);}
      java.util.List<androidx.media3.transformer.EditedMediaItemSequence> seqs=new java.util.ArrayList<>();seqs.add(seq);
      if(music!=null){long totalMs=0;for(Clips.Seg sg0:segs)totalMs+=sg0.lengthMs();long md=totalMs;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
-      long outMs=Math.max(200,(long)(totalMs/sp));long endMs=Math.max(200,Math.min(totalMs,md));float[] mv={0.25f,0.5f,1f};java.util.List<androidx.media3.common.audio.AudioProcessor> mau=new java.util.ArrayList<>();
+      long outMs=Math.max(200,(long)(totalMs/sp));
+      /* The music block sits where the person put it. A sequence has no gap at the head, so the space
+         before the block is filled with the same file muted: the join stays inside one file, and the
+         block that is drawn on the bar is the block that gets mixed. */
+      long mStart=Math.max(0,Math.min(musicStartMs,Math.max(0,totalMs-1)));
+      long musicLen=Math.max(100,Math.min(md,totalMs-mStart));
+      float[] mv={0.25f,0.5f,1f};java.util.List<androidx.media3.common.audio.AudioProcessor> mau=new java.util.ArrayList<>();
       if(mv[musicVol.getSelectedItemPosition()]!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mm=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mm.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(mv[musicVol.getSelectedItemPosition()]));mau.add(mm);}
-      MediaItem mi2=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(endMs).build()).build();
-      seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(new EditedMediaItem.Builder(mi2).setRemoveVideo(true).setEffects(new Effects(mau,new java.util.ArrayList<>())).build()).build());}
+      java.util.ArrayList<EditedMediaItem> mitems=new java.util.ArrayList<>();
+      if(mStart>0){
+        long pad=Math.min(mStart,md);
+        androidx.media3.common.audio.ChannelMixingAudioProcessor mute=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mute.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(0.0001f));
+        MediaItem pm2=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(pad).build()).build();
+        mitems.add(new EditedMediaItem.Builder(pm2).setRemoveVideo(true).setEffects(new Effects(java.util.Collections.singletonList((androidx.media3.common.audio.AudioProcessor)mute),new java.util.ArrayList<>())).build());
+      }
+      MediaItem mi2=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(musicLen).build()).build();
+      mitems.add(new EditedMediaItem.Builder(mi2).setRemoveVideo(true).setEffects(new Effects(mau,new java.util.ArrayList<>())).build());
+      android.util.Log.i("MOOCUTAUDIO","music start="+mStart+" len="+musicLen+" items="+mitems.size());
+      seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(mitems).build());}
      if(overlayUri!=null&&overlayLenMs>0){seqs.add(overlayLane(r.startMs));}
      android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size());
      transformer.start(new Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
@@ -1401,7 +1417,7 @@ public class MainActivity extends Activity {
   },"copy-clips").start();
  }
  @Override protected void onPause(){super.onPause();saveProject();}
- @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(req==MODEL){importSpeechModel(uri);return;}if(req==MUSIC){try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}music=uri;musicName="";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())musicName=c.getString(0);}catch(Exception ignored){}if(musicName==null||musicName.isEmpty())musicName="ملف صوت";updateMusicInfo();discardOutput();status.setText("اتضاف ملف الصوت. هيتخلط في الملف المُصدَّر.");return;}if(req==OVERLAY){long len=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,uri);len=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
+ @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(req==MODEL){importSpeechModel(uri);return;}if(req==MUSIC){try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}music=uri;musicName="";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())musicName=c.getString(0);}catch(Exception ignored){}if(musicName==null||musicName.isEmpty())musicName="ملف صوت";musicStartMs=0;updateMusicInfo();discardOutput();status.setText("اتضاف ملف الصوت. هيتخلط في الملف المُصدَّر.");return;}if(req==OVERLAY){long len=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,uri);len=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
    if(len<=0){status.setText("مش عارف أقرا طول الفيديو ده. جرّب ملف تاني.");return;}
    overlayUri=uri;overlayInMs=0;overlayStartMs=LaneGap.clampStart(lastHeadMs,duration,len);overlayLenMs=Math.min(len,Math.max(100,duration-overlayStartMs));
    if(bar!=null)bar.setOverlay(true,overlayStartMs,overlayLenMs);discardOutput();updateOverlayInfo();

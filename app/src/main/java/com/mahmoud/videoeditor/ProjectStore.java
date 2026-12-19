@@ -17,6 +17,8 @@ final class ProjectStore {
     String name = "";
     String uri = "";
     String musicUri = "";
+    /** Where the music block starts on the timeline. */
+    long musicStartMs = 0;
     /** Second video lane: a clip that plays over the base one. Empty means no overlay lane. */
     String overlayUri = "";
     long overlayStartMs = 0;
@@ -61,6 +63,7 @@ final class ProjectStore {
       o.put("name", name);
       o.put("uri", uri);
       o.put("musicUri", musicUri);
+      o.put("musicStartMs", musicStartMs);
       o.put("updatedAt", updatedAt);
       o.put("durationMs", durationMs);
       o.put("startMs", startMs);
@@ -114,6 +117,7 @@ final class ProjectStore {
       p.name = o.optString("name");
       p.uri = o.optString("uri");
       p.musicUri = o.optString("musicUri", "");
+      p.musicStartMs = o.optLong("musicStartMs", 0);
       p.updatedAt = o.optLong("updatedAt");
       p.durationMs = o.optLong("durationMs");
       p.startMs = o.optLong("startMs");

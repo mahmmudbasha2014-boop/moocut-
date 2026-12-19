@@ -38,7 +38,12 @@ jobs:
           done
           # a five minute clip: the timeline has to hold up on a real long file, not only on a five second one
           command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null
-          ffmpeg -y -f lavfi -i testsrc2=duration=300:size=1280x720:rate=24 -pix_fmt yuv420p /tmp/vlong.mp4 >/dev/null 2>&1
+          # real footage, not colour bars: the same sample clip looped to five minutes
+          if [ -s /tmp/v3.mp4 ] && ffmpeg -y -stream_loop 15 -i /tmp/v3.mp4 -t 300 -an -c:v libx264 -preset veryfast -pix_fmt yuv420p /tmp/vlong.mp4 >/dev/null 2>&1; then
+            echo "long clip built from real footage"
+          else
+            ffmpeg -y -f lavfi -i testsrc2=duration=300:size=1280x720:rate=24 -pix_fmt yuv420p /tmp/vlong.mp4 >/dev/null 2>&1
+          fi
           ls -l /tmp/v*.mp4
       - name: emu
         uses: reactivecircus/android-emulator-runner@v2

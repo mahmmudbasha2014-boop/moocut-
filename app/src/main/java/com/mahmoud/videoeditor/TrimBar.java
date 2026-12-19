@@ -34,7 +34,12 @@ public class TrimBar extends View {
  public void setSplits(java.util.List<Long> l){splits=new java.util.ArrayList<>(l);baseDirty=true;invalidate();}
  public void setSegment(long a,long b){segA=a;segB=b;invalidate();}
  public void setPlayhead(long ms){playMs=ms;invalidate();}
- private String audioName=""; private long audioMs=0;
+ private String audioName=""; private long audioMs=0; private long audioStartMs=0;
+ /** Told where the person dropped the music block, so the export mixes it in at that point. */
+ public interface AudioMover{void onAudioMoved(long startMs);}
+ private AudioMover audioMover;
+ public void setAudioMover(AudioMover m){audioMover=m;}
+ public long audioStartMs(){return audioStartMs;}
  private float[] wave; private long waveMs=0; private float clipVol=1f; private float waveFloorDb=-60f, waveMaxDb=0f; private int waveState=0;
  /** Second video lane: a clip that plays over the base one, starting at ovStartMs for ovLenMs. */
  private boolean hasOv=false; private long ovStartMs=0, ovLenMs=0;
@@ -71,7 +76,9 @@ public class TrimBar extends View {
  /** 0 unknown, 1 the clip has sound, 2 the clip has no audio track at all. */
  public void setNoAudio(boolean no){waveState=no?2:0;baseDirty=true;invalidate();}
  /** Name and length of the music file, drawn as its own lane under the video lane. */
- public void setAudio(String name,long ms){audioName=name==null?"":name;audioMs=ms;baseDirty=true;invalidate();}
+ public void setAudio(String name,long ms){setAudio(name,ms,audioStartMs);}
+ /** The music block: its name, the file's length, and where it starts on the timeline. */
+ public void setAudio(String name,long ms,long startMs){audioName=name==null?"":name;audioMs=ms;audioStartMs=Math.max(0,startMs);baseDirty=true;invalidate();}
  public long startMs(){return startMs;}public long endMs(){return endMs;}
  /** Text in the bubble above the playhead: mm:ss of the current position. */
  static String ar(String v){if(v==null)return null;StringBuilder b=new StringBuilder(v.length());for(int i=0;i<v.length();i++){char c=v.charAt(i);if(c>='0'&&c<='9')b.append((char)('\u0660'+(c-'0')));else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
@@ -86,6 +93,9 @@ public class TrimBar extends View {
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
  private float lastX;
  private boolean ovDrag=false; private float ovDragX=0; private long ovDragStart=0;
+ private boolean auDrag=false; private float auDragX=0; private long auDragStart=0;
+ /** True when the touch lands on the music block, so it can be dragged along the timeline. */
+ private boolean inAudioRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d;return y>=aTop-4*d&&y<=aBot+4*d;}
  /** True when the touch lands on the second video lane's row, so it can be dragged along the timeline. */
  private boolean inOverlayRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d,oTop=aBot+3*d,oBot=oTop+16*d;return y>=oTop-4*d&&y<=oBot+4*d;}
  @Override protected void onMeasure(int w,int h){setMeasuredDimension(View.getDefaultSize(0,w),(int)((hasOv?145:126)*d));}
@@ -172,7 +182,7 @@ public class TrimBar extends View {
    if(clipVol<0.999f){float ly=mid+amp*(1-clipVol*2)+amp;if(ly<wTop)ly=wTop;if(ly>wBot)ly=wBot;p.setColor(0xffffd54f);p.setStrokeWidth(1.4f*d);c.drawLine(x0,ly,x1,ly,p);}
   }
   p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
-  if(!audioName.isEmpty()){long ae=audioMs>0?Math.min(duration,audioMs):duration;float ax0=x(0),ax1=x(ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);String al="♪ "+audioName;float acx=Math.max(ax0,x0)+(Math.min(ax1,w)-Math.max(ax0,x0))/2f;float aw=p.measureText(al);if(aw>Math.min(ax1,w)-Math.max(ax0,x0)-8*d&&aw>0)p.setTextSize(Math.max(8*d,11*d*(Math.min(ax1,w)-Math.max(ax0,x0)-8*d)/aw));c.drawText(al,acx,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
+  if(!audioName.isEmpty()){long ae=Math.max(100,Math.min(audioMs>0?audioMs:duration,duration-audioStartMs));float ax0=x(audioStartMs),ax1=x(audioStartMs+ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);String al="♪ "+audioName;float acx=Math.max(ax0,x0)+(Math.min(ax1,w)-Math.max(ax0,x0))/2f;float aw=p.measureText(al);if(aw>Math.min(ax1,w)-Math.max(ax0,x0)-8*d&&aw>0)p.setTextSize(Math.max(8*d,11*d*(Math.min(ax1,w)-Math.max(ax0,x0)-8*d)/aw));c.drawText(al,acx,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
   else{rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(waveState==2?0xfff0a6a6:0xff9fb0c6);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);c.drawText(waveState==2?"مسار الصوت: المقطع مافيهوش صوت — مفيش موجة تترسم":waveState==1?"مسار الصوت: صوت الفيديو شغّال — مفيش موسيقى مضافة":"مسار الصوت: بيقيس الصوت…",(Math.max(x0,0)+Math.min(x1,w))/2f,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
   if(hasOv){
     p.setColor(0xff16202c);c.drawRect(x0,oTop,x1,oBot,p);
@@ -195,6 +205,7 @@ public class TrimBar extends View {
   switch(e.getActionMasked()){
    case MotionEvent.ACTION_DOWN:{
     if(hasOv&&inOverlayRow(e.getY())){ovDrag=true;ovDragX=ex;ovDragStart=ovStartMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
+    if(!audioName.isEmpty()&&inAudioRow(e.getY())){auDrag=true;auDragX=ex;auDragStart=audioStartMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     float ds=Math.abs(ex-(x(startMs)-7*d)),de=Math.abs(ex-(x(endMs)+7*d));
     if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
     lastX=ex;
@@ -202,12 +213,14 @@ public class TrimBar extends View {
     scrubbing=true;return true;}
    case MotionEvent.ACTION_MOVE:{
     if(ovDrag){long q=LaneGap.clampStart(ovStartMs+(long)((ex-ovDragX)/ppm()),duration,ovLenMs);if(q!=ovStartMs){ovStartMs=q;baseDirty=true;invalidate();}return true;}
+    if(auDrag){long len=Math.max(100,Math.min(audioMs>0?audioMs:duration,duration-auDragStart));long q=LaneGap.clampStart(audioStartMs+(long)((ex-auDragX)/ppm()),duration,len);if(q!=audioStartMs){audioStartMs=q;baseDirty=true;invalidate();}return true;}
     if(scrubbing){long q=Math.max(0,Math.min(duration,Math.round(playMs-(ex-lastX)/ppm())));lastX=ex;playMs=q;invalidate();if(scrub!=null)scrub.onScrub(q);return true;}
     long t=ms(ex);
     if(dragging==1)startMs=Math.min(t,endMs-MIN_MS);else if(dragging==2)endMs=Math.max(t,startMs+MIN_MS);else return false;
     startMs=Math.max(0,startMs);endMs=Math.min(duration,endMs);
     invalidate();if(listener!=null)listener.onChanged(startMs,endMs,dragging==1,false);return true;}
-   case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:{if(ovDrag){ovDrag=false;if(ovMover!=null)ovMover.onOverlayMoved(ovStartMs);return true;}
+   case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:{if(auDrag){auDrag=false;if(audioMover!=null)audioMover.onAudioMoved(audioStartMs);return true;}
+    if(ovDrag){ovDrag=false;if(ovMover!=null)ovMover.onOverlayMoved(ovStartMs);return true;}
     if(scrubbing){scrubbing=false;return true;}
     boolean s=dragging==1;boolean was=dragging!=0;dragging=0;if(was&&listener!=null)listener.onChanged(startMs,endMs,s,true);return was;}
   }
