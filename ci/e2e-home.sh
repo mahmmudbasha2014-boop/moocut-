@@ -169,8 +169,8 @@ echo "after step2: export files=$N" >> result-home.txt
 PREV=-1
 for i in $(seq 1 40); do
   sleep 6
-  SZ=$(adb shell run-as com.mahmoud.videoeditor ls -l cache 2>/dev/null | grep 'export-' | awk '{print $4}' | sort -n | tail -1)
-  SZ=${SZ:-0}
+  SZ=$(adb shell run-as com.mahmoud.videoeditor ls -l cache 2>/dev/null | grep 'export-' | awk '{print $4}' | tr -dc '0-9' | sort -n | tail -1)
+  case "$SZ" in ''|*[!0-9]*) SZ=0;; esac
   echo "poll $i: newest export size=$SZ" >> result-home.txt
   if [ "$SZ" -gt 10000 ] && [ "$SZ" = "$PREV" ]; then break; fi
   PREV=$SZ
@@ -180,6 +180,7 @@ adb exec-out screencap -p > export-done.png
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
 N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
+case "$N" in ''|*[!0-9]*) N=0;; esac
 [ "$N" -lt 1 ] && fail "export produced no file in the app cache ($1)"
 OUT=$(adb shell run-as com.mahmoud.videoeditor ls -t cache 2>/dev/null | grep '^export-' | head -1)   # newest, not first
 echo "== PULL $1 $OUT" >> result-home.txt
