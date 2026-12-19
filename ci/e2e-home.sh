@@ -73,7 +73,7 @@ adb exec-out screencap -p > tools.png
 echo "== TITLE" >> result-home.txt
 TEST_TOTAL=$((TEST_TOTAL+1))
 adb shell am force-stop com.mahmoud.videoeditor
-adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_title_end 2 --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --es mt_demo_music_uri "content://media/external/video/media/$AUID" --ei mt_demo_music_start 2000 --es mt_demo_cues "500,2500|4000,6000" --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_title_end 2 --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri 'content://media/external/video/media/$SVID' --ei mt_demo_overlay_start 2500 --es mt_demo_music_uri 'content://media/external/video/media/$AUID' --ei mt_demo_music_start 2000 --es mt_demo_cues '500,2500|4000,6000' --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
 # Drag the text block. Its row is found in the screenshot (the violet 0x7c3aed band) instead of a

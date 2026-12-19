@@ -156,5 +156,11 @@ preflight() {
     [ "$(type -t "$f")" = function ] || harnessFail "helper $f is not defined before the test body"
   done
   adb wait-for-device || harnessFail "no device"
+  # a launch line with a quote inside the adb shell string split once into a pipe and read as "app not on screen"
+  LIBDIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
+  for f in "$LIBDIR/lib.sh" "$LIBDIR/e2e-home.sh"; do
+    BAD=$(awk 'index($0,"adb shell \"")==1 { n=gsub(/"/,""); if (n!=2) print FILENAME":"NR }' "$f")
+    [ -z "$BAD" ] || harnessFail "unbalanced quotes in launch line: $BAD"
+  done
 }
 preflight
