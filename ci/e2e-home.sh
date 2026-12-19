@@ -22,11 +22,11 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 sleep 4
 SVID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null | grep silent | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
 echo "silent video id [$SVID]" >> result-home.txt
-adb push /tmp/tone.m4a /sdcard/Movies/tone.m4a >> result-home.txt 2>&1
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/tone.m4a >/dev/null 2>&1
+adb push /tmp/tone.mp4 /sdcard/Movies/tone.mp4 >> result-home.txt 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/tone.mp4 >/dev/null 2>&1
 sleep 4
-AUID=$(adb shell content query --uri content://media/external/audio/media --projection _id:_display_name 2>/dev/null | grep tone | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
-echo "tone audio id [$AUID]" >> result-home.txt
+AUID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null | grep tone | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+echo "tone clip id [$AUID]" >> result-home.txt
 adb shell content query --uri content://media/external/video/media --projection _id:_display_name >> result-home.txt 2>&1
 adb shell wm size >> result-home.txt 2>&1
 adb shell am start -n com.mahmoud.videoeditor/.MainActivity >> result-home.txt 2>&1
@@ -57,7 +57,7 @@ if [ -n "$XY" ]; then adb shell input tap $XY; sleep 12; fi
 adb exec-out screencap -p > tools.png
 echo "== TITLE" >> result-home.txt
 adb shell am force-stop com.mahmoud.videoeditor
-adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --es mt_demo_music_uri "content://media/external/audio/media/$AUID" --ei mt_demo_music_start 2000 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --es mt_demo_music_uri "content://media/external/video/media/$AUID" --ei mt_demo_music_start 2000 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
 hideIme() { if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then adb shell input keyevent 4 >/dev/null 2>&1; sleep 2; fi; }
@@ -207,9 +207,9 @@ done
 # Same title, same overlay, same trim, but no music: tells us whether the music is what breaks the export.
 echo "== THIRD EXPORT: no music" >> result-home.txt
 adb shell am force-stop com.mahmoud.videoeditor
-sleep 3
+sleep 8
 adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
-sleep 20
+sleep 26
 ensureApp
 dumpUi u7
 XY=$(tapBy /tmp/u7.xml 'content-desc="قص"'); echo "third trim tool [$XY]" >> result-home.txt
