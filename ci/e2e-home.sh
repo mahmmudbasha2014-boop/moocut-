@@ -60,6 +60,12 @@ adb shell am force-stop com.mahmoud.videoeditor
 adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --es mt_demo_music_uri "content://media/external/video/media/$AUID" --ei mt_demo_music_start 2000 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
+# drag the text block: the status line must say where it now starts
+adb shell input swipe 800 1330 980 1330 500 >/dev/null 2>&1
+sleep 3
+adb exec-out screencap -p > text-drag.png
+dumpUi utxt
+echo "text drag status: $(grep -o 'text="[^"]*النص بقى يبدأ[^"]*"' /tmp/utxt.xml | head -1)" >> result-home.txt
 hideIme() { if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then adb shell input keyevent 4 >/dev/null 2>&1; sleep 2; fi; }
 fail() { adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1; echo "FATAL: $*" >> result-home.txt; adb exec-out screencap -p > failure.png; adb logcat -d | tail -80 >> result-home.txt; exit 1; }
 ensureApp() {

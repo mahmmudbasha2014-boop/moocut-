@@ -125,6 +125,25 @@ public class TrimBarTest {
   Assert.assertTrue("labels collide on a one hour clip",((Long)ls.invoke(b))*ppm>=30*d3);
   new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-badge-long.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
  }
+ /** The text block drags like the others and keeps its length inside the clip. */
+ @Test public void textBlockDragsAndStopsAtTheEdges()throws Exception{
+  TrimBar b=new TrimBar(RuntimeEnvironment.getApplication());
+  final long[] moved={-1};b.setTitleMover(m->moved[0]=m);
+  long dur=60000;b.setDuration(dur);b.setTitleSpan(10000,20000);
+  b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+  b.layout(0,0,1080,b.getMeasuredHeight());
+  float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
+  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur),left=(1080-dur*ppm)/2f;
+  float y=(20*d3+40*d3+3*d3+16*d3+3*d3+18*d3+3*d3)+8*d3;   // inside the text row
+  long t=SystemClock.uptimeMillis();
+  MotionEvent dn=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,left+12000*ppm,y,0);b.dispatchTouchEvent(dn);dn.recycle();
+  MotionEvent mv=MotionEvent.obtain(t,t+10,MotionEvent.ACTION_MOVE,left+12000*ppm+50000*ppm,y,0);b.dispatchTouchEvent(mv);mv.recycle();
+  MotionEvent up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,left+12000*ppm+50000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
+  Assert.assertEquals(50000,moved[0],60);
+  Assert.assertEquals(60000,b.titleEnd());
+  Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
+  new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-text-block.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
+ }
  @Test public void homeHidesEditorUntilVideoLoaded(){
   MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
   View e=a.findViewById(android.R.id.content).findViewWithTag("editor");Assert.assertNotNull(e);Assert.assertEquals(View.GONE,e.getVisibility());

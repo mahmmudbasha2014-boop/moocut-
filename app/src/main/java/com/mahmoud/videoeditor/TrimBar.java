@@ -39,6 +39,11 @@ public class TrimBar extends View {
  public interface AudioMover{void onAudioMoved(long startMs);}
  private AudioMover audioMover;
  public void setAudioMover(AudioMover m){audioMover=m;}
+ /** Told where the person dropped the text block, so the title moves with it. */
+ public interface TitleMover{void onTitleMoved(long startMs);}
+ private TitleMover titleMover;
+ public void setTitleMover(TitleMover m){titleMover=m;}
+ public long titleStart(){return titleA;} public long titleEnd(){return titleB;}
  public long audioStartMs(){return audioStartMs;}
  private float[] wave; private long waveMs=0; private float clipVol=1f; private float waveFloorDb=-60f, waveMaxDb=0f; private int waveState=0;
  /** Second video lane: a clip that plays over the base one, starting at ovStartMs for ovLenMs. */
@@ -96,7 +101,10 @@ public class TrimBar extends View {
  private float lastX;
  private boolean ovDrag=false; private float ovDragX=0; private long ovDragStart=0;
  private boolean auDrag=false; private float auDragX=0; private long auDragStart=0;
+ private boolean txDrag=false; private float txDragX=0; private long txDragStart=0;
  /** True when the touch lands on the music block, so it can be dragged along the timeline. */
+ /** True when the touch lands on the text block, so it can be dragged along the timeline. */
+ private boolean inTitleRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d;float tTop=(hasOv?aBot+3*d+16*d:aBot)+3*d;return y>=tTop-3*d&&y<=getHeight();}
  private boolean inAudioRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d;return y>=aTop-4*d&&y<=aBot+4*d;}
  /** True when the touch lands on the second video lane's row, so it can be dragged along the timeline. */
  private boolean inOverlayRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d,oTop=aBot+3*d,oBot=oTop+16*d;return y>=oTop-4*d&&y<=oBot+4*d;}
@@ -215,6 +223,7 @@ public class TrimBar extends View {
   float ex=e.getX();
   switch(e.getActionMasked()){
    case MotionEvent.ACTION_DOWN:{
+    if(titleA>=0&&inTitleRow(e.getY())){txDrag=true;txDragX=ex;txDragStart=titleA;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     if(hasOv&&inOverlayRow(e.getY())){ovDrag=true;ovDragX=ex;ovDragStart=ovStartMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     if(!audioName.isEmpty()&&inAudioRow(e.getY())){auDrag=true;auDragX=ex;auDragStart=audioStartMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     float ds=Math.abs(ex-(x(startMs)-7*d)),de=Math.abs(ex-(x(endMs)+7*d));
@@ -224,13 +233,15 @@ public class TrimBar extends View {
     scrubbing=true;return true;}
    case MotionEvent.ACTION_MOVE:{
     if(ovDrag){long q=LaneGap.clampStart(ovStartMs+(long)((ex-ovDragX)/ppm()),duration,ovLenMs);if(q!=ovStartMs){ovStartMs=q;baseDirty=true;invalidate();}return true;}
+    if(txDrag){long len=Math.max(100,titleB-titleA);long q=LaneGap.clampStart(txDragStart+(long)((ex-txDragX)/ppm()),duration,len);if(q!=titleA){long shift=q-titleA;titleA=q;titleB=q+len;baseDirty=true;invalidate();}return true;}
     if(auDrag){long len=Math.max(100,Math.min(audioMs>0?audioMs:duration,duration-auDragStart));long q=LaneGap.clampStart(audioStartMs+(long)((ex-auDragX)/ppm()),duration,len);if(q!=audioStartMs){audioStartMs=q;baseDirty=true;invalidate();}return true;}
     if(scrubbing){long q=Math.max(0,Math.min(duration,Math.round(playMs-(ex-lastX)/ppm())));lastX=ex;playMs=q;invalidate();if(scrub!=null)scrub.onScrub(q);return true;}
     long t=ms(ex);
     if(dragging==1)startMs=Math.min(t,endMs-MIN_MS);else if(dragging==2)endMs=Math.max(t,startMs+MIN_MS);else return false;
     startMs=Math.max(0,startMs);endMs=Math.min(duration,endMs);
     invalidate();if(listener!=null)listener.onChanged(startMs,endMs,dragging==1,false);return true;}
-   case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:{if(auDrag){auDrag=false;if(audioMover!=null)audioMover.onAudioMoved(audioStartMs);return true;}
+   case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:{if(txDrag){txDrag=false;if(titleMover!=null)titleMover.onTitleMoved(titleA);return true;}
+    if(auDrag){auDrag=false;if(audioMover!=null)audioMover.onAudioMoved(audioStartMs);return true;}
     if(ovDrag){ovDrag=false;if(ovMover!=null)ovMover.onOverlayMoved(ovStartMs);return true;}
     if(scrubbing){scrubbing=false;return true;}
     boolean s=dragging==1;boolean was=dragging!=0;dragging=0;if(was&&listener!=null)listener.onChanged(startMs,endMs,s,true);return was;}
