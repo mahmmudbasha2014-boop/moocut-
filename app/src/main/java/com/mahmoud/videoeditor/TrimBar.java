@@ -150,6 +150,7 @@ public class TrimBar extends View {
    float span=Math.max(1f,waveMaxDb-waveFloorDb);float barW=1.6f*d;
    for(int i=0;i<cols;i+=Math.max(1,(int)(2.6f*d))){long ms=(long)((x1-(x0+i))/(x1-x0)*waveMs);if(ms<0||ms>waveMs)continue;int wi=(int)Math.min(wave.length-1,ms/20);float db=wave[wi];float v=Math.max(0f,Math.min(1f,(db-waveFloorDb)/span));v=(float)Math.pow(v,0.8f);float hh=Math.max(0.5f*d,amp*v);c.drawRect(x0+i,mid-hh,x0+i+barW,mid+hh,p);}
    p.setStrokeWidth(1*d);
+   p.setStyle(Paint.Style.FILL);   /* the waveform leaves the paint on STROKE, which outlined every row below it */
    if(clipVol<0.999f){float ly=mid+amp*(1-clipVol*2)+amp;if(ly<wTop)ly=wTop;if(ly>wBot)ly=wBot;p.setColor(0xffffd54f);p.setStrokeWidth(1.4f*d);c.drawLine(x0,ly,x1,ly,p);}
   }
   p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
