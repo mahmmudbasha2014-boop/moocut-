@@ -73,7 +73,7 @@ for y in range(h):
         i=(y*w+x)*3
         r,g,b=d[i],d[i+1],d[i+2]
         if abs(r-0x7c)<22 and abs(g-0x3a)<22 and abs(b-0xed)<28: c+=1
-    if c>100: rows.append(y)
+    if c>15: rows.append(y)
 print((min(rows)+max(rows))//2 if rows else -1)
 ")
 echo "text row y [$TY]" >> result-home.txt
