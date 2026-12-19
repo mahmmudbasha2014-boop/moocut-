@@ -188,7 +188,7 @@ N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^ex
 case "$N" in ''|*[!0-9]*) N=0;; esac
 if [ "$N" -lt 1 ]; then
   echo "NOFILE $1" >> result-home.txt
-  adb logcat -d -v brief | grep -aE "Transformer|ExportException|MediaCodec|MOOCUT|Caused by|at androidx" | tail -80 >> result-home.txt
+  adb logcat -d -v brief | grep -aE "MOOCUTEXPORT|ExportException|Caused by|E/Transformer|E/ExoPlayer|E/MediaCodec" | tail -120 >> result-home.txt
   return
 fi
 OUT=$(adb shell run-as com.mahmoud.videoeditor ls -t cache 2>/dev/null | grep '^export-' | head -1)   # newest, not first
@@ -210,9 +210,11 @@ adb shell am force-stop com.mahmoud.videoeditor
 sleep 3
 adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 20
+ensureApp
 dumpUi u7
 XY=$(tapBy /tmp/u7.xml 'content-desc="قص"'); echo "third trim tool [$XY]" >> result-home.txt
 if [ -n "$XY" ]; then adb shell input tap $XY; sleep 5; typeInto 1 "0.8"; typeInto 2 "5.0"; hideIme; sleep 2; fi
+ensureApp; sleep 3
 exportNow exported-nomusic.mp4
 
 # Same trim, same title, filter off: the pair exported.mp4 / exported-nofilter.mp4 is the filter proof.
