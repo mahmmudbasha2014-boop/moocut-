@@ -105,9 +105,14 @@ for attempt in 1 2 3; do
   else
     adb shell input tap $XY
   fi
-  sleep 8
+  # the sheet closes as soon as the export starts, and the file only appears a minute later: wait for the
+  # FILE, not for the sheet. An 8 s window here once closed the sheet, found nothing and called it a defect.
+  for w in $(seq 1 20); do
+    sleep 6
+    NEW=$(newExport)
+    [ -n "$NEW" ] && break
+  done
   adb exec-out screencap -p > export-attempt$attempt.png
-  NEW=$(newExport)
   echo "attempt $attempt new export [$NEW]" >> result-home.txt
   [ -n "$NEW" ] && break
 done
