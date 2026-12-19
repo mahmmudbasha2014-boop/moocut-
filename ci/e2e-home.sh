@@ -61,9 +61,26 @@ adb shell am force-stop com.mahmoud.videoeditor
 adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'عيني على الشغل' --ei mt_demo_fade 2 --ei mt_demo_filter 2 --ei mt_demo_split 2900 --es mt_demo_overlay_uri "content://media/external/video/media/$SVID" --ei mt_demo_overlay_start 2500 --es mt_demo_music_uri "content://media/external/video/media/$AUID" --ei mt_demo_music_start 2000 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 22
 adb exec-out screencap -p > title.png
-# drag the text block: the status line must say where it now starts
-adb shell input swipe 800 1330 980 1330 500 >/dev/null 2>&1
-sleep 3
+# Drag the text block. Its row is found in the screenshot (the violet 0x7c3aed band) instead of a
+# guessed y: a fixed point sat in the gap between rows and the drag never reached the block.
+ffmpeg -v error -y -i title.png -f rawvideo -pix_fmt rgb24 /tmp/title.raw >/dev/null 2>&1
+TY=$(python3 -c "
+d=open('/tmp/title.raw','rb').read(); w,h=1080,2400
+rows=[]
+for y in range(h):
+    c=0
+    for x in range(0,w,4):
+        i=(y*w+x)*3
+        r,g,b=d[i],d[i+1],d[i+2]
+        if abs(r-0x7c)<22 and abs(g-0x3a)<22 and abs(b-0xed)<28: c+=1
+    if c>100: rows.append(y)
+print((min(rows)+max(rows))//2 if rows else -1)
+")
+echo "text row y [$TY]" >> result-home.txt
+if [ "$TY" -gt 0 ] 2>/dev/null; then
+  adb shell input swipe 700 $TY 900 $TY 500 >/dev/null 2>&1
+  sleep 3
+fi
 adb exec-out screencap -p > text-drag.png
 dumpUi utxt
 echo "text drag status: $(grep -o 'text="[^"]*النص بقى يبدأ[^"]*"' /tmp/utxt.xml | head -1)" >> result-home.txt
