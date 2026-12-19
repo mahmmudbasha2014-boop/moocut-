@@ -140,11 +140,13 @@ public class TrimBar extends View {
   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);p.setTextAlign(Paint.Align.LEFT);
   /* Measured with the same bold face it is drawn with: measuring regular and drawing bold made the
      badge wider than the space reserved for it, so its last word ran off the screen. */
-  float sw2=p.measureText(selCache);
+  float swDraw=p.measureText(selCache);
   /* Reserve room for the widest value this badge can ever show, not for the one on screen right now:
-     a longer selection pushed the last word off the edge. */
-  sw2=Math.max(sw2,p.measureText("المختار ١٢٣٤٫٥ ث"));
+     a longer selection pushed the last word off the edge. The badge is placed against that reserve, but
+     labels are only kept clear of the text actually drawn, so the reserve does not eat a label. */
+  float sw2=swDraw;
   float sx2=getWidth()-sw2-16*d;if(sx2<x0+4*d)sx2=x0+4*d;
+  float badgeL=sx2,badgeR=sx2+swDraw;
   /* Until a position is known, no playhead is drawn: a line in the middle with a 0:00 bubble reads as a
      place the clip is not, and it does not share the ruler's coordinates. */
   boolean head=playMs>=0;
@@ -155,7 +157,7 @@ public class TrimBar extends View {
   p.setTypeface(Typeface.DEFAULT);p.setTextSize(10*d);p.setColor(0xff94a3b8);
   for(long t=0;t<=duration;t+=labelStep()){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;String lb=(t/60000)+":"+String.format(java.util.Locale.US,"%02d",(t/1000)%60);float lx=tx+3*d;float lw=p.measureText(lb);
    if(lx+lw>bx-2*d&&lx<bx+tw2+10*d)continue;
-   if(lx+lw>sx2-6*d&&lx<sx2+sw2+5*d)continue;
+   if(lx+lw>badgeL-4*d&&lx<badgeR+5*d)continue;
    c.drawText(lb,lx,rulerTop+8*d,p);}
   if(head){
    /* The playhead is drawn before the handles so a handle at 0:00 stays visible instead of being
