@@ -46,7 +46,9 @@ jobs:
           fi
           # the tone is an mp4 with only an audio track: the app already has READ_MEDIA_VIDEO, and a plain
           # audio file in the media store is unreadable on API 33 without READ_MEDIA_AUDIO
-          ffmpeg -y -f lavfi -i "sine=frequency=440:duration=10" -c:a aac -b:a 128k -vn /tmp/tone.mp4 >/dev/null 2>&1
+          # the tone needs a video track: an audio-only file lands in the audio media store, which the app
+          # cannot read on API 33 without READ_MEDIA_AUDIO. The app drops the picture when it mixes music.
+          ffmpeg -y -f lavfi -i "color=c=black:s=320x240:r=15:d=10" -f lavfi -i "sine=frequency=440:duration=10" -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 128k -shortest /tmp/tone.mp4 >/dev/null 2>&1
           ls -l /tmp/v*.mp4 /tmp/tone.mp4
       - name: emu
         uses: reactivecircus/android-emulator-runner@v2
