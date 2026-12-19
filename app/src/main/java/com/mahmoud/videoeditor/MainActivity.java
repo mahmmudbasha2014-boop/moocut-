@@ -1215,7 +1215,7 @@ public class MainActivity extends Activity {
       if(mv[musicVol.getSelectedItemPosition()]!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mm=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mm.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(mv[musicVol.getSelectedItemPosition()]));mau.add(mm);}
       MediaItem mi2=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(endMs).build()).build();
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(new EditedMediaItem.Builder(mi2).setRemoveVideo(true).setEffects(new Effects(mau,new java.util.ArrayList<>())).build()).build());}
-     if(overlayUri!=null&&overlayLenMs>0){seqs.add(overlayLane());}
+     if(overlayUri!=null&&overlayLenMs>0){seqs.add(overlayLane(r.startMs));}
      android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size());
      transformer.start(new Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
@@ -1226,7 +1226,7 @@ public class MainActivity extends Activity {
          at the head of a sequence, so a later start needs a padding item and that is the next step. */
       java.util.List<EditedMediaItemSequence> lanes=new java.util.ArrayList<>();
       lanes.add(new EditedMediaItemSequence.Builder(baseItem).build());
-      lanes.add(overlayLane());
+      lanes.add(overlayLane(r.startMs));
       transformer.start(new Composition.Builder(lanes).build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
     transformer.start(baseItem,output.getAbsolutePath());handler.post(progressTick);}}
@@ -1237,21 +1237,22 @@ public class MainActivity extends Activity {
   * A sequence has no gap at the head, so the empty space is a transparent still of the right length;
   * without it a clip that starts late would be pulled back to 0 and cover the base footage.
   */
- private EditedMediaItemSequence overlayLane(){
+ private EditedMediaItemSequence overlayLane(long baseInMs){
   long[] sp=LaneGap.span(overlayStartMs,overlayLenMs,duration);
   long ovIn=overlayInMs,ovLen=Math.max(1,Math.min(overlayLenMs,sp[1]-sp[0]));
   long pad=LaneGap.padMs(sp[0]);
   MediaItem om=new MediaItem.Builder().setUri(overlayUri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(ovIn).setEndPositionMs(ovIn+ovLen).build()).build();
   java.util.ArrayList<EditedMediaItem> items=new java.util.ArrayList<>();
   if(pad>0){
-    Uri padUri=padStill();
-    if(padUri!=null){
-      java.util.ArrayList<androidx.media3.common.Effect> pe=new java.util.ArrayList<>();
-      pe.add(new androidx.media3.effect.AlphaScale(0f));
-      MediaItem pm=new MediaItem.Builder().setUri(padUri).build();
-      items.add(new EditedMediaItem.Builder(pm).setDurationUs(pad*1000L).setFrameRate(30).setRemoveAudio(true)
-        .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),pe)).build());
-    }
+    /* The padding is the base clip itself, made transparent: same kind of item as the lane clip, so the
+       join has no decoder flush (a still image left a two-frame flash of the base), and if the alpha
+       ever stopped working it would draw exactly what the base already shows, so it stays invisible. */
+    java.util.ArrayList<androidx.media3.common.Effect> pe=new java.util.ArrayList<>();
+    pe.add(new androidx.media3.effect.AlphaScale(0f));
+    MediaItem pm=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+      .setStartPositionMs(baseInMs).setEndPositionMs(Math.min(baseInMs+pad,duration)).build()).build();
+    items.add(new EditedMediaItem.Builder(pm).setRemoveAudio(true)
+      .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),pe)).build());
   }
   items.add(new EditedMediaItem.Builder(om).setRemoveAudio(true).build());
   android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());

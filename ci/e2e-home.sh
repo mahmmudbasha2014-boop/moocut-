@@ -154,7 +154,7 @@ adb exec-out screencap -p > pretap1.png
 # step 2: the sheet's own button, found in a fresh dump. A hardcoded point missed it once the sheet's
 # text grew, which read as "the export produced no file" when the button was simply never tapped.
 dumpUi u6
-XY=$(grep -o '<node[^>]*text="تصدير الفيديو"[^>]*>' /tmp/u6.xml | tail -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+XY=$(grep -o '<node[^>]*text="تجهيز الفيديو المقصوص"[^>]*>' /tmp/u6.xml | tail -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
 echo "step2 button [$XY]" >> result-home.txt
 if [ -z "$XY" ]; then
   if cyanAt 150 2030; then echo "no node, cyan button at 150,2030 - tapping" >> result-home.txt; adb shell input tap 150 2030; else fail "export settings button is not on screen"; fi
