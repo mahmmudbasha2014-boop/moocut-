@@ -76,8 +76,11 @@ public class TrimBar extends View {
  /** Text in the bubble above the playhead: mm:ss of the current position. */
  static String ar(String v){if(v==null)return null;StringBuilder b=new StringBuilder(v.length());for(int i=0;i<v.length();i++){char c=v.charAt(i);if(c>='0'&&c<='9')b.append((char)('\u0660'+(c-'0')));else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
  String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;return (ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60);}
- // Zoomed all the way out: the whole clip fits the width, like a normal editor timeline. Never wider than 36 px per second.
- private float ppm(){float fit=(getWidth()-60*d)/Math.max(1f,duration);return Math.max(0.004f*d,Math.min(400*d/1000f,fit));}
+ /* The whole clip always fits the width, like a normal editor timeline: a bar that cannot show the end of
+    the clip is not a timeline. Very short clips are capped so they do not stretch to a silly scale. */
+ private float ppm(){float fit=(getWidth()-60*d)/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
+ /** Ruler step for this clip's length: dense on a short clip, coarse on a long one, so labels never pile up. */
+ private long tickMs(){return duration<30000?5000:duration<120000?15000:duration<600000?30000:60000;}
  private float left(){return (getWidth()-duration*ppm())/2f;}
  private float x(long ms){return left()+ms*ppm();}
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
@@ -109,23 +112,28 @@ public class TrimBar extends View {
   p.setTypeface(Typeface.DEFAULT);p.setTextSize(10*d);p.setTextAlign(Paint.Align.LEFT);
   float sw2=p.measureText(selCache);
   float sx2=getWidth()-sw2-8*d;if(sx2<x0)sx2=x0+4*d;
-  float px=playMs>=0?x(Math.min(playMs,duration)):getWidth()/2f;
+  /* Until a position is known, no playhead is drawn: a line in the middle with a 0:00 bubble reads as a
+     place the clip is not, and it does not share the ruler's coordinates. */
+  boolean head=playMs>=0;
+  float px=head?x(Math.min(playMs,duration)):-1e4f;
   String tt=bubbleText();
   p.setTypeface(Typeface.DEFAULT_BOLD);float tw2=p.measureText(tt);
-  float bx=px-tw2/2-4*d;bx=Math.max(2*d,Math.min(getWidth()-tw2-8*d,bx));
+  float bx=px-tw2/2-4*d;if(head)bx=Math.max(2*d,Math.min(getWidth()-tw2-8*d,bx));
   p.setTypeface(Typeface.DEFAULT);p.setTextSize(10*d);p.setColor(0xff94a3b8);
-  for(long t=0;t<=duration;t+=5000){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;String lb=(t/60000)+":"+String.format(java.util.Locale.US,"%02d",(t/1000)%60);float lx=tx+3*d;float lw=p.measureText(lb);
+  for(long t=0;t<=duration;t+=tickMs()){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;String lb=(t/60000)+":"+String.format(java.util.Locale.US,"%02d",(t/1000)%60);float lx=tx+3*d;float lw=p.measureText(lb);
    if(lx+lw>bx-2*d&&lx<bx+tw2+10*d)continue;
    if(lx+lw>sx2-6*d&&lx<sx2+sw2+5*d)continue;
    c.drawText(lb,lx,rulerTop+8*d,p);}
-  p.setColor(0xffffffff);c.drawRect(px-d,rulerTop,px+d,getHeight()-2*d,p);
-  p.setColor(0xff22d3ee);rf.set(px-6*d,rulerTop,px+6*d,rulerTop+7*d);c.drawRoundRect(rf,2*d,2*d,p);
-  p.setColor(0xff0f172a);c.drawRect(bx-1*d,rulerTop-1*d,bx+tw2+9*d,rulerTop+12*d,p);
-  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);
-  rf.set(bx,rulerTop-1*d,bx+tw2+8*d,rulerTop+11*d);
-  p.setColor(0xff22d3ee);c.drawRoundRect(rf,3*d,3*d,p);
-  p.setColor(0xff0f172a);c.drawText(tt,bx+4*d,rulerTop+8*d,p);
-  p.setTypeface(Typeface.DEFAULT);
+  if(head){
+   p.setColor(0xffffffff);c.drawRect(px-d,rulerTop,px+d,getHeight()-2*d,p);
+   p.setColor(0xff22d3ee);rf.set(px-6*d,rulerTop,px+6*d,rulerTop+7*d);c.drawRoundRect(rf,2*d,2*d,p);
+   p.setColor(0xff0f172a);c.drawRect(bx-1*d,rulerTop-1*d,bx+tw2+9*d,rulerTop+12*d,p);
+   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);
+   rf.set(bx,rulerTop-1*d,bx+tw2+8*d,rulerTop+11*d);
+   p.setColor(0xff22d3ee);c.drawRoundRect(rf,3*d,3*d,p);
+   p.setColor(0xff0f172a);c.drawText(tt,bx+4*d,rulerTop+8*d,p);
+   p.setTypeface(Typeface.DEFAULT);
+  }
   rf.set(sx2-5*d,1.5f*d,sx2+sw2+4*d,15.5f*d);
   p.setColor(0xff0f172a);c.drawRoundRect(rf,3*d,3*d,p);
   p.setColor(0xffe2e8f0);c.drawText(selCache,sx2,12*d,p);
@@ -145,7 +153,9 @@ public class TrimBar extends View {
   float x0=x(0),x1=x(duration);
   p.setStyle(Paint.Style.FILL);p.setColor(0xff1e293b);c.drawRect(x0,top,x1,bot,p);
   p.setColor(0xff94a3b8);p.setTextSize(10*d);
-  for(long t=0;t<=duration;t+=1000){float tx=x(t);if(tx<-20*d||tx>w+20*d)continue;boolean five=t%5000==0;c.drawRect(tx-0.5f*d,five?rulerTop+6*d:rulerBot-6*d,tx+0.5f*d,rulerBot,p);}
+  {long step=tickMs();float gap=step*ppm();
+   if(gap>=3*d)for(long t=0;t<=duration;t+=step){float tx=x(t);if(tx<-20*d||tx>w+20*d)continue;c.drawRect(tx-0.5f*d,rulerTop+6*d,tx+0.5f*d,rulerBot,p);}
+   else{float tx=x(0);c.drawRect(tx-0.5f*d,rulerTop+6*d,tx+0.5f*d,rulerBot,p);}}
   if(thumbs!=null&&thumbs.length>0){float tw=(x1-x0)/thumbs.length;
    for(int i=0;i<thumbs.length;i++){if(thumbs[i]==null)continue;dst.set(Math.round(x0+i*tw),(int)top,Math.round(x0+(i+1)*tw),(int)bot);c.drawBitmap(thumbs[i],null,dst,null);}
   }else{p.setColor(0xff2c5f5b);c.drawRect(x0,top,x1,bot,p);}

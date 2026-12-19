@@ -18,7 +18,7 @@ public class TrimBarTest {
   b.setListener((s,e,ms,f)->{got[0]=s;got[1]=e;calls[0]++;fin[0]=f;});
   b.setDuration(10000);b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));b.layout(0,0,1080,b.getMeasuredHeight());
   // same mapping the bar uses: the whole clip is fitted to the width, capped at 36 px per second
-  float d3=3f,ppm=Math.max(0.004f*d3,Math.min(400*d3/1000f,(1080-60*d3)/10000f)),left=(1080-10000*ppm)/2f;
+  float d3=3f,ppm=Math.min(400*d3/1000f,(1080-60*d3)/10000f),left=(1080-10000*ppm)/2f;
   java.util.function.LongFunction<Float> xOf=ms->left+ms*ppm;
   b.setPlayhead(0);
   // start handle sits just left of x(0); drag it to 2000ms
@@ -47,7 +47,7 @@ public class TrimBarTest {
   float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
   Assert.assertEquals((int)(145*d3),b.getHeight());
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
-  float ppm=Math.max(0.004f*d3,Math.min(400*d3/1000f,(1080-60*d3)/dur)),left=(1080-dur*ppm)/2f;
+  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur),left=(1080-dur*ppm)/2f;
   float xa=left+120000*ppm,xb=left+150000*ppm;
   float oTop=(20*d3+40*d3+3*d3+16*d3+3*d3+18*d3+3*d3),y=oTop+8*d3;
   int inside=0,outside=0;
@@ -63,6 +63,25 @@ public class TrimBarTest {
   MotionEvent up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,xa+10+30000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
   Assert.assertEquals(150000,moved[0],600);
   new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-lane-long.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
+  // the clip must start and end exactly at the strip's edges, and the playhead must sit on the same scale
+  Assert.assertEquals(30*d3,left,1f);
+  Assert.assertEquals(1080-30*d3,left+dur*ppm,1f);
+  java.lang.reflect.Method tk=TrimBar.class.getDeclaredMethod("tickMs");tk.setAccessible(true);
+  Assert.assertEquals(30000L,tk.invoke(b));
+  b.setDuration(20000);Assert.assertEquals(5000L,tk.invoke(b));
+  b.setDuration(90000);Assert.assertEquals(15000L,tk.invoke(b));
+  b.setDuration(120000);Assert.assertEquals(30000L,tk.invoke(b));
+  b.setDuration(300000);Assert.assertEquals(30000L,tk.invoke(b));
+  b.setDuration(900000);Assert.assertEquals(60000L,tk.invoke(b));
+  // a shot with the playhead at the very start and the lane in place, back on the five minute clip
+  b.setDuration(300000);b.setOverlay(true,120000,30000);b.setPlayhead(0);
+  b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+  b.layout(0,0,1080,b.getMeasuredHeight());
+  Bitmap bmp2=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c2=new Canvas(bmp2);c2.drawColor(0xff0f172a);b.draw(c2);
+  try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-lane-long-head.png")){bmp2.compress(Bitmap.CompressFormat.PNG,100,f);}
+  // the white playhead must be on the strip's left edge, not floating in the middle
+  int whiteAtLeft=0;for(int yy=60;yy<b.getHeight()-6;yy++){if(bmp2.getPixel((int)left,yy)==0xffffffff)whiteAtLeft++;}
+  Assert.assertTrue("playhead is not on the strip's left edge",whiteAtLeft>10);
  }
  @Test public void homeHidesEditorUntilVideoLoaded(){
   MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
