@@ -8,6 +8,25 @@ adb wait-for-device
 for g in hide_error_dialogs:1 window_animation_scale:0 transition_animation_scale:0 animator_duration_scale:0; do
   adb shell settings put global "${g%%:*}" "${g##*:}" >/dev/null 2>&1
 done
+# helpers first: a test block placed above them failed with "dumpUi: command not found".
+hideIme() { if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then adb shell input keyevent 4 >/dev/null 2>&1; sleep 2; fi; }
+fail() { adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1; echo "FATAL: $*" >> result-home.txt; adb exec-out screencap -p > failure.png; adb logcat -d | tail -80 >> result-home.txt; exit 1; }
+ensureApp() {
+  for k in 1 2 3; do
+    adb shell uiautomator dump /sdcard/chk.xml >/dev/null 2>&1
+    adb pull /sdcard/chk.xml /tmp/chk.xml >/dev/null 2>&1
+    if grep -q 'com.mahmoud.videoeditor' /tmp/chk.xml 2>/dev/null; then return 0; fi
+    echo "app not on screen (try $k), dismissing dialog" >> result-home.txt
+    adb shell input keyevent 4 >/dev/null 2>&1
+    sleep 3
+  done
+  fail "app window not found in the UI dump"
+}
+tapBy() { # $1 xml file, $2 grep pattern -> prints "x y"
+  B=$(grep -o "<node[^>]*$2[^>]*>" "$1" | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"')
+  printf '%s' "$B" | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'
+}
+dumpUi() { adb shell uiautomator dump /sdcard/$1.xml >/dev/null 2>&1; adb pull /sdcard/$1.xml /tmp/$1.xml >> result-home.txt 2>&1; }
 echo "== INSTALL" > result-home.txt
 adb install -r app/build/outputs/apk/debug/app-debug.apk >> result-home.txt 2>&1
 adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO >> result-home.txt 2>&1
@@ -49,7 +68,6 @@ adb shell am start -a android.intent.action.VIEW -d "content://media/external/vi
 sleep 18
 adb exec-out screencap -p > editor.png
 echo "== PLAY" >> result-home.txt
-NODEP=$(grep -o '<node[^>]*content-desc="تشغيل"[^>]*>' /tmp/ui.xml | head -1)
 adb shell uiautomator dump /sdcard/ui0.xml >/dev/null 2>&1; adb pull /sdcard/ui0.xml /tmp/ui0.xml >> result-home.txt 2>&1
 PXY=$(grep -o '<node[^>]*text="▶"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' /tmp/ui0.xml | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
 echo "== PLAY TAP [$PXY]" >> result-home.txt
@@ -117,24 +135,6 @@ if [ "$TY" -gt 0 ] 2>/dev/null; then
 fi
 dumpUi utxt
 echo "text drag status: $(grep -o 'text="[^"]*النص بقى يبدأ[^"]*"' /tmp/utxt.xml | head -1)" >> result-home.txt
-hideIme() { if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then adb shell input keyevent 4 >/dev/null 2>&1; sleep 2; fi; }
-fail() { adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1; echo "FATAL: $*" >> result-home.txt; adb exec-out screencap -p > failure.png; adb logcat -d | tail -80 >> result-home.txt; exit 1; }
-ensureApp() {
-  for k in 1 2 3; do
-    adb shell uiautomator dump /sdcard/chk.xml >/dev/null 2>&1
-    adb pull /sdcard/chk.xml /tmp/chk.xml >/dev/null 2>&1
-    if grep -q 'com.mahmoud.videoeditor' /tmp/chk.xml 2>/dev/null; then return 0; fi
-    echo "app not on screen (try $k), dismissing dialog" >> result-home.txt
-    adb shell input keyevent 4 >/dev/null 2>&1
-    sleep 3
-  done
-  fail "app window not found in the UI dump"
-}
-tapBy() { # $1 xml file, $2 grep pattern -> prints "x y"
-  B=$(grep -o "<node[^>]*$2[^>]*>" "$1" | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"')
-  printf '%s' "$B" | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'
-}
-dumpUi() { adb shell uiautomator dump /sdcard/$1.xml >/dev/null 2>&1; adb pull /sdcard/$1.xml /tmp/$1.xml >> result-home.txt 2>&1; }
 
 adb logcat -d | grep MOOCUTWAVE >> result-home.txt 2>&1
 echo "== EDIT: filter" >> result-home.txt
@@ -306,6 +306,78 @@ if [ -n "$LID" ]; then
   echo "long ruler: $(grep -o 'text="[0-9]:[0-9][0-9]"' /tmp/ulong.xml | head -12 | tr '\n' ' ')" >> result-home.txt
   echo "long selected chip: $(grep -o 'text="[^"]*المختار[^"]*"' /tmp/ulong.xml | head -2 | tr '\n' ' ')" >> result-home.txt
 fi
+
+
+# == CAPTIONS IN THE EXPORTED FILE: the drag is only real if the exported video moves the caption with it.
+echo "== CAPTION EXPORT" >> result-home.txt
+capOpen() {
+  adb shell am force-stop com.mahmoud.videoeditor
+  sleep 3
+  adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_cues '500,2500|4000,6000' --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+  sleep 22
+}
+capRuns() { # $1 = png -> prints "y c0 c1 W1 c0b" for the violet caption lane (0x8b5cf6)
+  ffmpeg -v error -y -i "$1" -f rawvideo -pix_fmt rgb24 /tmp/cap.raw >/dev/null 2>&1
+  python3 -c "
+d=open('/tmp/cap.raw','rb').read()
+import re,subprocess
+sz=subprocess.run(['ffprobe','-v','error','-select_streams','v','-show_entries','stream=width,height','-of','csv=p=0','$1'],capture_output=True,text=True).stdout.strip().split(',')
+w,h=int(sz[0]),int(sz[1])
+def vio(x,y):
+    i=(y*w+x)*3;r,g,b=d[i],d[i+1],d[i+2]
+    return abs(r-0x8b)<26 and abs(g-0x5c)<26 and abs(b-0xf6)<26
+rows=[y for y in range(h) if sum(1 for x in range(0,w,4) if vio(x,y))>8]
+if not rows: print('-1 -1 -1 -1 -1');raise SystemExit
+cy=(min(rows)+max(rows))//2
+xs=[x for x in range(w) if vio(x,cy)]
+runs=[];cur=[xs[0]]
+for x in xs[1:]:
+    if x-cur[-1]<=14: cur.append(x)
+    else: runs.append((cur[0],cur[-1]));cur=[x]
+runs.append((cur[0],cur[-1]))
+runs=[r for r in runs if r[1]-r[0]>20]
+print(cy,runs[0][0],runs[0][1],runs[0][1]-runs[0][0],(runs[1][0] if len(runs)>1 else -1))
+"
+}
+capOpen
+adb exec-out screencap -p > captions-before.png
+exportNow cap-before.mp4
+capOpen
+adb exec-out screencap -p > cap0.png
+read CY CC0 CC1 CW1 CC0B <<< "$(capRuns cap0.png)"
+echo "caption lane: row y=$CY block1 x=$CC0..$CC1 width=${CW1}px (=2000 ms) block2 starts x=$CC0B" >> result-home.txt
+if [ "$CY" -gt 0 ] 2>/dev/null; then
+  PPM=$(python3 -c "print(round($CW1/2000.0,4))")
+  echo "caption px per ms [$PPM] block2 offset ms [$(python3 -c "print(round(($CC0B-$CC0)/$PPM))" 2>/dev/null)]" >> result-home.txt
+  # drag block 1 right by exactly its own width: start 500 ms -> 2500 ms
+  MIDX=$(( (CC0+CC1)/2 ))
+  adb shell input motionevent DOWN $MIDX $CY >/dev/null 2>&1
+  sleep 1
+  adb shell input motionevent MOVE $((MIDX+CW1/2)) $CY >/dev/null 2>&1
+  sleep 1
+  adb shell input motionevent MOVE $((MIDX+CW1)) $CY >/dev/null 2>&1
+  sleep 1
+  adb shell input motionevent UP $((MIDX+CW1)) $CY >/dev/null 2>&1
+  sleep 3
+  dumpUi ucap
+  echo "caption after drag: $(grep -o 'text=\"[^\"]*الكابشن بقى يبدأ[^\"]*\"' /tmp/ucap.xml | head -1)" >> result-home.txt
+  adb exec-out screencap -p > captions-after.png
+  echo "caption lane after: $(capRuns captions-after.png)" >> result-home.txt
+fi
+exportNow cap-after.mp4
+# the two exports differ only in where the caption sits: at each time, count changed pixels
+for t in 0.8 1.6 3.0 4.2; do
+  for f in cap-before cap-after; do
+    ffmpeg -v error -y -ss $t -i $f.mp4 -frames:v 1 -vf scale=270:480 -f rawvideo -pix_fmt rgb24 /tmp/$f-$t.raw >/dev/null 2>&1
+  done
+  if [ -f "/tmp/cap-before-$t.raw" ] && [ -f "/tmp/cap-after-$t.raw" ]; then
+    D=$(python3 -c "
+a=open('/tmp/cap-before-$t.raw','rb').read();b=open('/tmp/cap-after-$t.raw','rb').read()
+n=sum(1 for i in range(0,min(len(a),len(b)),3) if abs(a[i]-b[i])+abs(a[i+1]-b[i+1])+abs(a[i+2]-b[i+2])>90)
+print(n)")
+    echo "caption pixels changed at ${t}s = $D" >> result-home.txt
+  fi
+done
 
 if [ "${MISSING:-0}" -gt 0 ]; then echo "FATAL: $MISSING export(s) produced no file" >> result-home.txt; exit 1; fi
 exit 0
