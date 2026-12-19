@@ -60,7 +60,13 @@ public class TrimBar extends View {
  /** 0..1 volume of the clip's own sound, drawn as a level line over the waveform. */
  public void setClipVolume(float v){clipVol=v;baseDirty=true;invalidate();}
  public void setOverlay(boolean has,long lenMs){setOverlay(has,ovStartMs,lenMs);}
- public void setOverlay(boolean has,long startMs,long lenMs){hasOv=has;ovStartMs=Math.max(0,startMs);ovLenMs=Math.max(0,lenMs);baseDirty=true;invalidate();}
+ public void setOverlay(boolean has,long startMs,long lenMs){
+  boolean grew=has!=hasOv;
+  hasOv=has;ovStartMs=Math.max(0,startMs);ovLenMs=Math.max(0,lenMs);baseDirty=true;invalidate();
+  /* The lane row makes the bar taller. Without a new layout pass the row is drawn past the view's
+     bottom edge and gets clipped, so adding a lane from the panel would show nothing. */
+  if(grew)requestLayout();
+ }
  public long overlayStartMs(){return ovStartMs;}
  /** 0 unknown, 1 the clip has sound, 2 the clip has no audio track at all. */
  public void setNoAudio(boolean no){waveState=no?2:0;baseDirty=true;invalidate();}

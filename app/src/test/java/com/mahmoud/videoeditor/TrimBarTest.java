@@ -36,6 +36,34 @@ public class TrimBarTest {
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
   new File("/tmp/android-foundation/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/android-foundation/visual/trimbar.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
  }
+ /** Five minutes is the length where a lane drawn by proportion can drift or vanish. */
+ @Test public void laneBlockOnALongClip()throws Exception{
+  TrimBar b=new TrimBar(RuntimeEnvironment.getApplication());
+  final long[] moved={-1};b.setOverlayMover(m->moved[0]=m);
+  long dur=300000;b.setDuration(dur);
+  b.setOverlay(true,120000,30000);
+  b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+  b.layout(0,0,1080,b.getMeasuredHeight());
+  float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
+  Assert.assertEquals((int)(145*d3),b.getHeight());
+  Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
+  float ppm=Math.max(0.004f*d3,Math.min(400*d3/1000f,(1080-60*d3)/dur)),left=(1080-dur*ppm)/2f;
+  float xa=left+120000*ppm,xb=left+150000*ppm;
+  float oTop=(20*d3+40*d3+3*d3+16*d3+3*d3+18*d3+3*d3),y=oTop+8*d3;
+  int inside=0,outside=0;
+  for(int x=(int)xa+3;x<xb-3;x++){int p=bmp.getPixel(x,(int)y);if(p==0xff4c1d95)inside++;}
+  for(int x=Math.max(0,(int)left+3);x<xa-6;x++){int p=bmp.getPixel(x,(int)y);if(p==0xff4c1d95)outside++;}
+  System.out.println("LANEGEOM left="+left+" ppm="+ppm+" xa="+xa+" xb="+xb+" inside="+inside+" outside="+outside);
+  Assert.assertTrue("block missing inside its span",inside>10);
+  Assert.assertEquals("block leaked before its start",0,outside);
+  // drag it right by 30 s
+  long t=SystemClock.uptimeMillis();
+  MotionEvent dn=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,xa+10,y,0);b.dispatchTouchEvent(dn);dn.recycle();
+  MotionEvent mv=MotionEvent.obtain(t,t+10,MotionEvent.ACTION_MOVE,xa+10+30000*ppm,y,0);b.dispatchTouchEvent(mv);mv.recycle();
+  MotionEvent up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,xa+10+30000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
+  Assert.assertEquals(150000,moved[0],600);
+  new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-lane-long.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
+ }
  @Test public void homeHidesEditorUntilVideoLoaded(){
   MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
   View e=a.findViewById(android.R.id.content).findViewWithTag("editor");Assert.assertNotNull(e);Assert.assertEquals(View.GONE,e.getVisibility());
