@@ -96,6 +96,24 @@ if [ "$TY" -gt 0 ] 2>/dev/null; then
   sleep 2
 fi
 adb exec-out screencap -p > text-drag.png
+# drag left by 200 px, then by 500 px: the block must stop at the selection's start, not leave the strip
+if [ "$TY" -gt 0 ] 2>/dev/null; then
+  adb shell input motionevent DOWN 500 $TY >/dev/null 2>&1
+  sleep 1
+  adb shell input motionevent MOVE 300 $TY >/dev/null 2>&1
+  sleep 1
+  adb exec-out screencap -p > text-left.png
+  adb shell input motionevent UP 300 $TY >/dev/null 2>&1
+  sleep 2
+  adb shell input motionevent DOWN 500 $TY >/dev/null 2>&1
+  sleep 1
+  adb shell input motionevent MOVE 0 $TY >/dev/null 2>&1
+  sleep 1
+  adb exec-out screencap -p > text-left-far.png
+  adb shell input motionevent UP 0 $TY >/dev/null 2>&1
+  sleep 2
+  adb exec-out screencap -p > text-left-done.png
+fi
 dumpUi utxt
 echo "text drag status: $(grep -o 'text="[^"]*النص بقى يبدأ[^"]*"' /tmp/utxt.xml | head -1)" >> result-home.txt
 hideIme() { if adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; then adb shell input keyevent 4 >/dev/null 2>&1; sleep 2; fi; }

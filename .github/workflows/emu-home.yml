@@ -71,6 +71,9 @@ jobs:
             title.png
             text-drag.png
             text-mid.png
+            text-left.png
+            text-left-far.png
+            text-left-done.png
             edit-filter.png
             edit-trim.png
             export-done.png
