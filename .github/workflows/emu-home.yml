@@ -90,4 +90,9 @@ jobs:
             u5-attempt*.xml
             u3.xml
             u3-after.xml
+            cap0.png
+            captions-before.png
+            captions-after.png
+            cap-before.mp4
+            cap-after.mp4
             result-home.txt

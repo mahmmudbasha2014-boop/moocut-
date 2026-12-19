@@ -249,11 +249,18 @@ if [ "$CY" -gt 0 ] 2>/dev/null; then
   echo "caption lane after: $(capRuns captions-after.png)" >> result-home.txt
 fi
 exportNow cap-after.mp4
+for f in cap-before.mp4 cap-after.mp4; do
+  SZ=$(wc -c < "$f" 2>/dev/null | tr -dc '0-9')
+  [ "${SZ:-0}" -gt 10000 ] || appFail "caption export $f is missing or empty (${SZ:-0} bytes)"
+done
 # the two exports differ only in where the caption sits: at each time, count changed pixels
 for t in 0.8 1.6 3.0 4.2; do
   for f in cap-before cap-after; do
     ffmpeg -v error -y -ss $t -i $f.mp4 -frames:v 1 -vf scale=270:480 -f rawvideo -pix_fmt rgb24 /tmp/$f-$t.raw >/dev/null 2>&1
   done
+  BSZ=$(wc -c < "/tmp/cap-before-$t.raw" 2>/dev/null | tr -dc '0-9'); ASZ=$(wc -c < "/tmp/cap-after-$t.raw" 2>/dev/null | tr -dc '0-9')
+  # an empty frame must never be read as "no caption": that is the harness failing, not the app agreeing
+  [ "${BSZ:-0}" -gt 1000 ] && [ "${ASZ:-0}" -gt 1000 ] || harnessFail "frame at ${t}s came out empty (before=${BSZ:-0} after=${ASZ:-0} bytes)"
   if [ -f "/tmp/cap-before-$t.raw" ] && [ -f "/tmp/cap-after-$t.raw" ]; then
     D=$(python3 -c "
 a=open('/tmp/cap-before-$t.raw','rb').read();b=open('/tmp/cap-after-$t.raw','rb').read()

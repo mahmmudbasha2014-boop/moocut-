@@ -53,8 +53,29 @@ cyanAt() { # $1 x, $2 y - true when that pixel is the app's cyan button colour
   ffmpeg -v quiet -i /tmp/px.png -vf "crop=1:1:$1:$2" -f rawvideo -pix_fmt rgb24 - 2>/dev/null \
     | od -An -tu1 | awk '{exit !($1>20 && $1<70 && $2>185 && $2<235 && $3>215 && $3<255)}'
 }
-exportNow() {
-echo "== EXPORT" >> result-home.txt
+pickNode() { # $1 xml, $2 text, $3 screen height -> "x y" of the best on-screen clickable node
+  python3 - "$1" "$2" "$3" <<'PYEOF'
+import re,sys
+xml=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
+want=sys.argv[2]; sh=int(sys.argv[3])
+cands=[]
+for m in re.finditer(r'<node[^>]*>',xml):
+    tag=m.group(0)
+    if ('text="%s"'%want) not in tag and ('content-desc="%s"'%want) not in tag: continue
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',tag)
+    if not b: continue
+    x1,y1,x2,y2=map(int,b.groups())
+    if x2<=x1 or y2<=y1: continue
+    click='clickable="true"' in tag
+    on = y1>=0 and y2<=sh
+    cands.append((0 if click else 1, 0 if on else 1, (x1+x2)//2, (y1+y2)//2, y1, y2, click, on))
+cands.sort()
+for c in cands: sys.stderr.write("cand click=%s onscreen=%s y=%s..%s\n"%(c[6],c[7],c[4],c[5]))
+print("%d %d"%(cands[0][2],cands[0][3]) if cands else "")
+PYEOF
+}
+exportNow() { # $1 = output file. A stale export-* file must never stand in for a new one.
+echo "== EXPORT $1" >> result-home.txt
 dumpUi u4
 hideIme   # close the numeric keypad only if it is really up
 XY=$(tapBy /tmp/u4.xml 'text="تصدير"'); echo "export tab [$XY]" >> result-home.txt
@@ -63,57 +84,57 @@ adb shell input tap $XY; sleep 5
 dumpUi u5
 hideIme   # make sure no keypad covers the button
 sleep 3   # let the bottom sheet settle after the keyboard closes
-# step 1: the export tab's own button ("تصدير الفيديو"), found in the dump
-adb shell uiautomator dump /sdcard/u5.xml >/dev/null 2>&1
-adb pull /sdcard/u5.xml /tmp/u5.xml >/dev/null 2>&1
-cp /tmp/u5.xml u5-attempt1.xml
+BEFORE=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep '^export-' | tr '\n' ' ')
+echo "exports before [$BEFORE]" >> result-home.txt
 XY=$(tapBy /tmp/u5.xml 'text="تصدير الفيديو')
 echo "step1 button [$XY]" >> result-home.txt
 [ -z "$XY" ] && harnessFail "export step 1 button not found"
 adb shell input tap $XY
-sleep 4
+sleep 5
 adb exec-out screencap -p > pretap1.png
-# step 2: the sheet's own button, found in a fresh dump. A hardcoded point missed it once the sheet's
-# text grew, which read as "the export produced no file" when the button was simply never tapped.
-dumpUi u6
-XY=$(grep -o '<node[^>]*text="تجهيز الفيديو المقصوص"[^>]*>' /tmp/u6.xml | tail -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | tr -cs '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
-echo "step2 button [$XY]" >> result-home.txt
-if [ -z "$XY" ]; then
-  if cyanAt 150 2030; then echo "no node, cyan button at 150,2030 - tapping" >> result-home.txt; adb shell input tap 150 2030; else harnessFail "export settings button is not on screen"; fi
-else
-  adb shell input tap $XY
-fi
-sleep 8
-adb exec-out screencap -p > export-attempt1.png
-N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
-adb shell run-as com.mahmoud.videoeditor ls -la cache >> result-home.txt 2>&1
-adb shell run-as com.mahmoud.videoeditor id >> result-home.txt 2>&1
-echo "after step2: export files=$N" >> result-home.txt
+newExport() { adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep '^export-' | while read -r f; do case " $BEFORE " in *" $f "*) ;; *) echo "$f";; esac; done | tail -1; }
+# step 2: the sheet's own button. The node must be on screen and clickable: an off-screen bounds tap
+# once hit the wrong row, the export never started, and the empty cache read as an app defect.
+for attempt in 1 2 3; do
+  dumpUi u6
+  SH=$(adb shell wm size 2>/dev/null | grep -o '[0-9]*x[0-9]*' | head -1 | cut -dx -f2); case "$SH" in ''|*[!0-9]*) SH=2400;; esac
+  XY=$(pickNode /tmp/u6.xml 'تجهيز الفيديو المقصوص' "$SH")
+  echo "step2 attempt $attempt button [$XY] screen=$SH" >> result-home.txt
+  if [ -z "$XY" ]; then
+    if cyanAt 150 2030; then echo "no node, cyan button at 150,2030 - tapping" >> result-home.txt; adb shell input tap 150 2030; else harnessFail "export settings button is not on screen"; fi
+  else
+    adb shell input tap $XY
+  fi
+  sleep 8
+  adb exec-out screencap -p > export-attempt$attempt.png
+  NEW=$(newExport)
+  echo "attempt $attempt new export [$NEW]" >> result-home.txt
+  [ -n "$NEW" ] && break
+done
 PREV=-1
 for i in $(seq 1 40); do
   sleep 6
-  SZ=$(adb shell run-as com.mahmoud.videoeditor ls -l cache 2>/dev/null | grep 'export-' | awk '{print $4}' | tr -dc '0-9' | sort -n | tail -1)
+  NEW=$(newExport)
+  SZ=$(adb shell run-as com.mahmoud.videoeditor ls -l cache 2>/dev/null | grep "${NEW:-export-}" | awk '{print $4}' | tr -dc '0-9' | sort -n | tail -1)
   case "$SZ" in ''|*[!0-9]*) SZ=0;; esac
-  echo "poll $i: newest export size=$SZ" >> result-home.txt
-  if [ "$SZ" -gt 10000 ] && [ "$SZ" = "$PREV" ]; then break; fi
+  echo "poll $i: new export [$NEW] size=$SZ" >> result-home.txt
+  if [ -n "$NEW" ] && [ "$SZ" -gt 10000 ] && [ "$SZ" = "$PREV" ]; then break; fi
   PREV=$SZ
 done
-
 adb exec-out screencap -p > export-done.png
 adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
-adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
-N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^export-')
-case "$N" in ''|*[!0-9]*) N=0;; esac
-if [ "$N" -lt 1 ]; then
+NEW=$(newExport)
+if [ -z "$NEW" ]; then
   echo "NOFILE $1" >> result-home.txt
   MISSING=$((MISSING+1))
   adb logcat -d -v brief | grep -aE "MOOCUTEXPORT|ExportException|Caused by|E/Transformer|E/ExoPlayer|E/MediaCodec" | tail -120 >> result-home.txt
   return
 fi
-OUT=$(adb shell run-as com.mahmoud.videoeditor ls -t cache 2>/dev/null | grep '^export-' | head -1)   # newest, not first
-echo "== PULL $1 $OUT" >> result-home.txt
-if [ -n "$OUT" ]; then adb exec-out run-as com.mahmoud.videoeditor cat "cache/$OUT" > "$1"; ls -l "$1" >> result-home.txt 2>&1; fi
-
+echo "== PULL $1 $NEW" >> result-home.txt
+adb exec-out run-as com.mahmoud.videoeditor cat "cache/$NEW" > "$1"
+BYTES=$(wc -c < "$1" | tr -dc '0-9')
+echo "pulled $1 bytes=$BYTES" >> result-home.txt
+[ "${BYTES:-0}" -gt 10000 ] || harnessFail "pulled export $1 is empty ($BYTES bytes)"
 }
 
 capOpen() {
@@ -152,7 +173,7 @@ preflight() {
   for c in adb ffmpeg ffprobe python3 od awk grep tr sed cut sort seq cp ls; do
     command -v "$c" >/dev/null 2>&1 || harnessFail "harness needs $c and it is not installed"
   done
-  for f in hideIme appFail harnessFail ensureApp tapBy dumpUi fieldAt typeInto exportNow cyanAt capOpen capRuns; do
+  for f in hideIme appFail harnessFail ensureApp tapBy dumpUi pickNode fieldAt typeInto exportNow cyanAt capOpen capRuns; do
     [ "$(type -t "$f")" = function ] || harnessFail "helper $f is not defined before the test body"
   done
   adb wait-for-device || harnessFail "no device"
