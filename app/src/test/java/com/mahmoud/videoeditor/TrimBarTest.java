@@ -109,6 +109,22 @@ public class TrimBarTest {
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
   new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-music-block.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
  }
+ /** The selected badge must stay inside the screen even with the longest selection it can show. */
+ @Test public void selectedBadgeStaysInsideTheScreen()throws Exception{
+  TrimBar b=new TrimBar(RuntimeEnvironment.getApplication());
+  long dur=3600000;b.setDuration(dur);b.setRange(0,dur-1000);b.setPlayhead(0);
+  b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+  b.layout(0,0,1080,b.getMeasuredHeight());
+  Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
+  float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
+  int lightAtEdge=0;
+  for(int x=1080-6;x<1080;x++)for(int y=(int)(1*d3);y<(int)(17*d3);y++){int p=bmp.getPixel(x,y);if(((p>>16)&0xff)>0xc0&&((p>>8)&0xff)>0xc0&&(p&0xff)>0xc0)lightAtEdge++;}
+  Assert.assertEquals("badge text runs off the right edge",0,lightAtEdge);
+  java.lang.reflect.Method ls=TrimBar.class.getDeclaredMethod("labelStep");ls.setAccessible(true);
+  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur);
+  Assert.assertTrue("labels collide on a one hour clip",((Long)ls.invoke(b))*ppm>=30*d3);
+  new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-badge-long.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
+ }
  @Test public void homeHidesEditorUntilVideoLoaded(){
   MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
   View e=a.findViewById(android.R.id.content).findViewWithTag("editor");Assert.assertNotNull(e);Assert.assertEquals(View.GONE,e.getVisibility());

@@ -88,6 +88,8 @@ public class TrimBar extends View {
  private float ppm(){float fit=(getWidth()-60*d)/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
  /** Ruler step for this clip's length: dense on a short clip, coarse on a long one, so labels never pile up. */
  private long tickMs(){return duration<30000?5000:duration<120000?15000:duration<600000?30000:60000;}
+ /** The step actually drawn: the rule above, widened until two labels are far enough apart to read. */
+ private long labelStep(){long s=tickMs();float minGap=30*d;while(s*ppm()<minGap&&s<duration)s*=2;return s;}
  private float left(){return (getWidth()-duration*ppm())/2f;}
  private float x(long ms){return left()+ms*ppm();}
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
@@ -123,7 +125,10 @@ public class TrimBar extends View {
   /* Measured with the same bold face it is drawn with: measuring regular and drawing bold made the
      badge wider than the space reserved for it, so its last word ran off the screen. */
   float sw2=p.measureText(selCache);
-  float sx2=getWidth()-sw2-8*d;if(sx2<x0+4*d)sx2=x0+4*d;
+  /* Reserve room for the widest value this badge can ever show, not for the one on screen right now:
+     a longer selection pushed the last word off the edge. */
+  sw2=Math.max(sw2,p.measureText("المختار ١٢٣٤٫٥ ث"));
+  float sx2=getWidth()-sw2-16*d;if(sx2<x0+4*d)sx2=x0+4*d;
   /* Until a position is known, no playhead is drawn: a line in the middle with a 0:00 bubble reads as a
      place the clip is not, and it does not share the ruler's coordinates. */
   boolean head=playMs>=0;
@@ -132,12 +137,18 @@ public class TrimBar extends View {
   p.setTypeface(Typeface.DEFAULT_BOLD);float tw2=p.measureText(tt);
   float bx=px-tw2/2-4*d;if(head)bx=Math.max(2*d,Math.min(getWidth()-tw2-8*d,bx));
   p.setTypeface(Typeface.DEFAULT);p.setTextSize(10*d);p.setColor(0xff94a3b8);
-  for(long t=0;t<=duration;t+=tickMs()){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;String lb=(t/60000)+":"+String.format(java.util.Locale.US,"%02d",(t/1000)%60);float lx=tx+3*d;float lw=p.measureText(lb);
+  for(long t=0;t<=duration;t+=labelStep()){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;String lb=(t/60000)+":"+String.format(java.util.Locale.US,"%02d",(t/1000)%60);float lx=tx+3*d;float lw=p.measureText(lb);
    if(lx+lw>bx-2*d&&lx<bx+tw2+10*d)continue;
    if(lx+lw>sx2-6*d&&lx<sx2+sw2+5*d)continue;
    c.drawText(lb,lx,rulerTop+8*d,p);}
   if(head){
+   /* The playhead is drawn before the handles so a handle at 0:00 stays visible instead of being
+      covered by the line. */
    p.setColor(0xffffffff);c.drawRect(px-d,rulerTop,px+d,getHeight()-2*d,p);
+   p.setStyle(Paint.Style.FILL);p.setColor(0xffffffff);
+   rf.set(a-hw,top-2*d,a,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
+   rf.set(b,top-2*d,b+hw,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
+   p.setColor(0xff0f172a);float cy2=(top+bot)/2;c.drawRect(a-hw/2-d,cy2-8*d,a-hw/2+d,cy2+8*d,p);c.drawRect(b+hw/2-d,cy2-8*d,b+hw/2+d,cy2+8*d,p);
    p.setColor(0xff22d3ee);rf.set(px-6*d,rulerTop,px+6*d,rulerTop+7*d);c.drawRoundRect(rf,2*d,2*d,p);
    p.setColor(0xff0f172a);c.drawRect(bx-1*d,rulerTop-1*d,bx+tw2+9*d,rulerTop+12*d,p);
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);
@@ -165,7 +176,7 @@ public class TrimBar extends View {
   float x0=x(0),x1=x(duration);
   p.setStyle(Paint.Style.FILL);p.setColor(0xff1e293b);c.drawRect(x0,top,x1,bot,p);
   p.setColor(0xff94a3b8);p.setTextSize(10*d);
-  {long step=tickMs();float gap=step*ppm();
+  {long step=labelStep();float gap=step*ppm();
    if(gap>=3*d)for(long t=0;t<=duration;t+=step){float tx=x(t);if(tx<-20*d||tx>w+20*d)continue;c.drawRect(tx-0.5f*d,rulerTop+6*d,tx+0.5f*d,rulerBot,p);}
    else{float tx=x(0);c.drawRect(tx-0.5f*d,rulerTop+6*d,tx+0.5f*d,rulerBot,p);}}
   if(thumbs!=null&&thumbs.length>0){float tw=(x1-x0)/thumbs.length;
