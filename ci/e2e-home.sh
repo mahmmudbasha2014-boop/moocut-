@@ -1,5 +1,6 @@
 #!/bin/bash
 set +e
+MISSING=0
 adb wait-for-device
 adb root >/dev/null 2>&1 || true
 sleep 6
@@ -194,6 +195,7 @@ N=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep -c '^ex
 case "$N" in ''|*[!0-9]*) N=0;; esac
 if [ "$N" -lt 1 ]; then
   echo "NOFILE $1" >> result-home.txt
+  MISSING=$((MISSING+1))
   adb logcat -d -v brief | grep -aE "MOOCUTEXPORT|ExportException|Caused by|E/Transformer|E/ExoPlayer|E/MediaCodec" | tail -120 >> result-home.txt
   return
 fi
@@ -254,4 +256,5 @@ if [ -n "$LID" ]; then
   echo "long selected chip: $(grep -o 'text="[^"]*المختار[^"]*"' /tmp/ulong.xml | head -2 | tr '\n' ' ')" >> result-home.txt
 fi
 
+if [ "${MISSING:-0}" -gt 0 ]; then echo "FATAL: $MISSING export(s) produced no file" >> result-home.txt; exit 1; fi
 exit 0

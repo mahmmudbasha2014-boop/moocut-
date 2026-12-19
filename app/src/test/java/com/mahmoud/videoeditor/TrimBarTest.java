@@ -141,6 +141,14 @@ public class TrimBarTest {
   MotionEvent up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,left+12000*ppm+50000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
   Assert.assertEquals(50000,moved[0],60);
   Assert.assertEquals(60000,b.titleEnd());
+  // the title lives inside the selection, not the whole clip: a 10 s block in a 30 s selection stops at 20 s
+  b.setRange(0,30000);b.setTitleSpan(10000,20000);
+  t=SystemClock.uptimeMillis();
+  dn=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,left+12000*ppm,y,0);b.dispatchTouchEvent(dn);dn.recycle();
+  mv=MotionEvent.obtain(t,t+10,MotionEvent.ACTION_MOVE,left+12000*ppm+50000*ppm,y,0);b.dispatchTouchEvent(mv);mv.recycle();
+  up=MotionEvent.obtain(t,t+20,MotionEvent.ACTION_UP,left+12000*ppm+50000*ppm,y,0);b.dispatchTouchEvent(up);up.recycle();
+  Assert.assertEquals("title block left the selection",20000,b.titleStart());
+  Assert.assertEquals(30000,b.titleEnd());
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
   new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-text-block.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
  }
