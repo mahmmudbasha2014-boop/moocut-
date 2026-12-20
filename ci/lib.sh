@@ -74,6 +74,25 @@ for c in cands: sys.stderr.write("cand click=%s onscreen=%s y=%s..%s\n"%(c[6],c[
 print("%d %d"%(cands[0][2],cands[0][3]) if cands else "")
 PYEOF
 }
+capText() { # $1 video, $2 time -> count of caption-white pixels with a dark outline in the lower band
+  ffmpeg -v error -y -ss "$2" -i "$1" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/capband.raw >/dev/null 2>&1
+  python3 -c "
+d=open('/tmp/capband.raw','rb').read()
+w,h=1280,720
+if len(d)<w*h*3: print(-1); raise SystemExit
+n=0
+for y in range(int(h*0.66),int(h*0.97)):
+    for x in range(w):
+        i=(y*w+x)*3
+        if d[i]>235 and d[i+1]>235 and d[i+2]>235:
+            for dx,dy in ((4,0),(-4,0),(0,4),(0,-4)):
+                xx,yy=x+dx,y+dy
+                if 0<=xx<w and 0<=yy<h:
+                    j=(yy*w+xx)*3
+                    if d[j]<60 and d[j+1]<60 and d[j+2]<60: n+=1; break
+print(n)
+"
+}
 exportNow() { # $1 = output file. A stale export-* file must never stand in for a new one.
 echo "== EXPORT $1" >> result-home.txt
 dumpUi u4
@@ -183,7 +202,7 @@ preflight() {
   for c in adb ffmpeg ffprobe python3 od awk grep tr sed cut sort seq cp ls; do
     command -v "$c" >/dev/null 2>&1 || harnessFail "harness needs $c and it is not installed"
   done
-  for f in hideIme appFail harnessFail ensureApp tapBy dumpUi pickNode fieldAt typeInto exportNow cyanAt capOpen capRuns; do
+  for f in hideIme appFail harnessFail ensureApp tapBy dumpUi pickNode fieldAt typeInto capText exportNow cyanAt capOpen capRuns; do
     [ "$(type -t "$f")" = function ] || harnessFail "helper $f is not defined before the test body"
   done
   adb wait-for-device || harnessFail "no device"

@@ -63,7 +63,25 @@ public class ClipsTest {
   Assert.assertEquals(1,w.size());Assert.assertEquals(0,w.get(0)[0]);Assert.assertEquals(2000,w.get(0)[1]);
  }
 
- @Test public void segmentsFollowSplitsHolesAndOrder(){
+ /** Cue times are absolute on the clip: trimming moves where a caption lands in the export, never the cue. */
+@Test public void absoluteCuesFollowTheTrimWithoutMoving(){
+  Clips.Clip a=new Clips.Clip(android.net.Uri.parse("file:///a.mp4"),6000,"a");
+  a.inMs=800;a.outMs=5000;
+  java.util.ArrayList<Clips.Clip> clips=new java.util.ArrayList<>();clips.add(a);
+  java.util.ArrayList<long[]> cues=new java.util.ArrayList<>();
+  cues.add(new long[]{500,2500});
+  cues.add(new long[]{4000,6000});
+  java.util.List<long[]> w=Clips.exportCueWindows(clips,0,0,cues);
+  Assert.assertEquals(2,w.size());
+  Assert.assertEquals("a cue that starts before the trim starts the export",0,w.get(0)[0]);
+  Assert.assertEquals(1700,w.get(0)[1]);
+  Assert.assertEquals(3200,w.get(1)[0]);
+  Assert.assertEquals("the out point ends the cue, not the cue's own end",4200,w.get(1)[1]);
+  cues.clear();cues.add(new long[]{0,400});
+  Assert.assertEquals("a cue before the trim is gone, not shifted",0,Clips.exportCueWindows(clips,0,0,cues).size());
+}
+
+@Test public void segmentsFollowSplitsHolesAndOrder(){
   java.util.ArrayList<Long> splits=new java.util.ArrayList<>(java.util.Arrays.asList(10000L,18000L));
   java.util.ArrayList<long[]> holes=new java.util.ArrayList<>();holes.add(new long[]{13000,15000});
   java.util.ArrayList<Long> order=new java.util.ArrayList<>(java.util.Arrays.asList(18000L,4000L,10000L));

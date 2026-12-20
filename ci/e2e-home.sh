@@ -249,6 +249,24 @@ if [ "$CY" -gt 0 ] 2>/dev/null; then
   echo "caption lane after: $(capRuns captions-after.png)" >> result-home.txt
 fi
 exportNow cap-after.mp4
+# the caption is anchored to the clip: trimming after the captions exist must not refuse the export and
+# must not move the caption by more than the trim did
+echo "== CAPTION AFTER A TRIM" >> result-home.txt
+TEST_TOTAL=$((TEST_TOTAL+1))
+capOpen
+dumpUi ucap2
+XY=$(tapBy /tmp/ucap2.xml 'content-desc="قص"'); echo "caption trim tool [$XY]" >> result-home.txt
+[ -z "$XY" ] && harnessFail "trim tool not found in the caption project"
+adb shell input tap $XY; sleep 5
+typeInto 1 "0.8"
+typeInto 2 "5.0"
+hideIme; sleep 3
+adb exec-out screencap -p > captions-trimmed.png
+exportNow cap-trimmed.mp4
+for t in 0.4 2.5 3.6; do
+  echo "caption pixels at ${t}s after the trim = $(capText cap-trimmed.mp4 $t)" >> result-home.txt
+done
+
 for f in cap-before.mp4 cap-after.mp4; do
   SZ=$(wc -c < "$f" 2>/dev/null | tr -dc '0-9')
   [ "${SZ:-0}" -gt 10000 ] || appFail "caption export $f is missing or empty (${SZ:-0} bytes)"

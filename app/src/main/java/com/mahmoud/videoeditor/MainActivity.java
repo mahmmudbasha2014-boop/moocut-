@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
   if(opa<1f){android.graphics.ColorMatrix sc=new android.graphics.ColorMatrix();sc.setScale(opa,opa,opa,1f);m.postConcat(sc);}
   setPreviewMatrix(m.getArray());}
  void refreshCaptionPreview(){if(capView==null||capPreset==null||fontPicker==null)return;CaptionStyles.Preset ps=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];int f=fontPicker.getSelectedItemPosition();Typeface tf=faceFor(f>0?fontFiles[f-1]:ps.font);String txt=null;int wi=-1;
-  if(!cues.isEmpty()&&captionStart>=0){long rel=lastHeadMs-captionStart;for(CaptionOverlay.Cue c:cues)if(rel>=c.startMs&&rel<c.endMs){txt=c.text;if(ps.hi!=0)wi=CaptionStyles.activeWord(c.text,rel,c.startMs,c.endMs);break;}}
+  if(!cues.isEmpty()){long rel=lastHeadMs;for(CaptionOverlay.Cue c:cues)if(rel>=c.startMs&&rel<c.endMs){txt=c.text;if(ps.hi!=0)wi=CaptionStyles.activeWord(c.text,rel,c.startMs,c.endMs);break;}}
   if(txt==null&&panels!=null&&panels[1].getVisibility()==View.VISIBLE)txt=cues.isEmpty()?"هذا مثال لشكل الكابشن":null;
   capView.set(txt,wi,video.videoW(),video.videoH(),ps,tf);}
  /** The plain chip strip a spinner builds is hidden where a picture row replaces it. */
@@ -312,7 +312,7 @@ public class MainActivity extends Activity {
   if(cues.isEmpty()){bar.setCues(null,0);return;}
   long[][] spans=new long[cues.size()][2];
   for(int i=0;i<cues.size();i++){spans[i][0]=cues.get(i).startMs;spans[i][1]=cues.get(i).endMs;}
-  bar.setCues(spans,captionStart<0?0:captionStart);
+  bar.setCues(spans,0);
  }
  private void updateTitleSpan(){if(bar==null||titleText==null)return;try{if(holes.isEmpty()&&titleText.getText().toString().trim().length()>0&&duration>0){TrimRange t=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(bar.endMs()-bar.startMs()):titleEnd.getText().toString(),Math.max(1,bar.endMs()-bar.startMs()));bar.setTitleSpan(bar.startMs()+t.startMs,bar.startMs()+t.endMs);}else bar.setTitleSpan(-1,-1);}catch(Exception e){bar.setTitleSpan(-1,-1);}}
  private int previewHeight(float frac){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(340),(int)(h*frac)));}
@@ -485,7 +485,7 @@ public class MainActivity extends Activity {
   timecode=text("00:00 / 00:00",13,0xffC9D6E4);timecode.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);timecode.setTextDirection(View.TEXT_DIRECTION_LTR);timecode.setGravity(Gravity.CENTER);timecode.setPadding(0,0,0,0);playRow.addView(timecode,new LinearLayout.LayoutParams(0,-2,1));
   metadata=text("",11,0xff7C8CA0);metadata.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);metadata.setPadding(0,0,0,0);playRow.addView(metadata);
   bar=new TrimBar(this);{LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,dp(84));blp.setMargins(dp(4),0,dp(4),0);editor.addView(bar,blp);
-   bar.setCueMover((i,q)->{if(i>=0&&i<cues.size()){CaptionOverlay.Cue c=cues.get(i);long len=Math.max(100,c.endMs-c.startMs);cues.set(i,new CaptionOverlay.Cue(q,q+len,c.text));discardOutput();syncCueBlocks();status.setText("الكابشن بقى يبدأ عند "+clock(captionStart+q)+".");}});
+   bar.setCueMover((i,q)->{if(i>=0&&i<cues.size()){CaptionOverlay.Cue c=cues.get(i);long len=Math.max(100,c.endMs-c.startMs);cues.set(i,new CaptionOverlay.Cue(q,q+len,c.text));discardOutput();syncCueBlocks();status.setText("الكابشن بقى يبدأ عند "+clock(q)+".");}});
    bar.setTitleMover(s0->{long len=Math.max(100,bar.endMs()-bar.startMs());long block=Math.max(100,bar.titleEnd()-bar.titleStart());
      if(titleText==null||titleText.getText().toString().trim().isEmpty()){status.setText("مفيش نص على الشريط تتحرك. اكتب عنوان الأول.");return;}
      long rel=Math.max(0,Math.min(len-block,s0-bar.startMs()));
@@ -1067,7 +1067,7 @@ public class MainActivity extends Activity {
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
    cues.clear();for(int i=0;i<p.cues.size();i++)cues.add(new CaptionOverlay.Cue(p.cues.get(i)[0],p.cues.get(i)[1],p.cueText.get(i)));
-   captionStart=bar.startMs();captionEnd=bar.endMs();
+   captionStart=0;captionEnd=bar.endMs();
    if(!p.musicUri.isEmpty()){music=Uri.parse(p.musicUri);musicName="ملف محفوظ في المشروع";musicStartMs=p.musicStartMs;updateMusicInfo();}
    overlayUri=p.overlayUri==null||p.overlayUri.isEmpty()?null:Uri.parse(p.overlayUri);overlayStartMs=p.overlayStartMs;overlayLenMs=p.overlayLenMs;overlayInMs=p.overlayInMs;if(bar!=null)bar.setOverlay(overlayUri!=null&&overlayLenMs>0,overlayStartMs,overlayLenMs);updateOverlayInfo();
    if(p.endMs>p.startMs){bar.setRange(p.startMs,p.endMs);bar.setPlayhead(p.startMs);lastHeadMs=p.startMs;}
@@ -1129,7 +1129,6 @@ public class MainActivity extends Activity {
  static String sizeText(long b){return b>=1048576?String.format(java.util.Locale.US,"%.1f MB",b/1048576.0):Math.max(1,b/1024)+" KB";}
  private void startExportNow(){
   TrimRange r=range();if(r==null||source==null)return;
-  if(!cues.isEmpty()&&(r.startMs!=captionStart||r.endMs!=captionEnd)){status.setText("أوقات القص اتغيرت. ولّد الكابشن من جديد عشان التوقيت يفضل صحيح.");return;}
   if(!cues.isEmpty()){String[] lines=captionReview.getText().toString().split("\\n",-1);if(lines.length!=cues.size()){status.setText("خلي نفس عدد سطور الكابشن. عدّل الكلام من غير إضافة أو حذف سطور.");return;}for(int i=0;i<lines.length;i++)cues.get(i).text=lines[i].trim();}
   TrimRange titleRange=null;String heading=titleText.getText().toString().trim();
   if(!heading.isEmpty()){try{titleRange=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(r.endMs-r.startMs):titleEnd.getText().toString(),r.endMs-r.startMs);}catch(Exception e){status.setText("راجع توقيت العنوان: من صفر لحد مدة الجزء المقصوص، والنهاية بعد البداية.");return;}}
@@ -1327,10 +1326,10 @@ public class MainActivity extends Activity {
  /** The open clip's captions, moved to where that clip lands in the exported file. */
  private java.util.List<CaptionOverlay.Cue> exportCues(){
   java.util.ArrayList<CaptionOverlay.Cue> out=new java.util.ArrayList<>();
-  if(cues.isEmpty()||captionStart<0)return new java.util.ArrayList<>(cues);
+  if(cues.isEmpty())return new java.util.ArrayList<>(cues);
   java.util.ArrayList<long[]> in=new java.util.ArrayList<>();
   for(CaptionOverlay.Cue c:cues)in.add(new long[]{c.startMs,c.endMs});
-  for(long[] w:Clips.exportCueWindows(clips,clipSel,captionStart,in))out.add(new CaptionOverlay.Cue(w[0],w[1],cues.get((int)w[2]).text));
+  for(long[] w:Clips.exportCueWindows(clips,clipSel,0,in))out.add(new CaptionOverlay.Cue(w[0],w[1],cues.get((int)w[2]).text));
   return out;
  }
 
@@ -1370,7 +1369,7 @@ public class MainActivity extends Activity {
   discardOutput();Uri input=source;transcribing=true;setReady(true);video.pause();previewing=false;status.setText("جاري توليد الكابشن على الموبايل… ممكن ياخد وقت. سيب الشاشة مفتوحة.");
   asrThread=new Thread(()->{try{
    File model=LocalAsr.model(this);float[] audio=LocalAsr.decode(this,input,r.startMs,r.endMs);String raw=LocalAsr.transcribe(model.getAbsolutePath(),audio);java.util.List<CaptionOverlay.Cue> result=CaptionCues.tidy(CaptionOverlay.parse(raw));
-   runOnUiThread(()->{transcribing=false;if(isDestroyed())return;setReady(true);cues=result;captionStart=r.startMs;captionEnd=r.endMs;StringBuilder t=new StringBuilder();for(CaptionOverlay.Cue c:cues){if(t.length()>0)t.append('\n');t.append(c.text);}captionReview.setText(t.toString());status.setText(cues.isEmpty()?"ملقيتش كلام واضح في الجزء ده.":"راجع الكابشن وصحّح الكلام قبل التصدير. نفس عدد السطور للحفاظ على التوقيت.");});
+   runOnUiThread(()->{transcribing=false;if(isDestroyed())return;setReady(true);cues=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:result)cues.add(new CaptionOverlay.Cue(r.startMs+c.startMs,r.startMs+c.endMs,c.text));captionStart=r.startMs;captionEnd=r.endMs;StringBuilder t=new StringBuilder();for(CaptionOverlay.Cue c:cues){if(t.length()>0)t.append('\n');t.append(c.text);}captionReview.setText(t.toString());status.setText(cues.isEmpty()?"ملقيتش كلام واضح في الجزء ده.":"راجع الكابشن وصحّح الكلام قبل التصدير. نفس عدد السطور للحفاظ على التوقيت.");});
   }catch(Throwable ex){runOnUiThread(()->{transcribing=false;if(isDestroyed())return;setReady(true);status.setText("توليد الكابشن ماكملش. جرّب جزء أقصر وتأكد إن فيه صوت واضح.");});}},"offline-asr");asrThread.start();
  }
  private InputStream openModelUrl()throws IOException{java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin").openConnection();c.setConnectTimeout(20000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(true);if(c.getResponseCode()!=200)throw new IOException("http "+c.getResponseCode());return c.getInputStream();}

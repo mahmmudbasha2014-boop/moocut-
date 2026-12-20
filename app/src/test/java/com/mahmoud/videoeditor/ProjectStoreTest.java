@@ -101,4 +101,30 @@ public class ProjectStoreTest {
     assertTrue(ProjectStore.list(ctx()).isEmpty());
     assertFalse(new File(ProjectStore.dir(ctx()), "p4.json.bak").exists());
   }
+
+  /** Old projects kept cue times relative to the range they were made for, and every open rebased them
+      to the saved trim start. The migration keeps that timing once, then the times are absolute. */
+  @Test public void oldCueTimesBecomeAbsoluteOnce() {
+    long[] moved = ProjectStore.Project.absoluteCue(new long[] {0, 2000}, 800, false);
+    assertEquals(800, moved[0]);
+    assertEquals(2800, moved[1]);
+    long[] again = ProjectStore.Project.absoluteCue(moved, 800, true);
+    assertEquals("a project already migrated never shifts again", 800, again[0]);
+    assertEquals(2800, again[1]);
+  }
+
+  @Test public void savedCuesComeBackAtTheSameTimes() {
+    ProjectStore.Project p = project("p2", "مشروع ٢");
+    p.startMs = 800;
+    p.cues.add(new long[] {800, 2800});
+    p.cueText.add("سطر ١");
+    ProjectStore.save(ctx(), p);
+    ArrayList<ProjectStore.Project> all = ProjectStore.list(ctx());
+    ProjectStore.Project back = null;
+    for (ProjectStore.Project q : all) if ("p2".equals(q.id)) back = q;
+    assertTrue(back != null);
+    assertEquals("an absolute cue is saved and read back unchanged", 800, back.cues.get(0)[0]);
+    assertEquals(2800, back.cues.get(0)[1]);
+    assertEquals("سطر ١", back.cueText.get(0));
+  }
 }

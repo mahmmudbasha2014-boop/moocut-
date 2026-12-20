@@ -95,4 +95,6 @@ jobs:
             captions-after.png
             cap-before.mp4
             cap-after.mp4
+            cap-trimmed.mp4
+            captions-trimmed.png
             result-home.txt

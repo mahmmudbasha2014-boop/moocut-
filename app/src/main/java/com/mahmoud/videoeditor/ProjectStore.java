@@ -82,6 +82,7 @@ final class ProjectStore {
         cu.put(new JSONObject().put("s", cues.get(i)[0]).put("e", cues.get(i)[1]).put("t", cueText.get(i)));
       }
       o.put("cues", cu);
+      o.put("cueAbs", 1);
       o.put("opacityPct", opacityPct);
       o.put("featherPct", featherPct);
       o.put("filterPos", filterPos);
@@ -111,6 +112,14 @@ final class ProjectStore {
       return o;
     }
 
+    /** Cue times used to be stored relative to the range the captions were made for, and every open
+        rebased them to the saved trim start. Old projects keep exactly that timing, once; new ones are
+        already absolute, so a trim can never move a caption again. */
+    static long[] absoluteCue(long[] cue, long savedStartMs, boolean alreadyAbsolute) {
+      if (alreadyAbsolute) return cue;
+      return new long[] {savedStartMs + cue[0], savedStartMs + cue[1]};
+    }
+
     static Project fromJson(JSONObject o) throws Exception {
       Project p = new Project();
       p.id = o.optString("id");
@@ -131,10 +140,11 @@ final class ProjectStore {
       JSONArray or = o.optJSONArray("order");
       if (or != null) for (int i = 0; i < or.length(); i++) p.order.add(or.getLong(i));
       JSONArray cu = o.optJSONArray("cues");
+      boolean cueAbs = o.optInt("cueAbs", 0) == 1;
       if (cu != null)
         for (int i = 0; i < cu.length(); i++) {
           JSONObject c = cu.getJSONObject(i);
-          p.cues.add(new long[] {c.optLong("s"), c.optLong("e")});
+          p.cues.add(absoluteCue(new long[] {c.optLong("s"), c.optLong("e")}, p.startMs, cueAbs));
           p.cueText.add(c.optString("t"));
         }
       p.opacityPct = o.optInt("opacityPct", 100);
