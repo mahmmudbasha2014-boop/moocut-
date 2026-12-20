@@ -34,16 +34,20 @@ public class VideoLanesTest {
     assertEquals(2000,l.get(0).lenMs);
   }
 
-  @Test public void thereIsACapAndTheLastLaneIsReplacedInsteadOfSilentlyDropped(){
+  @Test public void aFourthLaneIsRefusedAndNothingChanges(){
     List<VideoLanes.Lane> l=new ArrayList<>();
     for(int i=0;i<VideoLanes.MAX_LANES;i++){
       assertTrue(VideoLanes.canAdd(l));
       assertTrue(VideoLanes.add(l,new VideoLanes.Lane("u"+i,i*1000L,500,0)));
     }
-    assertFalse(VideoLanes.canAdd(l));
-    assertFalse("adding past the cap replaces the last lane",VideoLanes.add(l,new VideoLanes.Lane("z",7000,500,0)));
-    assertEquals(VideoLanes.MAX_LANES,l.size());
-    assertEquals("z",l.get(l.size()-1).uri);
+    assertFalse("the cap is reported before the tap",VideoLanes.canAdd(l));
+    assertFalse("and the add is refused, not applied",VideoLanes.add(l,new VideoLanes.Lane("z",7000,500,0)));
+    assertEquals("still exactly the cap",VideoLanes.MAX_LANES,l.size());
+    for(int i=0;i<VideoLanes.MAX_LANES;i++){
+      assertEquals("no lane was touched",("u"+i),l.get(i).uri);
+      assertEquals(i*1000L,l.get(i).startMs);
+    }
+    assertTrue("and the screen has something to say",VideoLanes.fullText().contains("3"));
   }
 
   @Test public void aTouchFindsItsOwnRow(){

@@ -37,12 +37,16 @@ public final class VideoLanes {
 
   public static boolean canAdd(List<Lane> lanes){return lanes.size()<MAX_LANES;}
 
-  /** Adds a lane, or replaces the last one when the list is full: a tap never silently does nothing. */
+  /** Adds a lane, or refuses and changes nothing. Replacing a lane in silence would delete work the
+      person already placed, and they would only find out when the clip was gone. */
   public static boolean add(List<Lane> lanes,Lane lane){
-    if(lanes.size()<MAX_LANES){lanes.add(lane);return true;}
-    lanes.set(lanes.size()-1,lane);
-    return false;
+    if(lanes.size()>=MAX_LANES)return false;
+    lanes.add(lane);
+    return true;
   }
+
+  /** What the screen says when the cap is reached. One place, so the button and the message never disagree. */
+  public static String fullText(){return "الحد " + MAX_LANES + " مسارات";}
 
   public static boolean remove(List<Lane> lanes,int index){
     if(index<0||index>=lanes.size())return false;
