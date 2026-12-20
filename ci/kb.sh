@@ -55,7 +55,7 @@ typeKeys() { for k in "$@"; do tapKey "$k" || return 1; done; return 0; }
 adb wait-for-device
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
 note "device $(adb shell getprop ro.product.model | tr -d '\r') api $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-adb install -r keyboard-1.1.apk >> result.txt 2>&1
+adb install -r keyboard-1.2.apk >> result.txt 2>&1
 note "installed: $(adb shell pm list packages | grep -c bigkeyboard)"
 note "all IMEs the system knows before reboot: $(adb shell ime list -a -s | tr '\n' ' ')"
 

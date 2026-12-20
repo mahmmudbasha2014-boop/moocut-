@@ -17,21 +17,23 @@ ROWS = [
 
 
 def centres(left, top, right, bottom, density):
-    pad = 7 * density
-    gap = 7 * density
+    pad_y = 7 * density   # top and bottom margin, and the gap between rows
+    pad_x = 4 * density   # left and right margin
+    gap_y = 7 * density
+    gap_x = 4 * density   # keys sit closer together sideways so a key stays finger-sized
     width = right - left
     height = bottom - top
-    row_h = (height - 2 * pad - 4 * gap) / 5.0
+    row_h = (height - 2 * pad_y - 4 * gap_y) / 5.0
     out = {}
     for r, (labels, weights) in enumerate(ROWS):
         n = len(labels)
-        unit = (width - 2 * pad - (n - 1) * gap) / sum(weights)
-        y = top + pad + r * (row_h + gap) + row_h / 2.0
-        x = left + pad
+        unit = (width - 2 * pad_x - (n - 1) * gap_x) / sum(weights)
+        y = top + pad_y + r * (row_h + gap_y) + row_h / 2.0
+        x = left + pad_x
         for i, label in enumerate(labels):
             w = weights[i] * unit
             out[label] = (int(round(x + w / 2.0)), int(round(y)))
-            x += w + gap
+            x += w + gap_x
     return out
 
 
