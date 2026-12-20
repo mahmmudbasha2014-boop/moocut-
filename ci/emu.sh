@@ -52,8 +52,13 @@ adb shell "run-as $PKG mkdir -p shared_prefs" >> result.txt 2>&1
 adb shell "run-as $PKG sh -c 'printf \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?>\\n<map>\\n    <string name=\\\"subs\\\">[{\\\"id\\\":\\\"c1\\\",\\\"name\\\":\\\"channel\\\"}]</string>\\n</map>\\n\" > shared_prefs/matube.xml'" >> result.txt 2>&1
 adb shell "run-as $PKG cat shared_prefs/matube.xml" >> result.txt 2>&1
 adb shell am start -n $ACT >> result.txt 2>&1
-for i in 1 2 3 4 5 6; do sleep 3; alive && break; done
-alive || fail "the app is not running with the old subs key present"
+ALIVE=0
+for i in $(seq 1 20); do
+  sleep 3
+  alive || fail "the app died ${ALIVE}s after the seeded old subs key"
+  ALIVE=$(( ALIVE + 3 ))
+done
+echo "alive_seconds_after_seed=$ALIVE" >> result.txt
 adb exec-out screencap -p > after-seed.png
 tabTap 4 more-after-seed.png
 echo "PASS" >> result.txt
