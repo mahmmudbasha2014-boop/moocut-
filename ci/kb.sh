@@ -48,10 +48,24 @@ adb install -r keyboard-1.0.apk >> result.txt 2>&1
 note "installed: $(adb shell pm list packages | grep -c bigkeyboard)"
 note "all IMEs the system knows: $(adb shell ime list -a -s | tr '\n' ' ')"
 note "services in the package: $(adb shell dumpsys package $PKG 2>/dev/null | grep -A2 'Service Resolver Table' | head -6 | tr '\n' ' ')"
+note "inputmethod log right after install: $(adb logcat -d 2>/dev/null | grep -iE 'InputMethod|bigkeyboard' | tail -6 | tr '\n' ' ')"
 adb shell ime enable $IME >> result.txt 2>&1
 adb shell ime enable $PKG/com.mahmoud.bigkeyboard.KeyboardService >> result.txt 2>&1
 adb shell ime set $IME >> result.txt 2>&1
 sleep 3
+# an emulator that scanned its IME list at boot only will not see a package installed afterwards: reboot and ask again
+if ! adb shell ime list -a -s | grep -q bigkeyboard; then
+  note "the IME is not in the system list after install: rebooting to force a rescan"
+  adb reboot
+  adb wait-for-device
+  for i in $(seq 1 40); do sleep 5; [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; done
+  sleep 10
+  note "after reboot, all IMEs: $(adb shell ime list -a -s | tr '\n' ' ')"
+  adb shell ime enable $IME >> result.txt 2>&1
+  adb shell ime enable $PKG/com.mahmoud.bigkeyboard.KeyboardService >> result.txt 2>&1
+  adb shell ime set $IME >> result.txt 2>&1
+  sleep 3
+fi
 note "enabled IMEs: $(adb shell ime list -s | tr '\n' ' ')"
 note "current IME: $(adb shell settings get secure default_input_method | tr -d '\r')"
 
