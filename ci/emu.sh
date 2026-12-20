@@ -31,7 +31,8 @@ adb exec-out screencap -p > home.png
 
 # the five tabs are fixed in the bottom bar: tap the middle of each fifth and prove the screen changed
 tabTap() { # $1 = tab index 0..4, $2 = screenshot
-  X=$(( W * (2 * $1 + 1) / 10 ))
+  # the bar is RTL: tab 0 sits on the right edge, so the position mirrors the index
+  X=$(( W - W * (2 * $1 + 1) / 10 ))
   Y=$(( H - H / 40 ))
   adb shell input tap $X $Y
   sleep 5

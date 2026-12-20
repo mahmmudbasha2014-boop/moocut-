@@ -661,7 +661,7 @@ class Main : Activity() {
     dl.addView(sk.divider())
     dl.addView(switchRow("استكمال التحميل تلقائيًا", "لو التطبيق اتقفل والتحميل ناقص، يكمّل لوحده", "autoresume", true))
     dl.addView(sk.divider())
-    dl.addView(switchRow("تحميل الترجمة", "بينزّل ترجمة عربي/إنجليزي ويدمجها (بيحتاج المحرك الكامل)", "subs", false))
+    dl.addView(switchRow("تحميل الترجمة", "بينزّل ترجمة عربي/إنجليزي ويدمجها (بيحتاج المحرك الكامل)", "subsdl", false))
     dl.addView(sk.divider())
     val threads = sk.card(0).apply { setPadding(dp(14), dp(12), dp(14), dp(12)); background = round(Color.TRANSPARENT, 0) }
     threadsTxt = sk.text("", 12.5f, T.text3)
