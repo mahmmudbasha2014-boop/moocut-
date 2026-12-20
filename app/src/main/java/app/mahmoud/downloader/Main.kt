@@ -172,6 +172,9 @@ class Main : Activity() {
   }
 
   /** Home: source chips, then what that source has right now — OpenTubeX's phone home layout. */
+  private val failed = HashSet<String>()
+  private val asked = HashSet<String>()
+
   private fun renderHome() {
     if (!this::homeBody.isInitialized) return
     homeBody.removeAllViews()
@@ -179,7 +182,7 @@ class Main : Activity() {
     val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(6)) }
     head.addView(sk.icon(Sources.iconOf(src), T.accent, 24).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(10) })
     head.addView(sk.text(if (results.isEmpty()) Sources.label(src) else "نتايج: " + searchBox.text.toString().trim(), 23f, T.text, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
-    head.addView(sk.iconButton(R.drawable.ic_refresh, T.text2, 36, 20) { found.remove(src); results = emptyList(); renderHome() })
+    head.addView(sk.iconButton(R.drawable.ic_refresh, T.text2, 36, 20) { asked.add(src); failed.remove(src); found.remove(src); results = emptyList(); renderHome() })
     homeBody.addView(head)
 
     // Source chips wrap three to a row, so the first and last are never cut off.
@@ -213,11 +216,27 @@ class Main : Activity() {
       hint.addView(sk.text("ضيف فيد من صفحة المتابعة، وهتلاقي حلقاته هنا وفي المتابعة.", 13f, T.text3).apply { setPadding(0, dp(8), 0, dp(12)) })
       hint.addView(pill("افتح المتابعة", R.drawable.ic_subs, false) { show(1) }, LinearLayout.LayoutParams(-1, dp(44)))
       homeBody.addView(hint, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(4), dp(14), dp(10)) })
-    } else {
+    } else if (failed.contains(src) && asked.contains(src)) {
       val hint = sk.card(16).apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
       hint.addView(sk.text("مفيش نتايج من " + Sources.label(src), 16f, T.text, bold = true))
       hint.addView(sk.text("النت مش راجع حاليًا. تقدر تفتح الموقع جوه التطبيق أو تلصق رابط في شريط البحث فوق وتحمّله.", 13f, T.text3).apply { setPadding(0, dp(8), 0, dp(12)) })
       hint.addView(pill("فتح موقع " + Sources.label(src), 0, false) {
+        val u = when (src) {
+          Sources.YOUTUBE -> "https://m.youtube.com"
+          Sources.TWITCH -> "https://m.twitch.tv"
+          Sources.SOUNDCLOUD -> "https://m.soundcloud.com"
+          Sources.PEERTUBE -> "https://sepiasearch.org"
+          Sources.PODCAST -> "https://www.podcastindex.org"
+          else -> "https://feeds.simplecast.com/54nAGcIl"
+        }
+        openBrowser(u)
+      }, LinearLayout.LayoutParams(-1, dp(44)))
+      homeBody.addView(hint, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(4), dp(14), dp(10)) })
+    } else {
+      val hint = sk.card(16).apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
+      hint.addView(sk.text("ابدأ من هنا", 17f, T.text, bold = true))
+      hint.addView(sk.text("الصق لينك في شريط البحث فوق وتحمّله على طول، أو اختار مصدر من فوق وشوف اللي عليه.", 13f, T.text3).apply { setPadding(0, dp(8), 0, dp(12)) })
+      hint.addView(pill("افتح موقع " + Sources.label(src), 0, false) {
         val u = when (src) {
           Sources.YOUTUBE -> "https://m.youtube.com"
           Sources.TWITCH -> "https://m.twitch.tv"
@@ -255,12 +274,15 @@ class Main : Activity() {
   /** Loads what the source shows by default, off the UI thread. */
   private fun discover(source: String) {
     if (inflight.contains(source) || found.containsKey(source)) return
+    // only a source the person asked for may report a failure; the first open never does
     inflight.add(source)
     Thread {
-      val r = try { Sources.discover(source) } catch (_: Throwable) { emptyList<Entry>() }
+      var ok = true
+      val r = try { Sources.discover(source) } catch (_: Throwable) { ok = false; emptyList<Entry>() }
       runOnUiThread {
         inflight.remove(source)
         found[source] = r
+        if (!ok) failed.add(source)
         if (src == source && results.isEmpty()) renderHome()
       }
     }.start()
@@ -394,6 +416,7 @@ class Main : Activity() {
       val r = Sources.search(source, q)
       runOnUiThread {
         searching = false; results = r; renderHome()
+        asked.add(source)
         if (r.isEmpty()) Toast.makeText(this, "مفيش نتايج في " + Sources.label(source) + ". جرّب كلمة تانية أو افتح الموقع.", Toast.LENGTH_LONG).show()
       }
     }.start()
