@@ -103,6 +103,7 @@ class Main : Activity() {
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
+    Core.migrateKeys(this)
     Core.load(this)
     window.statusBarColor = T.bg
     if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
@@ -825,7 +826,7 @@ class Main : Activity() {
 
     val subs = CheckBox(this).apply {
       text = if (full) "تحميل الترجمة إن وجدت (عربي/إنجليزي)" else "تحميل الترجمة (بيحتاج المحرك الكامل)"
-      isChecked = p.getBoolean("subs", false); setTextColor(T.text); buttonTintList = ColorStateList.valueOf(T.accent)
+      isChecked = p.getBoolean("subsdl", false); setTextColor(T.text); buttonTintList = ColorStateList.valueOf(T.accent)
     }
     col.addView(subs)
 
@@ -839,7 +840,7 @@ class Main : Activity() {
       }
       val mode = (group.checkedRadioButtonId - 100).coerceIn(0, 4)
       val af = if (fmt.checkedRadioButtonId == 201) "m4a" else "mp3"
-      p.edit().putInt("mode", mode).putBoolean("pl", pl.isChecked).putString("afmt", af).putInt("plimit", plimit).putBoolean("subs", subs.isChecked).apply()
+      p.edit().putInt("mode", mode).putBoolean("pl", pl.isChecked).putString("afmt", af).putInt("plimit", plimit).putBoolean("subsdl", subs.isChecked).apply()
       val skipped = Core.enqueue(this, listOf(url), mode, pl.isChecked)
       d.dismiss()
       Toast.makeText(this, if (skipped > 0) "الرابط ده بيتحمل أصلًا دلوقتي" else "اتضاف للتحميل", Toast.LENGTH_SHORT).show()

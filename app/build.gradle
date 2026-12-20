@@ -3,10 +3,15 @@ android {
   namespace 'app.mahmoud.downloader'
   compileSdk 34
   defaultConfig {
-    applicationId 'app.mahmoud.downloader'
+    // -Ptrial builds the trial copy: its own package and label, so it installs next to whatever is on the
+    // phone and the person can tell the two apart. The real package keeps its name for a signed release.
+    def trial = project.hasProperty('trial')
+    applicationId trial ? 'app.mahmoud.downloader.trial' : 'app.mahmoud.downloader'
     minSdk 24; targetSdk 33
-    versionCode 200; versionName '2.0'
-    ndk { abiFilters 'arm64-v8a' }
+    versionCode 200; versionName trial ? '2.0 تجريبي' : '2.0'
+    // the CI emulator is x86_64, the phone is arm64: -Pci adds x86_64 so the same code can be installed there
+    ndk { if (project.hasProperty('ci')) { abiFilters 'arm64-v8a', 'x86_64' } else { abiFilters 'arm64-v8a' } }
+    manifestPlaceholders = [appLabel: trial ? 'matube تجريبي' : 'matube']
   }
   packaging { jniLibs { useLegacyPackaging = true } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

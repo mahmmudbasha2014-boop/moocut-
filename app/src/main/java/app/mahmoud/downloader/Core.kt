@@ -167,6 +167,17 @@ object Core {
 
   fun prefs(c: Context) = c.getSharedPreferences("matube", Context.MODE_PRIVATE)
 
+  /** The subtitle toggle and the local subscriptions list once shared the key "subs": a Boolean next to a
+      JSON string, so reading the toggle threw ClassCastException and the app died. The toggle now lives on
+      "subsdl"; this moves an old Boolean over, once, and leaves the subscriptions string where it is. */
+  fun migrateKeys(c: Context) {
+    try {
+      val p = prefs(c)
+      val old = p.all["subs"]
+      if (old is Boolean) p.edit().putBoolean("subsdl", old).remove("subs").apply()
+    } catch (_: Throwable) {}
+  }
+
   @Synchronized fun load(c: Context) {
     if (loaded) return
     app = c.applicationContext as Application
@@ -400,7 +411,7 @@ object Core {
       req.addOption("--concurrent-fragments", "4")
       req.addOption("--continue")
       extractorArgs(target)?.let { req.addOption("--extractor-args", it) }
-      if (hasFfmpeg && prefs(app).getBoolean("subs", false)) {
+      if (hasFfmpeg && prefs(app).getBoolean("subsdl", false)) {
         req.addOption("--write-subs"); req.addOption("--sub-langs", "ar.*,en.*"); req.addOption("--embed-subs")
       }
       val afmt = prefs(app).getString("afmt", "mp3") ?: "mp3"
