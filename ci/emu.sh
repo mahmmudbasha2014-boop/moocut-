@@ -5,7 +5,13 @@ set +e
 PKG=app.mahmoud.downloader.trial
 ACT=$PKG/app.mahmoud.downloader.Main
 : > result.txt
-fail() { echo "FAIL: $*" | tee -a result.txt; adb exec-out screencap -p > failure.png; exit 1; }
+fail() {
+  echo "FAIL: $*" | tee -a result.txt
+  adb exec-out screencap -p > failure.png
+  # a screenshot alone cannot tell a crash from a missed tap: keep the crash itself
+  adb logcat -d -v brief | grep -aE "FATAL EXCEPTION|AndroidRuntime|ClassCastException|$PKG" | tail -60 >> result.txt
+  exit 1
+}
 adb wait-for-device
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
@@ -46,8 +52,8 @@ PY
   [ -s /tmp/pid ] || fail "the app died on tab $1"
 }
 tapTab "التنزيلات" downloads.png || echo "downloads tab not found by text" >> result.txt
-tapTab "الملفات" files.png || echo "files tab not found by text" >> result.txt
-tapTab "الإعدادات" settings.png || echo "settings tab not found by text" >> result.txt
+tapTab "ملفاتي" files.png || echo "files tab not found by text" >> result.txt
+tapTab "المزيد" settings.png || echo "settings tab not found by text" >> result.txt
 tapTab "الرئيسية" home2.png || echo "home tab not found by text" >> result.txt
 # the crash state: a subscriptions string under the key the subtitle toggle used to read as a boolean
 echo "== SEED THE OLD KEY" >> result.txt
@@ -60,6 +66,6 @@ sleep 15
 adb shell pidof $PKG > /tmp/pid || true
 [ -s /tmp/pid ] || fail "the app crashed with the old subs key present"
 adb exec-out screencap -p > after-seed.png
-tapTab "الإعدادات" settings-after-seed.png || echo "settings tab not found after seeding" >> result.txt
+tapTab "المزيد" settings-after-seed.png || echo "settings tab not found after seeding" >> result.txt
 echo "PASS" >> result.txt
 exit 0
