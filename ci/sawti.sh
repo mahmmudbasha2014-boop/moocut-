@@ -47,7 +47,7 @@ note "default synth: $(adb shell settings get secure tts_default_synth | tr -d '
 note "arabic in engine: $(adb shell pm list packages 2>/dev/null | grep -c 'com.google.android.tts') google tts package(s)"
 
 step=1
-adb install -r sawti-1.0.apk >> result.txt 2>&1
+adb install -r sawti-1.1.apk >> result.txt 2>&1
 adb shell am start -n $MAIN >> result.txt 2>&1
 sleep 12
 if alive && ! crashed; then
@@ -61,10 +61,16 @@ step=2
 if tapText "اكتب واتكلم"; then
   sleep 6
   adb exec-out screencap -p > s2-voices.png
-  VOICES=$(hasText "صوت جاهز ١")
-  NOVOICE=$(hasText "مفيش صوت")
-  note "voice chips present: $VOICES · no-voice message: $NOVOICE"
-  if [ "$VOICES" = yes ]; then pass "voice list shows a chip"; else bad "no voice chip on screen"; fi
+  VOICES=$(hasText "صوت جاهز")
+  ARABIC=$(hasText "محرك الصوت على الموبايل مش لاقي بيانات العربي. اضغط على الزرار اللي تحت ونزّل العربي، وبعدها ارجع للتطبيق.")
+  OPENBTN=$(hasText "افتح إعدادات صوت الموبايل")
+  OFFLINE=$(hasText "بيشتغل من غير نت")
+  note "preset chip: $VOICES · arabic-missing message: $ARABIC · open-tts-settings button: $OPENBTN · offline label: $OFFLINE"
+  if [ "$ARABIC" = yes ]; then
+    note "ENVIRONMENT: this emulator has no Arabic voice data. Not an app failure."
+    bad "voice list: emulator has no Arabic TTS data (environment, not the app)"
+  elif [ "$VOICES" = yes ]; then pass "voice list shows a chip"
+  else bad "no voice chip on screen"; fi
 else
   bad "the «اكتب واتكلم» button was not found"
 fi

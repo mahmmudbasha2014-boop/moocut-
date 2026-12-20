@@ -28,19 +28,34 @@ public class DeviceTts {
 
     private TextToSpeech tts;
     private boolean ready;
-    private final CountDownLatch initLatch = new CountDownLatch(1);
+    private int langStatus = Integer.MIN_VALUE;
 
-    public boolean init(Context c) {
+    /** Creates the engine and reports back on the main thread. Never blocks. */
+    public void init(Context c, final Runnable onReady) {
         tts = new TextToSpeech(c.getApplicationContext(), new TextToSpeech.OnInitListener() {
             public void onInit(int status) {
                 ready = status == TextToSpeech.SUCCESS;
-                initLatch.countDown();
+                if (ready) {
+                    try {
+                        langStatus = tts.setLanguage(new Locale("ar"));
+                    } catch (Exception e) {
+                        langStatus = TextToSpeech.LANG_NOT_SUPPORTED;
+                    }
+                }
+                if (onReady != null) onReady.run();
             }
         });
-        try {
-            initLatch.await(8, TimeUnit.SECONDS);
-        } catch (InterruptedException ignored) {}
-        return ready;
+    }
+
+    /** true when Arabic data is installed on the phone. */
+    public boolean arabicReady() {
+        return langStatus != TextToSpeech.LANG_MISSING_DATA
+                && langStatus != TextToSpeech.LANG_NOT_SUPPORTED
+                && langStatus != Integer.MIN_VALUE;
+    }
+
+    public boolean arabicMissingData() {
+        return langStatus == TextToSpeech.LANG_MISSING_DATA || langStatus == TextToSpeech.LANG_NOT_SUPPORTED;
     }
 
     public boolean isReady() { return ready && tts != null; }

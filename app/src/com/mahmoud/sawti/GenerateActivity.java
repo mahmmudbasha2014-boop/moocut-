@@ -115,17 +115,15 @@ public class GenerateActivity extends Activity {
         });
 
         deviceTts = new DeviceTts();
-        new Thread(new Runnable() {
+        deviceTts.init(this, new Runnable() {
             public void run() {
-                final boolean ok = deviceTts.init(GenerateActivity.this);
-                ui.post(new Runnable() {
-                    public void run() {
-                        if (!ok) Ui.toast(GenerateActivity.this, "محرك الصوت مش متاح على الموبايل");
-                        buildVoices();
-                    }
-                });
+                buildVoices();
+                if (deviceTts.arabicMissingData()) {
+                    errorView.setVisibility(View.VISIBLE);
+                    errorView.setText("محرك الصوت على الموبايل مش لاقي بيانات العربي. اضغط على الزرار اللي تحت ونزّل العربي، وبعدها ارجع للتطبيق.");
+                }
             }
-        }).start();
+        });
         buildVoices();
         updateCounters();
     }
@@ -195,12 +193,41 @@ public class GenerateActivity extends Activity {
             });
             voicesRow.addView(t);
         }
+        TextView hint = (TextView) findViewById(R.id.voice_hint);
+        if (hint != null) {
+            hint.setText(active.startsWith("tts:")
+                    ? "بيشتغل من غير نت، بصوت الموبايل."
+                    : "تجريبي: بيشتغل على سيرفر مجاني، ولو وقع السيرفر التطبيق هيقف.");
+        }
         if (items.isEmpty()) {
             TextView t = new TextView(this);
-            t.setText("مفيش صوت متاح. افتح إعدادات الموبايل › اللغة › إخراج النص لصوت، ونزّل العربي.");
+            t.setText("مفيش صوت متاح على الموبايل. نزّل بيانات الصوت العربي.");
             t.setTextColor(0xFFA99BD0);
             t.setTextSize(13);
             voicesRow.addView(t);
+            TextView open = new TextView(this);
+            open.setText("افتح إعدادات صوت الموبايل");
+            open.setTextColor(0xFF2A1A05);
+            open.setTextSize(13);
+            int pl = Ui.dp(this, 14), pt = Ui.dp(this, 8);
+            open.setPadding(pl, pt, pl, pt);
+            open.setBackgroundResource(R.drawable.pill_selected);
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp2.setMarginStart(Ui.dp(this, 8));
+            open.setLayoutParams(lp2);
+            open.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    try {
+                        startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
+                    } catch (Exception e) {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                        } catch (Exception ignored) {}
+                    }
+                }
+            });
+            voicesRow.addView(open);
         }
     }
 
