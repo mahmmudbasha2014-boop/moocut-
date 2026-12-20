@@ -1,0 +1,480 @@
+package com.mahmoud.sawti;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+public class GenerateActivity extends Activity {
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private Prefs prefs;
+    private LinearLayout voicesRow;
+    private EditText input;
+    private TextView charCount, estLen, speedVal, pitchVal, progressText, errorView, resultDur;
+    private LinearLayout progressCard, resultCard;
+    private Button btnGen;
+    private ImageButton btnPlay;
+    private SeekBar speedSeek, pitchSeek, seek;
+
+    private DeviceTts deviceTts;
+    private MediaPlayer player;
+    private File clipFile;
+    private File mp3File;
+    private boolean busy;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Ui.init(this);
+        Ui.setupBar(this);
+        setContentView(R.layout.activity_generate);
+        Ui.font(getWindow().getDecorView());
+        prefs = new Prefs(this);
+
+        voicesRow = (LinearLayout) findViewById(R.id.voices_row);
+        input = (EditText) findViewById(R.id.text_input);
+        charCount = (TextView) findViewById(R.id.char_count);
+        estLen = (TextView) findViewById(R.id.est_len);
+        speedVal = (TextView) findViewById(R.id.speed_val);
+        pitchVal = (TextView) findViewById(R.id.pitch_val);
+        progressCard = (LinearLayout) findViewById(R.id.progress_card);
+        progressText = (TextView) findViewById(R.id.progress_text);
+        resultCard = (LinearLayout) findViewById(R.id.result_card);
+        resultDur = (TextView) findViewById(R.id.result_dur);
+        errorView = (TextView) findViewById(R.id.error);
+        btnGen = (Button) findViewById(R.id.btn_gen);
+        btnPlay = (ImageButton) findViewById(R.id.btn_play);
+        speedSeek = (SeekBar) findViewById(R.id.speed_seek);
+        pitchSeek = (SeekBar) findViewById(R.id.pitch_seek);
+        seek = (SeekBar) findViewById(R.id.seek);
+
+        findViewById(R.id.btn_back).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { finish(); }
+        });
+
+        input.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) { updateCounters(); }
+            public void afterTextChanged(Editable s) {}
+        });
+
+        speedSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                speedVal.setText(String.format("%.1fx", speed()));
+            }
+            public void onStartTrackingTouch(SeekBar sb) {}
+            public void onStopTrackingTouch(SeekBar sb) {}
+        });
+        pitchSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                int v = pitch();
+                pitchVal.setText((v > 0 ? "+" : "") + v);
+            }
+            public void onStartTrackingTouch(SeekBar sb) {}
+            public void onStopTrackingTouch(SeekBar sb) {}
+        });
+
+        btnGen.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { start(); }
+        });
+        btnPlay.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { togglePlay(); }
+        });
+        findViewById(R.id.btn_wav).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { exportWav(); }
+        });
+        findViewById(R.id.btn_mp3).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { exportMp3(); }
+        });
+        findViewById(R.id.btn_share).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { share(); }
+        });
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                if (fromUser && player != null) player.seekTo(p);
+            }
+            public void onStartTrackingTouch(SeekBar sb) {}
+            public void onStopTrackingTouch(SeekBar sb) {}
+        });
+
+        deviceTts = new DeviceTts();
+        new Thread(new Runnable() {
+            public void run() {
+                final boolean ok = deviceTts.init(GenerateActivity.this);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (!ok) Ui.toast(GenerateActivity.this, "محرك الصوت مش متاح على الموبايل");
+                        buildVoices();
+                    }
+                });
+            }
+        }).start();
+        buildVoices();
+        updateCounters();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (deviceTts != null) deviceTts.shutdown();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        buildVoices();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopPlayback();
+    }
+
+    private double speed() { return 0.6 + speedSeek.getProgress() * 0.1; }
+
+    private int pitch() { return pitchSeek.getProgress() - 5; }
+
+    private void buildVoices() {
+        voicesRow.removeAllViews();
+        String active = prefs.activeVoice();
+        java.util.List<String[]> items = new java.util.ArrayList<String[]>();
+
+        if (deviceTts != null && deviceTts.isReady()) {
+            for (DeviceTts.Info i : deviceTts.voices()) {
+                items.add(new String[]{"tts:" + i.name, i.label});
+            }
+        }
+        if (VoiceLibrary.get(this, "me") != null) {
+            items.add(new String[]{"me", "صوتي (تجريبي)"});
+        }
+
+        boolean found = false;
+        for (String[] it : items) if (it[0].equals(active)) found = true;
+        if (!found && !items.isEmpty()) {
+            active = items.get(0)[0];
+            prefs.setActiveVoice(active);
+        }
+
+        for (final String[] it : items) {
+            TextView t = new TextView(this);
+            t.setText(it[1]);
+            t.setTextSize(14);
+            t.setGravity(android.view.Gravity.CENTER);
+            int pl = Ui.dp(this, 16), pt = Ui.dp(this, 9);
+            t.setPadding(pl, pt, pl, pt);
+            boolean sel = it[0].equals(active);
+            t.setBackgroundResource(sel ? R.drawable.pill_selected : R.drawable.pill);
+            t.setTextColor(sel ? 0xFF2A1A05 : 0xFFF4F0FF);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd(Ui.dp(this, 8));
+            t.setLayoutParams(lp);
+            t.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View view) {
+                    prefs.setActiveVoice(it[0]);
+                    buildVoices();
+                }
+            });
+            voicesRow.addView(t);
+        }
+        if (items.isEmpty()) {
+            TextView t = new TextView(this);
+            t.setText("مفيش صوت متاح. افتح إعدادات الموبايل › اللغة › إخراج النص لصوت، ونزّل العربي.");
+            t.setTextColor(0xFFA99BD0);
+            t.setTextSize(13);
+            voicesRow.addView(t);
+        }
+    }
+
+    private void updateCounters() {
+        int n = input.getText().length();
+        charCount.setText(n + " حرف");
+        int secs = (int) Math.round(n / 13.0);
+        estLen.setText(secs > 0 ? ("تقريبًا " + Ui.mmss(secs)) : "");
+    }
+
+    private void start() {
+        if (busy) return;
+        final String text = input.getText().toString().trim();
+        if (text.isEmpty()) { Ui.toast(this, getString(R.string.gen_need_text)); return; }
+        final String voiceId = prefs.activeVoice();
+        final VoiceLibrary.Voice voice = voiceId.startsWith("tts:") ? null : VoiceLibrary.get(this, voiceId);
+        if (!voiceId.startsWith("tts:") && voice == null) { Ui.toast(this, getString(R.string.gen_need_voice)); return; }
+
+        busy = true;
+        btnGen.setEnabled(false);
+        errorView.setVisibility(View.GONE);
+        resultCard.setVisibility(View.GONE);
+        progressCard.setVisibility(View.VISIBLE);
+        progressText.setText(getString(R.string.gen_working));
+
+        final double sp = speed();
+        final int semi = pitch();
+        final List<String> chunks = Chunker.split(text, 180);
+
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    if (voiceId.startsWith("tts:")) {
+                        runDevice(chunks, voiceId.substring(4), sp, semi);
+                        return;
+                    }
+                    File ref = prepareReference(voice);
+                    List<short[]> parts = new ArrayList<short[]>();
+                    int rate = Recorder.RATE;
+                    String[] hosts = new String[]{prefs.server(), TtsClient.DEFAULT_HOST, TtsClient.FALLBACK_HOSTS[0]};
+                    for (int i = 0; i < chunks.size(); i++) {
+                        final int idx = i;
+                        ui.post(new Runnable() {
+                            public void run() {
+                                progressText.setText("جاري التوليد… " + (idx + 1) + " من " + chunks.size());
+                            }
+                        });
+                        byte[] wav = null;
+                        Exception lastErr = null;
+                        for (String host : hosts) {
+                            try {
+                                wav = TtsClient.generate(host, chunks.get(i), ref, prefs.lang(), prefs.temp(), null);
+                                if (wav != null && wav.length > 1000) break;
+                            } catch (Exception e) {
+                                lastErr = e;
+                                wav = null;
+                            }
+                        }
+                        if (wav == null) throw (lastErr != null ? lastErr : new Exception("التوليد فشل"));
+                        WavIO.Audio a = WavIO.read(wav);
+                        rate = a.rate;
+                        short[] pcm = a.data;
+                        pcm = Dsp.trimSilence(pcm, rate, -42);
+                        if (Math.abs(sp - 1.0) > 0.01) pcm = Dsp.changeSpeed(pcm, sp);
+                        if (semi != 0) pcm = Dsp.pitchShift(pcm, semi);
+                        parts.add(pcm);
+                        if (i < chunks.size() - 1) parts.add(WavIO.silence((int) (rate * 0.15)));
+                    }
+                    short[] all = WavIO.concat(parts);
+                    all = Dsp.normalize(all, 0.92);
+                    Dsp.fade(all, rate, 25);
+                    File dir = new File(getFilesDir(), "clips");
+                    if (!dir.exists()) dir.mkdirs();
+                    final File out = new File(dir, "clip_" + System.currentTimeMillis() + ".wav");
+                    WavIO.write(out, all, rate);
+                    final int secs = all.length / rate;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            busy = false;
+                            btnGen.setEnabled(true);
+                            progressCard.setVisibility(View.GONE);
+                            resultCard.setVisibility(View.VISIBLE);
+                            resultDur.setText(Ui.mmss(secs) + "  ·  " + chunks.size() + " مقطع");
+                            clipFile = out;
+                            mp3File = null;
+                            seek.setMax(secs * 1000);
+                            seek.setProgress(0);
+                        }
+                    });
+                } catch (final Exception e) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            busy = false;
+                            btnGen.setEnabled(true);
+                            progressCard.setVisibility(View.GONE);
+                            errorView.setVisibility(View.VISIBLE);
+                            errorView.setText("التوليد فشل: " + e.getMessage() + "\n" + getString(R.string.gen_offline));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    /** Offline path: the phone's own text-to-speech engine, no server needed. */
+    private void runDevice(List<String> chunks, String voiceName, double sp, int semi) {
+        try {
+            List<short[]> parts = new ArrayList<short[]>();
+            int rate = 24000;
+            File tmp = new File(getCacheDir(), "tts_tmp.wav");
+            for (int i = 0; i < chunks.size(); i++) {
+                final int idx = i;
+                ui.post(new Runnable() {
+                    public void run() { progressText.setText("جاري التوليد… " + (idx + 1) + " من " + chunks.size()); }
+                });
+                double pitchFactor = Math.pow(2.0, semi / 12.0);
+                short[] pcm = deviceTts.synthToFile(GenerateActivity.this, chunks.get(i), voiceName,
+                        (float) sp, (float) pitchFactor, tmp);
+                try {
+                    WavIO.Audio a = WavIO.read(tmp);
+                    rate = a.rate;
+                } catch (Exception ignored) {}
+                parts.add(pcm);
+                if (i < chunks.size() - 1) parts.add(WavIO.silence((int) (rate * 0.12)));
+            }
+            short[] all = WavIO.concat(parts);
+            all = Dsp.normalize(all, 0.92);
+            Dsp.fade(all, rate, 25);
+            File dir = new File(getFilesDir(), "clips");
+            if (!dir.exists()) dir.mkdirs();
+            final File out = new File(dir, "clip_" + System.currentTimeMillis() + ".wav");
+            WavIO.write(out, all, rate);
+            final int secs = all.length / rate;
+            final int count = chunks.size();
+            ui.post(new Runnable() {
+                public void run() {
+                    busy = false;
+                    btnGen.setEnabled(true);
+                    progressCard.setVisibility(View.GONE);
+                    resultCard.setVisibility(View.VISIBLE);
+                    resultDur.setText(Ui.mmss(secs) + "  ·  " + count + " مقطع");
+                    clipFile = out;
+                    mp3File = null;
+                    seek.setMax(secs * 1000);
+                    seek.setProgress(0);
+                }
+            });
+        } catch (final Exception e) {
+            ui.post(new Runnable() {
+                public void run() {
+                    busy = false;
+                    btnGen.setEnabled(true);
+                    progressCard.setVisibility(View.GONE);
+                    errorView.setVisibility(View.VISIBLE);
+                    errorView.setText("التوليد فشل: " + e.getMessage());
+                }
+            });
+        }
+    }
+
+    /** Cuts the voice's reference recording to a clean ~40s WAV the model can use. */
+    private File prepareReference(VoiceLibrary.Voice v) throws Exception {
+        File cache = new File(getFilesDir(), "ref_cache");
+        if (!cache.exists()) cache.mkdirs();
+        File cached = new File(cache, v.id + "_40s.wav");
+        if (cached.exists() && cached.lastModified() > v.file.lastModified()) return cached;
+        WavIO.Audio a = WavIO.read(v.file);
+        short[] best = QualityAnalyzer.bestWindow(a.data, a.rate, 40);
+        best = Dsp.trimSilence(best, a.rate, -45);
+        WavIO.write(cached, best, a.rate);
+        return cached;
+    }
+
+    private void togglePlay() {
+        if (player != null && player.isPlaying()) {
+            player.pause();
+            btnPlay.setImageResource(R.drawable.ic_play);
+            return;
+        }
+        if (player == null) {
+            if (clipFile == null || !clipFile.exists()) return;
+            try {
+                player = new MediaPlayer();
+                player.setDataSource(clipFile.getAbsolutePath());
+                player.prepare();
+                player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                    public void onCompletion(MediaPlayer mp) {
+                        btnPlay.setImageResource(R.drawable.ic_play);
+                        seek.setProgress(0);
+                    }
+                });
+            } catch (Exception e) {
+                Ui.toast(this, "مش قادر يشغل الصوت");
+                return;
+            }
+            ui.post(new Runnable() { public void run() { tick(); } });
+        }
+        player.start();
+        btnPlay.setImageResource(R.drawable.ic_pause);
+    }
+
+    private void tick() {
+        if (player != null) {
+            try {
+                if (player.isPlaying()) seek.setProgress(player.getCurrentPosition());
+            } catch (Exception ignored) {}
+        }
+        ui.postDelayed(new Runnable() { public void run() { tick(); } }, 250);
+    }
+
+    private void stopPlayback() {
+        if (player != null) {
+            try { player.stop(); } catch (Exception ignored) {}
+            try { player.release(); } catch (Exception ignored) {}
+            player = null;
+        }
+        if (btnPlay != null) btnPlay.setImageResource(R.drawable.ic_play);
+    }
+
+    private void exportWav() {
+        if (clipFile == null || !clipFile.exists()) return;
+        try {
+            MediaStoreUtil.saveToMusic(this, clipFile, "sawti_" + System.currentTimeMillis() + ".wav", "audio/wav");
+            Ui.toast(this, getString(R.string.exported));
+        } catch (Exception e) {
+            Ui.toast(this, getString(R.string.export_failed) + ": " + e.getMessage());
+        }
+    }
+
+    private void exportMp3() {
+        if (clipFile == null || !clipFile.exists() || busy) return;
+        Ui.toast(this, "بتحويل لـ MP3…");
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    WavIO.Audio a = WavIO.read(clipFile);
+                    final byte[] mp3 = Mp3Exporter.encode(a.data, a.rate, 128);
+                    File f = new File(getFilesDir(), "clips/" + clipFile.getName().replace(".wav", ".mp3"));
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                    fo.write(mp3);
+                    fo.close();
+                    mp3File = f;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            try {
+                                MediaStoreUtil.saveToMusic(GenerateActivity.this, mp3File,
+                                        "sawti_" + System.currentTimeMillis() + ".mp3", "audio/mpeg");
+                                Ui.toast(GenerateActivity.this, getString(R.string.exported));
+                            } catch (Exception e) {
+                                Ui.toast(GenerateActivity.this, getString(R.string.export_failed));
+                            }
+                        }
+                    });
+                } catch (final Exception e) {
+                    ui.post(new Runnable() {
+                        public void run() { Ui.toast(GenerateActivity.this, "تحويل MP3 فشل: " + e.getMessage()); }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void share() {
+        File f = (mp3File != null && mp3File.exists()) ? mp3File : clipFile;
+        if (f == null || !f.exists()) return;
+        try {
+            Uri uri = ShareProvider.uriFor(this, f);
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType(f.getName().endsWith(".mp3") ? "audio/mpeg" : "audio/wav");
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(i, getString(R.string.gen_share)));
+        } catch (Exception e) {
+            Ui.toast(this, "المشاركة فشلت");
+        }
+    }
+}

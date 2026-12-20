@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_top">#1E1240</color>
+    <color name="bg_bottom">#0C0818</color>
+    <color name="card">#241A48</color>
+    <color name="card_soft">#2C2054</color>
+    <color name="stroke">#3D2C73</color>
+    <color name="gold">#EFC05A</color>
+    <color name="gold_dark">#C9973A</color>
+    <color name="violet">#9B7BFF</color>
+    <color name="text">#F4F0FF</color>
+    <color name="muted">#A99BD0</color>
+    <color name="danger">#FF7A8A</color>
+    <color name="ok">#6FE3A6</color>
+    <color name="rec_red">#FF5A6E</color>
+</resources>
