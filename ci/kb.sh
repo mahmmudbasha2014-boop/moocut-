@@ -50,10 +50,16 @@ pressKey() { # hold a key: the variant strip appears above it after 380 ms
   C=$(xy "$1"); [ -n "$C" ] || return 1
   adb shell input swipe $C $C 900; sleep 1
 }
-pickVariant() { # press the key, drag into the strip cell $2 (0 = leftmost), release there
+pickVariant() { # hold the key until the strip appears, then move into cell $2 and release there
+  # `input swipe` moves the finger while it travels, which walks off the key before the 380 ms
+  # long-press fires; separate motionevent steps keep the press on the key first.
   C=$(xy "$1"); [ -n "$C" ] || return 1
   X=$(echo $C | cut -d' ' -f1); Y=$(echo $C | cut -d' ' -f2)
-  adb shell input swipe $X $Y $((X - 156 * ($2 + 1))) $((Y - 201)) 900; sleep 1
+  TX=$((X - 156 * ($2 + 1))); TY=$((Y - 201))
+  adb shell input motionevent DOWN $X $Y; sleep 1
+  adb exec-out screencap -p > c3-popup.png
+  adb shell input motionevent MOVE $TX $TY; sleep 1
+  adb shell input motionevent UP $TX $TY; sleep 1
 }
 typeKeys() { for k in "$@"; do tapKey "$k" || return 1; done; return 0; }
 refocus() { # dismiss and reopen the field: the keyboard comes back on its default page
@@ -129,9 +135,9 @@ else bad 2 "no globe key"; fi
 
 echo "== CHECK 3: long-press ا for the hamza variants" >> result.txt
 if pressKey "ا"; then
-  adb exec-out screencap -p > c3-popup.png
+  adb exec-out screencap -p > c3-longpress.png
   GOT=$(field)
-  note "field right after the long press, before choosing: [$GOT]"
+  note "field right after a plain long press, before choosing: [$GOT]"
   pickVariant "ا" 0
   GOT=$(field)
   note "field after pressing ا and dragging into the first variant cell: [$GOT]"
