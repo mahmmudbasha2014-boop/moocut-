@@ -35,7 +35,46 @@ def centres(left, top, right, bottom, density):
     return out
 
 
+def frame_from_raw(path):
+    """The pad's bounds, read from a raw `screencap` dump.
+
+    The IMM window is not reliably named in dumpsys, so the pad is found in the pixels: the
+    left margin column is one flat colour for the whole pad, and the navigation bar under it
+    is black.
+    """
+    import struct
+    data = open(path, "rb").read()
+    w, h, fmt = struct.unpack("<III", data[:12])
+    off = 16 if len(data) == 16 + w * h * 4 else 12
+    stride = w * 4
+
+    def px(x, y):
+        i = off + y * stride + x * 4
+        return data[i:i + 4]
+
+    x = 5
+    bottom = None
+    for y in range(h - 1, -1, -1):
+        c = px(x, y)
+        if c[:3] != b"\x00\x00\x00":
+            bottom = y
+            break
+    if bottom is None:
+        return None
+    ref = px(x, bottom)
+    top = bottom
+    while top > 0 and px(x, top - 1) == ref:
+        top -= 1
+    if not (300 <= bottom - top <= 1400):
+        return None
+    return 0, top, w, bottom + 1
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "frame":
+        f = frame_from_raw(sys.argv[2])
+        print("%d,%d,%d,%d" % f if f else "")
+        raise SystemExit(0)
     if len(sys.argv) == 2 and sys.argv[1] == "list":
         print(" ".join(k for labels, _ in ROWS for k in labels))
         raise SystemExit(0)

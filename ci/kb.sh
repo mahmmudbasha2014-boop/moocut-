@@ -24,15 +24,8 @@ PYX
 }
 density() { D=$(adb shell wm density | tr -dc '0-9' | head -c 3); python3 -c "print(${D:-440}/160)"; }
 frame() {
-  adb shell dumpsys window windows 2>/dev/null | python3 - <<'PYX'
-import re,sys
-txt=sys.stdin.read()
-best=None
-for m in re.finditer(r'Window\{[^}]*bigkeyboard[^}]*\}(.{0,6000}?)mFrame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]',txt,re.S):
-    l,t,r,b=map(int,m.groups()[1:])
-    if r>l and b>t: best=(l,t,r,b)
-print("%d,%d,%d,%d"%best if best else "")
-PYX
+  adb exec-out screencap > /tmp/raw.bin 2>/dev/null
+  python3 ci/keys.py frame /tmp/raw.bin
 }
 keysmap() {
   F=$(frame); [ -n "$F" ] || { note "the keyboard window is not on screen"; return 1; }
@@ -142,7 +135,8 @@ tapKey "⌫"; sleep 1
 AFTER_BACK=$(field)
 tapKey "تم"; sleep 1
 note "before=[$BEFORE] after space+ب=[$AFTER_SPACE] after backspace=[$AFTER_BACK]"
-if [ "$AFTER_BACK" = "$BEFORE" ]; then pass 4 "space inserted and backspace removed it again"
+if [ "$AFTER_SPACE" = "$BEFORE" ]; then bad 4 "the space key changed nothing: [$AFTER_SPACE]"
+elif [ "$AFTER_BACK" = "$BEFORE" ]; then pass 4 "space inserted and backspace removed it again"
 else bad 4 "space/backspace did not round-trip: [$AFTER_SPACE] then [$AFTER_BACK]"; fi
 
 echo "== CHECK 5: rotate with the keyboard up" >> result.txt
