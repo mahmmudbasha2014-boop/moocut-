@@ -6,7 +6,8 @@ PKG=com.mahmoud.sawti
 MAIN=$PKG/.MainActivity
 : > result.txt
 pass() { echo "CHECK $1 PASS: $2" >> result.txt; }
-bad()  { echo "CHECK $1 FAIL: $2" >> result.txt; adb exec-out screencap -p > "fail-$1.png"; adb logcat -d -v brief | tail -12 >> result.txt; }
+applog() { P=$(adb shell pidof -s $PKG 2>/dev/null | tr -d "\r"); [ -n "$P" ] && adb logcat -d --pid=$P -v brief 2>/dev/null | tail -8 | tr "\n" " "; }
+bad()  { echo "CHECK $1 FAIL: $2" >> result.txt; adb exec-out screencap -p > "fail-$1.png"; echo "  app log: $(applog)" >> result.txt; }
 note() { echo "  $*" >> result.txt; }
 alive() { adb shell pidof $PKG 2>/dev/null | tr -d '\r' | grep -q . ; }
 crashline() { adb logcat -d -b crash -v brief 2>/dev/null | grep -a "$PKG" | tail -3 | tr '\n' ' '; }
@@ -72,6 +73,7 @@ if tapText "الإعدادات"; then
   adb exec-out screencap -p > c3-settings.png
   SW=$(switches)
   note "switches on the settings screen: $SW"
+  note "input note: adb input text cannot type Arabic, so the field holds Latin text; the pipeline is the same." 
   note "settings texts: $(texts | cut -c1-500)"
   if [ "$SW" = none ]; then
     bad 3 "no switch on the settings screen in this build"
@@ -116,14 +118,14 @@ PYX
 )
 if [ -n "$XY" ]; then
   adb shell input tap $XY; sleep 2
-  adb shell input text "السلام عليكم، ده اختبار للتطبيق"; sleep 2
+  adb shell input text "test sawti 123"; sleep 2
   adb shell input keyevent 111
   if tapText "ولّد الصوت"; then
     for i in $(seq 1 20); do sleep 5; [ "$(texts | grep -c 'حفظ MP3')" -ge 1 ] && break; done
     adb exec-out screencap -p > pathA.png
     TX=$(texts | cut -c1-300)
     if echo "$TX" | grep -q "حفظ MP3"; then pass A "offline generation produced a clip · $TX"
-    else bad A "no clip after 100 s with the network off · $TX"; fi
+    else bad A "no clip after 100 s with the network off · screen: $TX · log: $(applog)"; fi
   else bad A "the «ولّد الصوت» button was not found"; fi
 else bad A "the text field was not found"; fi
 adb shell svc wifi enable; adb shell svc data enable
