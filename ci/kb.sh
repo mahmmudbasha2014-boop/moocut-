@@ -46,9 +46,14 @@ tapKey() {
   C=$(xy "$1"); [ -n "$C" ] || { note "no coordinate for «$1»"; return 1; }
   adb shell input tap $C; sleep 1
 }
-pressKey() { # long press
+pressKey() { # hold a key: the variant strip appears above it after 380 ms
   C=$(xy "$1"); [ -n "$C" ] || return 1
   adb shell input swipe $C $C 900; sleep 1
+}
+pickVariant() { # press the key, drag into the strip cell $2 (0 = leftmost), release there
+  C=$(xy "$1"); [ -n "$C" ] || return 1
+  X=$(echo $C | cut -d' ' -f1); Y=$(echo $C | cut -d' ' -f2)
+  adb shell input swipe $X $Y $((X - 156 * ($2 + 1))) $((Y - 201)) 900; sleep 1
 }
 typeKeys() { for k in "$@"; do tapKey "$k" || return 1; done; return 0; }
 refocus() { # dismiss and reopen the field: the keyboard comes back on its default page
@@ -125,14 +130,11 @@ else bad 2 "no globe key"; fi
 echo "== CHECK 3: long-press ا for the hamza variants" >> result.txt
 if pressKey "ا"; then
   adb exec-out screencap -p > c3-popup.png
-  C=$(xy "ا"); X=$(echo $C | cut -d' ' -f1); Y=$(echo $C | cut -d' ' -f2)
-  GOT=""
-  for DX in 0 -70 70 -140; do
-    adb shell input tap $((X + DX)) $((Y - 160)); sleep 2
-    GOT=$(field)
-    case "$GOT" in *أ*|*إ*|*آ*) break ;; esac
-  done
-  note "field after long-pressing ا: [$GOT]"
+  GOT=$(field)
+  note "field right after the long press, before choosing: [$GOT]"
+  pickVariant "ا" 0
+  GOT=$(field)
+  note "field after pressing ا and dragging into the first variant cell: [$GOT]"
   case "$GOT" in
     *أ*|*إ*|*آ*) pass 3 "a hamza variant came out: [$GOT]" ;;
     *) bad 3 "no hamza variant in the field: [$GOT]" ;;
