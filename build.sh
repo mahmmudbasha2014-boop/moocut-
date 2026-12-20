@@ -30,7 +30,7 @@ $BT/aapt2 link -o $OUT/base.apk -I $PLATFORM \
   -A $APP/assets --auto-add-overlay $OUT/res.zip \
   --java $OUT/gen \
   --min-sdk-version 24 --target-sdk-version 33 \
-  --version-code 2 --version-name 1.1
+  --version-code 3 --version-name 1.2
 
 echo "== javac"
 find $OUT/gen -name "*.java" > $OUT/sources.txt
@@ -58,8 +58,8 @@ if [ ! -f "$KS" ]; then
 fi
 PASS=$(cat /workspace/sawti/keystore-pass.txt)
 $BT/apksigner sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
-  --out /workspace/sawti/build/sawti-1.1.apk $OUT/app-aligned.apk
+  --out /workspace/sawti/build/sawti-1.2.apk $OUT/app-aligned.apk
 
 echo "== verify"
-$BT/apksigner verify --print-certs /workspace/sawti/build/sawti-1.1.apk | head -3
-ls -lh /workspace/sawti/build/sawti-1.1.apk
+$BT/apksigner verify --print-certs /workspace/sawti/build/sawti-1.2.apk | head -3
+ls -lh /workspace/sawti/build/sawti-1.2.apk

@@ -17,7 +17,9 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -160,6 +162,7 @@ public class GenerateActivity extends Activity {
                 items.add(new String[]{"tts:" + i.name, i.label});
             }
         }
+        items.add(new String[]{"net:ar", "صوت أونلاين"});
         if (VoiceLibrary.get(this, "me") != null) {
             items.add(new String[]{"me", "صوتي (تجريبي)"});
         }
@@ -195,9 +198,13 @@ public class GenerateActivity extends Activity {
         }
         TextView hint = (TextView) findViewById(R.id.voice_hint);
         if (hint != null) {
-            hint.setText(active.startsWith("tts:")
-                    ? "بيشتغل من غير نت، بصوت الموبايل."
-                    : "تجريبي: بيشتغل على سيرفر مجاني، ولو وقع السيرفر التطبيق هيقف.");
+            if (active.startsWith("tts:")) {
+                hint.setText("بيشتغل من غير نت، بصوت الموبايل.");
+            } else if (active.startsWith("net:")) {
+                hint.setText("بيشتغل بالنت، سريع، وبيطلع MP3 جاهز. مش بيطلع WAV.");
+            } else {
+                hint.setText("تجريبي: بيشتغل على سيرفر مجاني، ولو وقع السيرفر التطبيق هيقف.");
+            }
         }
         if (items.isEmpty()) {
             TextView t = new TextView(this);
@@ -228,6 +235,30 @@ public class GenerateActivity extends Activity {
                 }
             });
             voicesRow.addView(open);
+            TextView install = new TextView(this);
+            install.setText("نزّل محرك صوت من جوجل");
+            install.setTextColor(0xFFF4F0FF);
+            install.setTextSize(13);
+            install.setPadding(pl, pt, pl, pt);
+            install.setBackgroundResource(R.drawable.pill);
+            LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp3.setMarginStart(Ui.dp(this, 8));
+            install.setLayoutParams(lp3);
+            install.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("market://details?id=com.google.android.tts")));
+                    } catch (Exception e) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW,
+                                    Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.tts")));
+                        } catch (Exception ignored) {}
+                    }
+                }
+            });
+            voicesRow.addView(install);
         }
     }
 
@@ -262,6 +293,10 @@ public class GenerateActivity extends Activity {
                 try {
                     if (voiceId.startsWith("tts:")) {
                         runDevice(chunks, voiceId.substring(4), sp, semi);
+                        return;
+                    }
+                    if (voiceId.startsWith("net:")) {
+                        runNet(chunks);
                         return;
                     }
                     File ref = prepareReference(voice);
@@ -330,6 +365,51 @@ public class GenerateActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    /** Online fallback: no engine on the phone, so fetch MP3 from a public endpoint. */
+    private void runNet(List<String> chunks) {
+        try {
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            for (int i = 0; i < chunks.size(); i++) {
+                final int idx = i;
+                ui.post(new Runnable() {
+                    public void run() { progressText.setText("جاري التوليد… " + (idx + 1) + " من " + chunks.size()); }
+                });
+                byte[] part = NetTts.synth(chunks.get(i));
+                all.write(part, 0, part.length);
+            }
+            File dir = new File(getFilesDir(), "clips");
+            if (!dir.exists()) dir.mkdirs();
+            final File out = new File(dir, "clip_" + System.currentTimeMillis() + ".mp3");
+            FileOutputStream fo = new FileOutputStream(out);
+            all.writeTo(fo);
+            fo.close();
+            final int count = chunks.size();
+            ui.post(new Runnable() {
+                public void run() {
+                    busy = false;
+                    btnGen.setEnabled(true);
+                    progressCard.setVisibility(View.GONE);
+                    resultCard.setVisibility(View.VISIBLE);
+                    resultDur.setText("MP3 · " + count + " مقطع");
+                    clipFile = out;
+                    mp3File = out;
+                    seek.setMax(0);
+                    seek.setProgress(0);
+                }
+            });
+        } catch (final Exception e) {
+            ui.post(new Runnable() {
+                public void run() {
+                    busy = false;
+                    btnGen.setEnabled(true);
+                    progressCard.setVisibility(View.GONE);
+                    errorView.setVisibility(View.VISIBLE);
+                    errorView.setText("التوليد فشل: " + e.getMessage() + "\nالمسار الأونلاين محتاج نت.");
+                }
+            });
+        }
     }
 
     /** Offline path: the phone's own text-to-speech engine, no server needed. */
@@ -449,6 +529,10 @@ public class GenerateActivity extends Activity {
 
     private void exportWav() {
         if (clipFile == null || !clipFile.exists()) return;
+        if (clipFile.getName().endsWith(".mp3")) {
+            Ui.toast(this, "المسار الأونلاين بيطلع MP3 جاهز. للحصول على WAV اختار صوت الموبايل.");
+            return;
+        }
         try {
             MediaStoreUtil.saveToMusic(this, clipFile, "sawti_" + System.currentTimeMillis() + ".wav", "audio/wav");
             Ui.toast(this, getString(R.string.exported));
@@ -459,6 +543,15 @@ public class GenerateActivity extends Activity {
 
     private void exportMp3() {
         if (clipFile == null || !clipFile.exists() || busy) return;
+        if (clipFile.getName().endsWith(".mp3")) {
+            try {
+                MediaStoreUtil.saveToMusic(this, clipFile, "sawti_" + System.currentTimeMillis() + ".mp3", "audio/mpeg");
+                Ui.toast(this, getString(R.string.exported));
+            } catch (Exception e) {
+                Ui.toast(this, getString(R.string.export_failed) + ": " + e.getMessage());
+            }
+            return;
+        }
         Ui.toast(this, "بتحويل لـ MP3…");
         new Thread(new Runnable() {
             public void run() {
