@@ -26,7 +26,7 @@ jobs:
           arch: x86_64
           profile: pixel_5
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash ci/sawti.sh
+          script: bash ci/sawti14.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
