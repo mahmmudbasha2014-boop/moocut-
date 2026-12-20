@@ -21,8 +21,28 @@ had always been correct.
 KeyPadView draws its keys on a canvas, so uiautomator sees no text nodes and `tapKey "<letter>"`
 finds nothing. Tap by coordinates. The user presses with a finger, not with an accessibility node.
 
-## Signing
-`app/build.gradle` signs release with `KS_FILE` / `KS_PASS_FILE` (defaults `/workspace/keys/keyboard.jks`
-and `.pass`). Those files are not in this workspace, so local builds are debug-signed: installing one
-over a differently-signed build needs an uninstall first. The repository's GitHub token cannot write
-Actions secrets, so a workflow-signed APK needs the keystore supplied another way.
+## Signing — the release key of record
+Created 20 Dec 2026. Every build from 1.1 on is signed with it, so updates install over each other.
+
+| what | value |
+|---|---|
+| keystore | `/workspace/keys/keyboard-release.jks` (alias `keyboard`, RSA 4096, SHA384withRSA) |
+| password | `/workspace/keys/keyboard-release.pass` (mode 600) and the vault item `keyboard release keystore (com.mahmoud.bigkeyboard)` |
+| backup | encrypted with AES-256-CBC / PBKDF2 200k and stored in Drive `bashahana642@gmail.com` as `keyboard-release.jks.enc` |
+| certificate SHA-256 | `F9:C5:DB:16:03:0D:D6:F5:2C:CC:55:57:A4:B8:40:73:FF:A3:F6:AA:B8:51:29:F9:4F:C7:9F:40:18:6C:35:87` |
+| SHA-1 | `28:A3:A0:11:0B:8C:E4:E5:55:22:D4:F0:CF:2E:CF:25:22:17:23:CE` |
+| MD5 | `CE:07:84:19:DB:C1:6D:C6:A9:28:00:0A:5D:5E:A0:99` |
+| valid | 20 Dec 2026 → 12 Dec 2056 |
+
+If the key is ever lost, this fingerprint is what to look for: an installed APK whose signer digest
+matches it came from this key; one that does not cannot be updated in place.
+
+Build a release APK:
+
+```
+KS_FILE=/workspace/keys/keyboard-release.jks KS_PASS_FILE=/workspace/keys/keyboard-release.pass \
+ANDROID_HOME=... JAVA_HOME=... ./gradlew assembleRelease
+```
+
+The repository's GitHub token cannot write Actions secrets (`403 Resource not accessible by personal
+access token` on `/actions/secrets`), so the workflow cannot sign by itself; it ships a prebuilt APK.
