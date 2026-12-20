@@ -16,7 +16,16 @@ ROWS = [
 ]
 
 
-def centres(left, top, right, bottom, density):
+ROWS_EN = [
+    (["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], [1.0] * 10),
+    (["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"], [1.0] * 10),
+    (["a", "s", "d", "f", "g", "h", "j", "k", "l"], [1.0] * 9),
+    (["⇧", "z", "x", "c", "v", "b", "n", "m", "⌫"], [1.4] + [1.0] * 7 + [1.4]),
+    (["?123", ",", "مسافة", ".", "تم", "🌐"], [1.35, 1.0, 4.2, 1.0, 1.9, 1.3]),
+]
+
+
+def centres(left, top, right, bottom, density, rows=None):
     pad_y = 7 * density   # top and bottom margin, and the gap between rows
     pad_x = 4 * density   # left and right margin
     gap_y = 7 * density
@@ -25,7 +34,7 @@ def centres(left, top, right, bottom, density):
     height = bottom - top
     row_h = (height - 2 * pad_y - 4 * gap_y) / 5.0
     out = {}
-    for r, (labels, weights) in enumerate(ROWS):
+    for r, (labels, weights) in enumerate(rows or ROWS):
         n = len(labels)
         unit = (width - 2 * pad_x - (n - 1) * gap_x) / sum(weights)
         y = top + pad_y + r * (row_h + gap_y) + row_h / 2.0
@@ -80,11 +89,12 @@ if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "list":
         print(" ".join(k for labels, _ in ROWS for k in labels))
         raise SystemExit(0)
-    if len(sys.argv) == 2:
-        left, top, right, bottom = [int(v) for v in sys.argv[1].split(",")]
-        density = 2.75
-    else:
-        left, top, right, bottom = [int(v) for v in sys.argv[1].split(",")]
-        density = float(sys.argv[2])
-    for label, (x, y) in centres(left, top, right, bottom, density).items():
+    page = "ar"
+    args = [a for a in sys.argv[1:]]
+    if args and args[-1] in ("ar", "en"):
+        page = args.pop()
+    left, top, right, bottom = [int(v) for v in args[0].split(",")]
+    density = float(args[1]) if len(args) > 1 else 2.75
+    rows = ROWS_EN if page == "en" else ROWS
+    for label, (x, y) in centres(left, top, right, bottom, density, rows).items():
         print("%s\t%d\t%d" % (label, x, y))

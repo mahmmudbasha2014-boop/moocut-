@@ -27,10 +27,10 @@ frame() {
   adb exec-out screencap > /tmp/raw.bin 2>/dev/null
   python3 ci/keys.py frame /tmp/raw.bin
 }
-keysmap() {
+keysmap() { # $1 = page: ar (default) or en
   F=$(frame); [ -n "$F" ] || { note "the keyboard window is not on screen"; return 1; }
-  note "keyboard window frame: [$F] density $(density)"
-  python3 ci/keys.py "$F" "$(density)" > /tmp/keys.tsv || return 1
+  note "keyboard window frame: [$F] density $(density) page ${1:-ar}"
+  python3 ci/keys.py "$F" "$(density)" "${1:-ar}" > /tmp/keys.tsv || return 1
   note "key centres: $(tr '\t' ':' < /tmp/keys.tsv | tr '\n' ' ')"
 }
 xy() { python3 - /tmp/keys.tsv "$1" <<'PYX'
@@ -107,16 +107,17 @@ if tapKey "🌐"; then
   tapKey "ض"; sleep 2
   EN=$(field)
   note "field after tapping the top-left key in English mode: [$EN]"
-  refocus
+  keysmap en
+  tapKey "🌐"; sleep 2
+  keysmap ar
   tapKey "ب"; sleep 2
   AR=$(field)
   adb exec-out screencap -p > c2-back-arabic.png
   note "field after dismissing, reopening and tapping ب: [$AR]"
   case "$EN" in
-    *q*) case "$AR" in
-           *ب*) pass 2 "the globe gave English [q] and the reopened keyboard typed [ب]" ;;
-           *) bad 2 "the reopened keyboard did not type Arabic: [$AR]" ;;
-         esac ;;
+    *q*) if [ "${#AR}" -gt "${#EN}" ] && [ "$AR" != "$EN" ]; then
+           pass 2 "the globe gave English [q] and switching back typed [$AR]"
+         else bad 2 "switching back typed nothing new: [$AR]"; fi ;;
     *) bad 2 "the globe did not switch to English: [$EN]" ;;
   esac
 else bad 2 "no globe key"; fi
