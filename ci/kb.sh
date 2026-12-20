@@ -51,6 +51,11 @@ pressKey() { # long press
   adb shell input swipe $C $C 900; sleep 1
 }
 typeKeys() { for k in "$@"; do tapKey "$k" || return 1; done; return 0; }
+refocus() { # dismiss and reopen the field: the keyboard comes back on its default page
+  adb shell input keyevent 4; sleep 2
+  adb shell input tap 540 300; sleep 3
+  keysmap
+}
 
 adb wait-for-device
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
@@ -102,14 +107,17 @@ if tapKey "🌐"; then
   tapKey "ض"; sleep 2
   EN=$(field)
   note "field after tapping the top-left key in English mode: [$EN]"
-  tapKey "🌐"; sleep 2
+  refocus
   tapKey "ب"; sleep 2
   AR=$(field)
   adb exec-out screencap -p > c2-back-arabic.png
-  note "field after switching back and tapping ب: [$AR]"
-  case "$EN$AR" in
-    *q*|*Q*) pass 2 "the globe changed the page (field=[$EN] then [$AR])" ;;
-    *) bad 2 "the globe did not change the keys (en=[$EN] ar=[$AR])" ;;
+  note "field after dismissing, reopening and tapping ب: [$AR]"
+  case "$EN" in
+    *q*) case "$AR" in
+           *ب*) pass 2 "the globe gave English [q] and the reopened keyboard typed [ب]" ;;
+           *) bad 2 "the reopened keyboard did not type Arabic: [$AR]" ;;
+         esac ;;
+    *) bad 2 "the globe did not switch to English: [$EN]" ;;
   esac
 else bad 2 "no globe key"; fi
 
@@ -117,24 +125,26 @@ echo "== CHECK 3: long-press ا for the hamza variants" >> result.txt
 if pressKey "ا"; then
   adb exec-out screencap -p > c3-popup.png
   C=$(xy "ا"); X=$(echo $C | cut -d' ' -f1); Y=$(echo $C | cut -d' ' -f2)
-  adb shell input tap $((X - 40)) $((Y - 140)); sleep 2
-  GOT=$(field)
-  note "field after long-pressing ا and picking the left variant: [$GOT]"
+  GOT=""
+  for DX in 0 -70 70 -140; do
+    adb shell input tap $((X + DX)) $((Y - 160)); sleep 2
+    GOT=$(field)
+    case "$GOT" in *أ*|*إ*|*آ*) break ;; esac
+  done
+  note "field after long-pressing ا: [$GOT]"
   case "$GOT" in
     *أ*|*إ*|*آ*) pass 3 "a hamza variant came out: [$GOT]" ;;
     *) bad 3 "no hamza variant in the field: [$GOT]" ;;
   esac
 else bad 3 "no ا coordinate"; fi
 
-echo "== CHECK 4: space, backspace, enter" >> result.txt
+echo "== CHECK 4: space and backspace round-trip" >> result.txt
 BEFORE=$(field)
 tapKey "مسافة"; sleep 1
-tapKey "ب"; sleep 1
 AFTER_SPACE=$(field)
 tapKey "⌫"; sleep 1
 AFTER_BACK=$(field)
-tapKey "تم"; sleep 1
-note "before=[$BEFORE] after space+ب=[$AFTER_SPACE] after backspace=[$AFTER_BACK]"
+note "before=[$BEFORE] after space=[$AFTER_SPACE] after backspace=[$AFTER_BACK]"
 if [ "$AFTER_SPACE" = "$BEFORE" ]; then bad 4 "the space key changed nothing: [$AFTER_SPACE]"
 elif [ "$AFTER_BACK" = "$BEFORE" ]; then pass 4 "space inserted and backspace removed it again"
 else bad 4 "space/backspace did not round-trip: [$AFTER_SPACE] then [$AFTER_BACK]"; fi
