@@ -1314,9 +1314,36 @@ public class MainActivity extends Activity {
         dumpComposition("linear",linComp);
         transformer.start(linComp,output.getAbsolutePath());handler.post(progressTick);
       }else{
-      Composition parComp=new Composition.Builder(laneSeqs)
-        .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),new java.util.ArrayList<androidx.media3.common.Effect>()))
-        .build();
+      /* Probe (debug only): an explicit VideoCompositorSettings that draws every sequence except the
+         base as a small box in the top-right corner, so one export answers whether the compositor runs
+         at all. Nothing here is on the normal path. */
+      final boolean pip=getIntent().getBooleanExtra("mt_demo_pip",false);
+      final boolean pipFirst=pip&&getIntent().getBooleanExtra("mt_demo_pip_first",false);
+      java.util.List<EditedMediaItemSequence> compSeqs=new java.util.ArrayList<>(laneSeqs);
+      if(pipFirst&&compSeqs.size()>1){
+        EditedMediaItemSequence baseSeq=compSeqs.remove(0);
+        compSeqs.add(baseSeq);   // base last, so the lane sequence is first in the z-order
+      }
+      Composition.Builder cb=new Composition.Builder(compSeqs)
+        .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),new java.util.ArrayList<androidx.media3.common.Effect>()));
+      if(pip){
+        final int baseIndex=pipFirst?compSeqs.size()-1:0;
+        cb.setVideoCompositorSettings(new androidx.media3.effect.VideoCompositorSettings(){
+          @Override public androidx.media3.common.util.Size getOutputSize(java.util.List<androidx.media3.common.util.Size> sizes){
+            return sizes.get(baseIndex);
+          }
+          @Override public androidx.media3.effect.OverlaySettings getOverlaySettings(int inputId,long presentationTimeUs){
+            if(inputId==baseIndex)return new androidx.media3.effect.OverlaySettings.Builder().build();
+            return new androidx.media3.effect.OverlaySettings.Builder()
+              .setScale(0.35f,0.35f)
+              .setOverlayFrameAnchor(1f,1f)
+              .setBackgroundFrameAnchor(0.5f,0.5f)
+              .build();
+          }
+        });
+        android.util.Log.i("MOOCUTCOMP","pip=true first="+pipFirst+" baseIndex="+baseIndex+" seqs="+compSeqs.size());
+      }
+      Composition parComp=cb.build();
       dumpComposition("parallel",parComp);
       transformer.start(parComp,output.getAbsolutePath());handler.post(progressTick);}
     }else{
@@ -1370,7 +1397,15 @@ public class MainActivity extends Activity {
     items.add(new EditedMediaItem.Builder(pm).setRemoveAudio(true)
       .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),pe)).build());
   }
-  items.add(new EditedMediaItem.Builder(om).setRemoveAudio(true).build());
+  EditedMediaItem laneItem=new EditedMediaItem.Builder(om).setRemoveAudio(true).build();
+  if(getIntent().getBooleanExtra("mt_demo_pip",false)){
+    /* inverted colours: if this ever shows up in the file, nobody can call it the base footage */
+    java.util.ArrayList<androidx.media3.common.Effect> ie=new java.util.ArrayList<>();
+    ie.add(androidx.media3.effect.RgbFilter.createInvertedFilter());
+    laneItem=new EditedMediaItem.Builder(om).setRemoveAudio(true)
+      .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),ie)).build();
+  }
+  items.add(laneItem);
   android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());
   return items;
  }

@@ -39,4 +39,12 @@ public class ExportGateTest {
     // no lanes at all: the base clip is the timeline
     assertEquals(5759, ExportGate.compositionMs(5759, null));
   }
+
+  @Test public void theGateStillRefusesAFileShorterThanTheTimeline() {
+    // a gate that only accepts the right number proves nothing: the wrong file must be refused too
+    long expect = ExportGate.compositionMs(5759, new long[]{7261});
+    assertFalse(ExportGate.lengthOk(5759, expect));
+    assertFalse(ExportGate.lengthOk(5759, 5759 + 200));
+    assertTrue(ExportGate.lengthOk(7261, expect));
+  }
 }
