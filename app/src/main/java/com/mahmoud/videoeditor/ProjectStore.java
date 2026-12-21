@@ -19,11 +19,8 @@ final class ProjectStore {
     String musicUri = "";
     /** Where the music block starts on the timeline. */
     long musicStartMs = 0;
-    /** Second video lane: a clip that plays over the base one. Empty means no overlay lane. */
-    String overlayUri = "";
-    long overlayStartMs = 0;
-    long overlayLenMs = 0;
-    long overlayInMs = 0;
+    /** The video lanes above the base clip, in the order the strip draws them. */
+    final ArrayList<VideoLanes.Lane> lanes = new ArrayList<>();
     long updatedAt;
     long durationMs;
     long startMs;
@@ -64,6 +61,11 @@ final class ProjectStore {
       o.put("uri", uri);
       o.put("musicUri", musicUri);
       o.put("musicStartMs", musicStartMs);
+      JSONArray la = new JSONArray();
+      for (VideoLanes.Lane l : lanes) {
+        la.put(new JSONObject().put("u", l.uri).put("s", l.startMs).put("l", l.lenMs).put("i", l.inMs));
+      }
+      o.put("lanes", la);
       o.put("updatedAt", updatedAt);
       o.put("durationMs", durationMs);
       o.put("startMs", startMs);
@@ -127,6 +129,22 @@ final class ProjectStore {
       p.uri = o.optString("uri");
       p.musicUri = o.optString("musicUri", "");
       p.musicStartMs = o.optLong("musicStartMs", 0);
+      JSONArray la = o.optJSONArray("lanes");
+      if (la != null) {
+        for (int i = 0; i < la.length(); i++) {
+          JSONObject l = la.getJSONObject(i);
+          String u = l.optString("u", "");
+          if (u.isEmpty()) continue;
+          p.lanes.add(new VideoLanes.Lane(u, l.optLong("s"), l.optLong("l"), l.optLong("i")));
+        }
+      } else {
+        // a project written before the lane list existed kept one overlay in its own keys
+        String u = o.optString("overlayUri", "");
+        if (!u.isEmpty()) {
+          p.lanes.add(new VideoLanes.Lane(u, o.optLong("overlayStartMs"), o.optLong("overlayLenMs"),
+                  o.optLong("overlayInMs")));
+        }
+      }
       p.updatedAt = o.optLong("updatedAt");
       p.durationMs = o.optLong("durationMs");
       p.startMs = o.optLong("startMs");

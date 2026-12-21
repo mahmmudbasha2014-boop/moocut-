@@ -127,4 +127,60 @@ public class ProjectStoreTest {
     assertEquals(2800, back.cues.get(0)[1]);
     assertEquals("سطر ١", back.cueText.get(0));
   }
+
+  /** The video lanes have to survive a reopen: they are work the person placed by hand. */
+  @Test public void theLanesComeBackFromDisk() {
+    ProjectStore.Project p = project("p3", "بمسارات");
+    p.lanes.add(new VideoLanes.Lane("content://media/external/video/9", 2500, 6000, 500));
+    p.lanes.add(new VideoLanes.Lane("content://media/external/video/10", 0, 4000, 1200));
+    ProjectStore.save(ctx(), p);
+    ProjectStore.Project back = ProjectStore.list(ctx()).get(0);
+    assertEquals(2, back.lanes.size());
+    assertEquals("content://media/external/video/9", back.lanes.get(0).uri);
+    assertEquals(2500, back.lanes.get(0).startMs);
+    assertEquals(6000, back.lanes.get(0).lenMs);
+    assertEquals(500, back.lanes.get(0).inMs);
+    assertEquals("content://media/external/video/10", back.lanes.get(1).uri);
+    assertEquals(1200, back.lanes.get(1).inMs);
+  }
+
+  /** A project file written by the code at f5f2f7b opens: the base clip is intact and it carries no
+      lanes, because that code never wrote the overlay it claimed to save. */
+  @Test public void aRealOldProjectFileOpens() throws Exception {
+    String json = new String(java.nio.file.Files.readAllBytes(
+            java.nio.file.Paths.get("src/test/resources/old-project.json")), StandardCharsets.UTF_8);
+    ProjectStore.Project p = ProjectStore.Project.fromJson(new org.json.JSONObject(json));
+    assertEquals("old-real", p.id);
+    assertEquals("مشروع قديم", p.name);
+    assertEquals("content://media/external/video/1", p.uri);
+    assertEquals(32000, p.durationMs);
+    assertEquals(32000, p.endMs);
+    assertEquals(0, p.lanes.size());
+  }
+
+  /** If a file ever does carry the old overlay keys, they become one lane instead of being dropped. */
+  @Test public void anOldProjectWithOneOverlayBecomesOneLane() throws Exception {
+    org.json.JSONObject o = new org.json.JSONObject();
+    o.put("id", "old1");
+    o.put("name", "قديم");
+    o.put("uri", "content://media/external/video/1");
+    o.put("overlayUri", "content://media/external/video/7");
+    o.put("overlayStartMs", 3000);
+    o.put("overlayLenMs", 5000);
+    o.put("overlayInMs", 200);
+    ProjectStore.Project p = ProjectStore.Project.fromJson(o);
+    assertEquals(1, p.lanes.size());
+    assertEquals("content://media/external/video/7", p.lanes.get(0).uri);
+    assertEquals(3000, p.lanes.get(0).startMs);
+    assertEquals(5000, p.lanes.get(0).lenMs);
+    assertEquals(200, p.lanes.get(0).inMs);
+  }
+
+  /** A project with no lane list and no overlay gets no lanes, not one empty lane. */
+  @Test public void aProjectWithoutLanesHasNoEmptyLane() throws Exception {
+    org.json.JSONObject o = new org.json.JSONObject();
+    o.put("id", "plain");
+    o.put("uri", "content://media/external/video/1");
+    assertEquals(0, ProjectStore.Project.fromJson(o).lanes.size());
+  }
 }

@@ -826,7 +826,7 @@ public class MainActivity extends Activity {
   if(projectName==null||projectName.isEmpty())projectName=nextProjectName();p.name=projectName;
   p.uri=source.toString();
   p.musicUri=music==null?"":music.toString();p.musicStartMs=musicStartMs;
-  p.overlayUri=overlayUri==null?"":overlayUri.toString();p.overlayStartMs=overlayStartMs;p.overlayLenMs=overlayLenMs;p.overlayInMs=overlayInMs;
+  p.lanes.clear();if(overlayUri!=null&&overlayLenMs>0)p.lanes.add(new VideoLanes.Lane(overlayUri.toString(),overlayStartMs,overlayLenMs,overlayInMs));
   p.durationMs=duration;p.startMs=bar.startMs();p.endMs=bar.endMs();
   if(clips.size()>1||anyClipVolume())p.clipsJson=clipsJson();
   p.splits.addAll(splits);p.holes.addAll(holes);p.order.addAll(order);
@@ -1069,7 +1069,7 @@ public class MainActivity extends Activity {
    cues.clear();for(int i=0;i<p.cues.size();i++)cues.add(new CaptionOverlay.Cue(p.cues.get(i)[0],p.cues.get(i)[1],p.cueText.get(i)));
    captionStart=0;captionEnd=bar.endMs();
    if(!p.musicUri.isEmpty()){music=Uri.parse(p.musicUri);musicName="ملف محفوظ في المشروع";musicStartMs=p.musicStartMs;updateMusicInfo();}
-   overlayUri=p.overlayUri==null||p.overlayUri.isEmpty()?null:Uri.parse(p.overlayUri);overlayStartMs=p.overlayStartMs;overlayLenMs=p.overlayLenMs;overlayInMs=p.overlayInMs;if(bar!=null)bar.setOverlay(overlayUri!=null&&overlayLenMs>0,overlayStartMs,overlayLenMs);updateOverlayInfo();
+   if(p.lanes.isEmpty()){overlayUri=null;overlayStartMs=0;overlayLenMs=0;overlayInMs=0;}else{VideoLanes.Lane l0=p.lanes.get(0);overlayUri=Uri.parse(l0.uri);overlayStartMs=l0.startMs;overlayLenMs=l0.lenMs;overlayInMs=l0.inMs;}if(bar!=null)bar.setOverlay(overlayUri!=null&&overlayLenMs>0,overlayStartMs,overlayLenMs);updateOverlayInfo();
    if(p.endMs>p.startMs){bar.setRange(p.startMs,p.endMs);bar.setPlayhead(p.startMs);lastHeadMs=p.startMs;}
    refreshSegment();updateHoleUi();updateTitleSpan();updateTrimInfo();applyFilterPreview();showFrame(lastHeadMs);
    status.setText("فتحت المشروع: "+p.name+". التعديلات رجعت زي ما سيبتها.");
