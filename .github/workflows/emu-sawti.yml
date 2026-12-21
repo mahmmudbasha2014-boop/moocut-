@@ -28,14 +28,28 @@ jobs:
           ls -l /tmp/room_*.wav
       - name: pulse mic
         run: |
-          # a virtual microphone the emulator can capture from: a pipe source we write the room into
+          # a virtual microphone the emulator can capture from: a pipe source we write the room into.
+          # This is best effort: if the module will not load the run still happens, and the report then
+          # says plainly that the emulator recorded its own silence instead of the room.
+          set +e
           sudo apt-get install -y -qq pulseaudio pulseaudio-utils
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=vsink
-          rm -f /tmp/mic.fifo; mkfifo /tmp/mic.fifo
-          pactl load-module module-pipe-source source_name=vmic file=/tmp/mic.fifo format=s16le rate=48000 channels=1
-          pactl set-default-source vmic
-          pactl list short sources
+          export XDG_RUNTIME_DIR=/tmp/pulse; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+          pulseaudio -k >/dev/null 2>&1
+          pulseaudio --start --exit-idle-time=-1 --disallow-exit >/tmp/pa.log 2>&1
+          sleep 2
+          echo "pactl info:"; pactl info 2>&1 | head -8
+          pactl load-module module-null-sink sink_name=vsink 2>&1
+          rm -f /tmp/mic.fifo
+          pactl load-module module-pipe-source source_name=vmic file=/tmp/mic.fifo format=s16le rate=48000 channels=1 2>&1
+          if [ ! -p /tmp/mic.fifo ]; then
+            echo "the module did not make the pipe; making one and retrying"
+            mkfifo /tmp/mic.fifo
+            pactl load-module module-pipe-source source_name=vmic2 file=/tmp/mic.fifo format=s16le rate=48000 channels=1 2>&1
+          fi
+          pactl set-default-source vmic 2>&1 || pactl set-default-source vmic2 2>&1
+          echo "sources:"; pactl list short sources 2>&1
+          echo "default source:"; pactl get-default-source 2>&1
+          cat /tmp/pa.log 2>/dev/null | tail -5
       - name: emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
