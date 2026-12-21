@@ -22,6 +22,8 @@ jobs:
           ls -l app/build/outputs/apk/debug/
       - name: clips
         run: |
+          # the harness reads pixels with ffmpeg, so it must exist before any clip is fetched
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg; }
           for n in 1 2 3; do
             case $n in
               1) u=https://download.samplelib.com/mp4/sample-5s.mp4 ;;
