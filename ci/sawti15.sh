@@ -85,7 +85,13 @@ case "$(cat /tmp/ui.xml 2>/dev/null | grep -c btn_rec)" in
   0) adb shell am start -n $PKG/.RecordActivity >> result.txt 2>&1; sleep 5 ;;
   *) : ;;
 esac
-if ! tapId btn_rec; then bad 1 "no record button on the recording screen"; else
+# the prompt text is long and pushes the record button below the fold: scroll it into view
+FOUND=0
+for try in 1 2 3 4; do
+  tapId btn_rec >/dev/null 2>&1 && { FOUND=1; break; }
+  adb shell input swipe 540 1700 540 800 300; sleep 2
+done
+if [ "$FOUND" = "0" ]; then bad 1 "no record button on the recording screen, even after scrolling"; else
   # feed the room into the microphone while the app records
   if [ -n "$WAV" ] && [ -p /tmp/mic.fifo ]; then
     ( ffmpeg -v quiet -re -i "$WAV" -f s16le -ar 48000 -ac 1 pipe:1 > /tmp/mic.fifo 2>/dev/null & echo $! > /tmp/feed.pid )
