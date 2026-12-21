@@ -59,6 +59,11 @@ runFit() { # $1 tag, $2 lane clip id
   sleep 16
   exportNow /tmp/out-fit-$1.mp4
   adb exec-out screencap -p > fit-$1-screen.png
+  # why an export was refused: the app logs its own numbers, and the screen says it in words
+  FPID=$(adb shell pidof com.mahmoud.videoeditor 2>/dev/null | tr -d '\r' | awk '{print $1}')
+  adb logcat -d --pid="$FPID" -v brief 2>/dev/null | grep -aiE "MOOCUTGATE|MOOCUTCOMP|MOOCUTPATH|Export|Exception" | tail -30 >> result-home.txt
+  dumpUi fx
+  echo "app screen after export [$1]: $(grep -o 'text="[^"]*"' /tmp/fx.xml | grep -v 'text=""' | head -8 | tr '\n' ' ')" >> result-home.txt
   ffmpeg -v error -y -ss 0.8 -i /tmp/out-fit-$1.mp4 -frames:v 1 -vf scale=1080:1920 /tmp/f_$1.png 2>>result-home.txt
   R=$(measure /tmp/f_$1.png)
   BR=$(echo "$R" | cut -d' ' -f1); CL=$(echo "$R" | cut -d' ' -f2)
