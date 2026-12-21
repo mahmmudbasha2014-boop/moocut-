@@ -1285,7 +1285,12 @@ public class MainActivity extends Activity {
       java.util.List<EditedMediaItemSequence> laneSeqs=new java.util.ArrayList<>();
       laneSeqs.add(new EditedMediaItemSequence.Builder(baseItem).build());
       for(int li:VideoLanes.exportOrder(lanes))laneSeqs.add(overlayLane(lanes.get(li),r.startMs));
-      transformer.start(new Composition.Builder(laneSeqs).build(),output.getAbsolutePath());handler.post(progressTick);
+      /* A Composition built without an Effects object drops every sequence but the first: the extra
+         lane sequences were built and logged, and the exported file was the base clip alone. The
+         multi-clip path always passes one; this path now does too, even when both lists are empty. */
+      transformer.start(new Composition.Builder(laneSeqs)
+        .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),new java.util.ArrayList<androidx.media3.common.Effect>()))
+        .build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
     transformer.start(baseItem,output.getAbsolutePath());handler.post(progressTick);}}
   }catch(Exception e){lastExportError="start "+e;cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
