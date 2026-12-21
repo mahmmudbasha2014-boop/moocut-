@@ -1288,9 +1288,23 @@ public class MainActivity extends Activity {
       /* A Composition built without an Effects object drops every sequence but the first: the extra
          lane sequences were built and logged, and the exported file was the base clip alone. The
          multi-clip path always passes one; this path now does too, even when both lists are empty. */
+      android.util.Log.i("MOOCUTCOMP","media3="+androidx.media3.common.MediaLibraryInfo.VERSION
+        +" sequences="+laneSeqs.size()+" baseItems=1 baseClip="+r.startMs+".."+r.endMs+" lanes="+lanes.size());
+      if(getIntent().getBooleanExtra("mt_demo_linear",false)){
+        /* Debug only: the base and the lanes appended inside ONE sequence, one after the other.
+           If this exports the lane clips, the sequential path works and the parallel composition
+           is what drops them, which is a very different repair. */
+        java.util.ArrayList<EditedMediaItem> linear=new java.util.ArrayList<>();
+        linear.add(baseItem);
+        for(int li:VideoLanes.exportOrder(lanes))linear.addAll(laneItems(lanes.get(li),r.startMs));
+        android.util.Log.i("MOOCUTCOMP","linear items="+linear.size());
+        java.util.List<EditedMediaItemSequence> oneSeq=new java.util.ArrayList<>();
+        oneSeq.add(new EditedMediaItemSequence.Builder(linear).build());
+        transformer.start(new Composition.Builder(oneSeq).build(),output.getAbsolutePath());handler.post(progressTick);
+      }else{
       transformer.start(new Composition.Builder(laneSeqs)
         .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),new java.util.ArrayList<androidx.media3.common.Effect>()))
-        .build(),output.getAbsolutePath());handler.post(progressTick);
+        .build(),output.getAbsolutePath());handler.post(progressTick);}
     }else{
     transformer.start(baseItem,output.getAbsolutePath());handler.post(progressTick);}}
   }catch(Exception e){lastExportError="start "+e;cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
@@ -1301,6 +1315,10 @@ public class MainActivity extends Activity {
   * without it a clip that starts late would be pulled back to 0 and cover the base footage.
   */
  private EditedMediaItemSequence overlayLane(VideoLanes.Lane lane,long baseInMs){
+  return new EditedMediaItemSequence.Builder(laneItems(lane,baseInMs)).build();
+ }
+ /** The lane's items: the empty space in front of a late clip, then the clip itself. */
+ private java.util.List<EditedMediaItem> laneItems(VideoLanes.Lane lane,long baseInMs){
   long[] sp=lane.span(duration);
   long ovIn=lane.inMs,ovLen=Math.max(1,Math.min(lane.lenMs,sp[1]-sp[0]));
   long pad=LaneGap.padMs(sp[0]);
@@ -1319,7 +1337,7 @@ public class MainActivity extends Activity {
   }
   items.add(new EditedMediaItem.Builder(om).setRemoveAudio(true).build());
   android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());
-  return new EditedMediaItemSequence.Builder(items).build();
+  return items;
  }
  /** One line under the lane buttons: where the second clip starts and stops on the timeline. */
  private void updateOverlayInfo(){
