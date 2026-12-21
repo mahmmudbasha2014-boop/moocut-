@@ -61,6 +61,18 @@ public final class VideoLanes {
     return true;
   }
 
+  /**
+   * The order the sequences go into the Composition: the FIRST sequence is drawn on top and the last is
+   * the background, so the topmost lane comes first and the base clip goes last (see {@link #exportOrder}
+   * for the bottom-up order). Measured on the emulator, not assumed: run 50787063730.
+   */
+  public static int[] composeOrder(List<Lane> lanes){
+    int[] up=exportOrder(lanes);
+    int[] top=new int[up.length];
+    for(int i=0;i<up.length;i++)top[i]=up[up.length-1-i];
+    return top;
+  }
+
   /** Which lane row a touch at y lands on, or -1. Rows are drawn top to bottom in list order. */
   public static int rowAt(float y,int count,float top,float rowHeight){
     if(count<=0||rowHeight<=0)return -1;

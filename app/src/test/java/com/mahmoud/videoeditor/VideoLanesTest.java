@@ -78,4 +78,17 @@ public class VideoLanesTest {
     assertEquals(5000,trimmed[1]);
     assertEquals("and it never moved on the strip",4000,l.startMs);
   }
+
+  @Test public void theCompositionPutsTheTopmostLaneFirstAndTheBaseLast(){
+    // the first sequence in a Composition is drawn on top; the base clip must therefore be last.
+    List<VideoLanes.Lane> l=new ArrayList<>();
+    l.add(new VideoLanes.Lane("late",5000,1000,0));
+    l.add(new VideoLanes.Lane("early",1000,1000,0));
+    l.add(new VideoLanes.Lane("earlyToo",1000,1000,0));
+    int[] o=VideoLanes.composeOrder(l);
+    assertEquals("the lane drawn last is the one on top, so it comes first",0,o[0]);
+    assertEquals(2,o[1]);
+    assertEquals(1,o[2]);
+    assertEquals("one entry per lane; the base is not a lane",3,o.length);
+  }
 }

@@ -1284,11 +1284,14 @@ public class MainActivity extends Activity {
     android.util.Log.i("MOOCUTPATH","single fadeAudio="+fadeAudio+" audio="+audio.size()+" effects="+effects.size());
     EditedMediaItem baseItem=new EditedMediaItem.Builder(item).setRemoveAudio(eff0==0f).setEffects(new Effects(audio,withFrameDrop(effects))).build();
     if(!lanes.isEmpty()){
-      /* Every video lane as its own sequence: the base first, then the lanes in the order the model
-         says they composite, each one padded so a late clip still starts where it was dropped. */
+      /* Every video lane as its own sequence, each one padded so a late clip still starts where it was
+         dropped, and the base clip as the LAST sequence. The first sequence in a Composition is drawn
+         on top: with the base first it covered every lane and the file came out as the base alone
+         (probe run 50787063730: nothing in the corner, quadrant diff 4.85; base last: box visible,
+         quadrant diff 39.23). So the lanes go first, newest on top, and the base sits at the bottom. */
       java.util.List<EditedMediaItemSequence> laneSeqs=new java.util.ArrayList<>();
+      for(int li:VideoLanes.composeOrder(lanes))laneSeqs.add(overlayLane(lanes.get(li),r.startMs));
       laneSeqs.add(new EditedMediaItemSequence.Builder(baseItem).build());
-      for(int li:VideoLanes.exportOrder(lanes))laneSeqs.add(overlayLane(lanes.get(li),r.startMs));
       /* A Composition built without an Effects object drops every sequence but the first: the extra
          lane sequences were built and logged, and the exported file was the base clip alone. The
          multi-clip path always passes one; this path now does too, even when both lists are empty. */
@@ -1318,16 +1321,11 @@ public class MainActivity extends Activity {
          base as a small box in the top-right corner, so one export answers whether the compositor runs
          at all. Nothing here is on the normal path. */
       final boolean pip=getIntent().getBooleanExtra("mt_demo_pip",false);
-      final boolean pipFirst=pip&&getIntent().getBooleanExtra("mt_demo_pip_first",false);
       java.util.List<EditedMediaItemSequence> compSeqs=new java.util.ArrayList<>(laneSeqs);
-      if(pipFirst&&compSeqs.size()>1){
-        EditedMediaItemSequence baseSeq=compSeqs.remove(0);
-        compSeqs.add(baseSeq);   // base last, so the lane sequence is first in the z-order
-      }
       Composition.Builder cb=new Composition.Builder(compSeqs)
         .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),new java.util.ArrayList<androidx.media3.common.Effect>()));
       if(pip){
-        final int baseIndex=pipFirst?compSeqs.size()-1:0;
+        final int baseIndex=compSeqs.size()-1;   // the base clip is the last sequence
         cb.setVideoCompositorSettings(new androidx.media3.effect.VideoCompositorSettings(){
           @Override public androidx.media3.common.util.Size getOutputSize(java.util.List<androidx.media3.common.util.Size> sizes){
             return sizes.get(baseIndex);
@@ -1341,7 +1339,7 @@ public class MainActivity extends Activity {
               .build();
           }
         });
-        android.util.Log.i("MOOCUTCOMP","pip=true first="+pipFirst+" baseIndex="+baseIndex+" seqs="+compSeqs.size());
+        android.util.Log.i("MOOCUTCOMP","pip=true baseIndex="+baseIndex+" seqs="+compSeqs.size());
       }
       Composition parComp=cb.build();
       dumpComposition("parallel",parComp);
