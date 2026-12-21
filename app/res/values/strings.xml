@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">صوتي</string>
-    <string name="tagline">كلامك بصوتك</string>
+    <string name="tagline">سجّل · نضّف · قطّع · صدّر</string>
     <string name="home_voice_title">صوتك</string>
     <string name="home_no_voice">لسه مسجلتش صوتك</string>
     <string name="home_no_voice_sub">سجّل ٣ دقايق من كلامك مرة واحدة، وبعدها اكتب أي نص واتقراه بصوتك.</string>
@@ -60,4 +60,9 @@
     <string name="export_failed">الحفظ فشل</string>
     <string name="preset_name">صوت جاهز</string>
     <string name="my_voice">صوتي</string>
+    <string name="save_to_library">احفظ في المكتبة</string>
+    <string name="clean_audio">نضّف الصوت</string>
+    <string name="split_audio">قطّع</string>
+    <string name="cleaned_done">التنضيف خلص</string>
+    <string name="split_done">اتقطع</string>
 </resources>

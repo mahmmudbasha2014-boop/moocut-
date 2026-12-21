@@ -163,9 +163,7 @@ public class GenerateActivity extends Activity {
             }
         }
         items.add(new String[]{"net:ar", "صوت أونلاين"});
-        if (VoiceLibrary.get(this, "me") != null) {
-            items.add(new String[]{"me", "صوتي (تجريبي)"});
-        }
+
 
         boolean found = false;
         for (String[] it : items) if (it[0].equals(active)) found = true;
@@ -200,10 +198,8 @@ public class GenerateActivity extends Activity {
         if (hint != null) {
             if (active.startsWith("tts:")) {
                 hint.setText("بيشتغل من غير نت، بصوت الموبايل.");
-            } else if (active.startsWith("net:")) {
-                hint.setText("بيشتغل بالنت، سريع، وبيطلع MP3 جاهز. مش بيطلع WAV.");
             } else {
-                hint.setText("تجريبي: بيشتغل على سيرفر مجاني، ولو وقع السيرفر التطبيق هيقف.");
+                hint.setText("بيشتغل بالنت وبيطلع MP3 جاهز. النص اللي بتكتبه بيتبعت لخدمة خارجية (جوجل) علشان يتولد الصوت.");
             }
         }
         if (items.isEmpty()) {
@@ -406,7 +402,7 @@ public class GenerateActivity extends Activity {
                     btnGen.setEnabled(true);
                     progressCard.setVisibility(View.GONE);
                     errorView.setVisibility(View.VISIBLE);
-                    errorView.setText("التوليد فشل: " + e.getMessage() + "\nالمسار الأونلاين محتاج نت.");
+                    errorView.setText("التوليد فشل: " + e.getMessage() + "\nالمسار الأونلاين محتاج نت وممكن يكون السيرفر مشغول. جرّب صوت الموبايل من القايمة فوق، أو جرّب تاني بعد شوية.");
                 }
             });
         }

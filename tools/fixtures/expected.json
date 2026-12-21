@@ -1,0 +1,9 @@
+{
+  "comment": "Synthetic rooms with a known RT60, used to check the reverb estimate in both the app (Java) and the analysis (Python). true_rt60 is the ground truth used to build the impulse response.",
+  "fixtures": [
+    {"file": "syn_dry.wav", "true_rt60": null, "expect": "no estimate (-1) — the estimator must refuse rather than guess"},
+    {"file": "syn_20.wav", "true_rt60": 0.2, "tolerance": 0.06},
+    {"file": "syn_40.wav", "true_rt60": 0.4, "tolerance": 0.08},
+    {"file": "syn_80.wav", "true_rt60": 0.8, "tolerance": 0.12}
+  ]
+}

@@ -15,6 +15,8 @@ public final class Prefs {
     public void setTemp(float v) { sp.edit().putFloat("temp", v).apply(); }
     public String activeVoice() { return sp.getString("voice", "me"); }
     public void setActiveVoice(String v) { sp.edit().putString("voice", v).apply(); }
+    public boolean cloneEnabled() { return sp.getBoolean("clone", false); }
+    public void setCloneEnabled(boolean v) { sp.edit().putBoolean("clone", v).apply(); }
     public boolean seenIntro() { return sp.getBoolean("intro", false); }
     public void setSeenIntro() { sp.edit().putBoolean("intro", true).apply(); }
 }

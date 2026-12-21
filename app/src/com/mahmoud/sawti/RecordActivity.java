@@ -2,11 +2,14 @@ package com.mahmoud.sawti;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -14,6 +17,7 @@ import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
+import java.util.List;
 
 public class RecordActivity extends Activity {
 
@@ -22,7 +26,9 @@ public class RecordActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Recorder recorder;
     private boolean recording;
+    private boolean busy;
     private short[] last;
+    private QualityAnalyzer.Report lastReport;
 
     private TextView timer, hint, reportTitle, reportBody;
     private ImageButton btnRec;
@@ -56,7 +62,13 @@ public class RecordActivity extends Activity {
             }
         });
         findViewById(R.id.btn_save).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { save(); }
+            public void onClick(View v) { savePlain(); }
+        });
+        findViewById(R.id.btn_clean).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { clean(); }
+        });
+        findViewById(R.id.btn_split).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { split(); }
         });
         findViewById(R.id.btn_redo).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { resetUi(); }
@@ -73,7 +85,7 @@ public class RecordActivity extends Activity {
             in.close();
             return new String(bos.toByteArray(), "UTF-8");
         } catch (Exception e) {
-            return "اقرا أي كلام بصوتك الطبيعي لمدة 3 دقايق.";
+            return "اقرا أي كلام بصوتك الطبيعي.";
         }
     }
 
@@ -97,7 +109,7 @@ public class RecordActivity extends Activity {
         reportCard.setVisibility(View.GONE);
         recorder = new Recorder();
         try {
-            recorder.start(new Recorder.Listener() {
+            recorder.start(this, new Recorder.Listener() {
                 public void onLevel(final float l) {
                     ui.post(new Runnable() { public void run() { level.push(l); } });
                 }
@@ -111,6 +123,9 @@ public class RecordActivity extends Activity {
                 }
                 public void onAutoStop() {
                     ui.post(new Runnable() { public void run() { if (recording) stopRecording(); } });
+                }
+                public void onError(final String message) {
+                    ui.post(new Runnable() { public void run() { Ui.toast(RecordActivity.this, message); } });
                 }
             });
             recording = true;
@@ -131,36 +146,165 @@ public class RecordActivity extends Activity {
         btnRec.setImageResource(R.drawable.ic_mic);
         level.reset();
 
-        QualityAnalyzer.Report rep = QualityAnalyzer.analyze(last, Recorder.RATE);
-        timer.setText(Ui.mmss(rep.seconds));
-        reportTitle.setText(rep.title);
-        reportBody.setText(rep.body);
+        lastReport = QualityAnalyzer.analyze(last, Recorder.RATE);
+        timer.setText(Ui.mmss(lastReport.seconds));
+        reportTitle.setText(lastReport.title);
+        reportBody.setText(lastReport.body);
         reportCard.setVisibility(View.VISIBLE);
-        findViewById(R.id.btn_save).setEnabled(rep.seconds >= 20);
+        findViewById(R.id.btn_save).setEnabled(lastReport.seconds >= 3);
+        findViewById(R.id.btn_clean).setEnabled(lastReport.seconds >= 3);
+        findViewById(R.id.btn_split).setEnabled(lastReport.seconds >= 3);
     }
 
     private void resetUi() {
         reportCard.setVisibility(View.GONE);
         last = null;
+        lastReport = null;
         timer.setText("00:00");
         hint.setText(R.string.record_keep_quiet);
         level.reset();
     }
 
-    private void save() {
-        if (last == null || last.length == 0) return;
+    private File writeClip(short[] data, String prefix) throws Exception {
+        File dir = new File(getFilesDir(), "clips");
+        if (!dir.exists()) dir.mkdirs();
+        File out = new File(dir, prefix + "_" + System.currentTimeMillis() + ".wav");
+        WavIO.write(out, data, Recorder.RATE);
+        return out;
+    }
+
+    private void savePlain() {
+        if (last == null || last.length == 0 || busy) return;
         try {
-            short[] best = QualityAnalyzer.bestWindow(last, Recorder.RATE, 45);
-            best = Dsp.trimSilence(best, Recorder.RATE, -45);
-            VoiceLibrary.saveMine(this, best, Recorder.RATE);
-            File raw = new File(getFilesDir(), "raw");
-            if (!raw.exists()) raw.mkdirs();
-            WavIO.write(new File(raw, "me_full.wav"), last, Recorder.RATE);
-            new Prefs(this).setActiveVoice("me");
-            Ui.toast(this, getString(R.string.record_saved));
+            short[] norm = Dsp.normalize(Dsp.trimSilence(last, Recorder.RATE, -48), 0.92);
+            writeClip(norm, "rec");
+            Ui.toast(this, "اتحفظ في المكتبة");
             finish();
         } catch (Exception e) {
             Ui.toast(this, "الحفظ فشل: " + e.getMessage());
         }
+    }
+
+    private void clean() {
+        if (last == null || last.length == 0 || busy) return;
+        busy = true;
+        reportTitle.setText("بينضّف…");
+        reportBody.setText("شيل الهسيس ورفع مستوى الصوت. الصدى مش بيتشال. ممكن ياخد ثواني.");
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    double before = snr(last);
+                    long t0 = System.currentTimeMillis();
+                    short[] cleaned = Denoiser.denoise(last, Recorder.RATE, 1.2);
+                    cleaned = Dsp.trimSilence(cleaned, Recorder.RATE, -48);
+                    cleaned = Dsp.normalize(cleaned, 0.92);
+                    double after = snr(cleaned);
+                    long ms = System.currentTimeMillis() - t0;
+                    final File f = writeClip(cleaned, "clean");
+                    final String msg = "وضوح الصوت: " + Math.round(before) + " ← " + Math.round(after)
+                            + " dB\nالمدة: " + Ui.mmss(cleaned.length / Recorder.RATE)
+                            + "\nالهسيس اتشال. الصدى بيفضل زي ما هو."
+                            + "\nالملف اتحفظ في المكتبة.";
+                    ui.post(new Runnable() {
+                        public void run() {
+                            busy = false;
+                            reportTitle.setText(getString(R.string.cleaned_done));
+                            reportBody.setText(msg);
+                            Ui.toast(RecordActivity.this, "التنضيف خلص: " + f.getName());
+                        }
+                    });
+                } catch (final Exception e) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            busy = false;
+                            reportTitle.setText("التنضيف فشل");
+                            reportBody.setText(String.valueOf(e.getMessage()));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void split() {
+        if (last == null || last.length == 0 || busy) return;
+        busy = true;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    short[] src = Dsp.normalize(last, 0.92);
+                    final List<Segmenter.Segment> segs = Segmenter.split(src, Recorder.RATE);
+                    if (segs.isEmpty()) {
+                        ui.post(new Runnable() {
+                            public void run() {
+                                busy = false;
+                                reportTitle.setText("مفيش مقاطع");
+                                reportBody.setText("مفيش سكوت واضح بين الكلام، فمفيش حاجة اتقطعت.");
+                            }
+                        });
+                        return;
+                    }
+                    int total = 0;
+                    for (Segmenter.Segment s : segs) {
+                        short[] piece = Segmenter.slice(src, s);
+                        if (piece.length < Recorder.RATE / 2) continue;
+                        writeClip(piece, "seg");
+                        total++;
+                    }
+                    final int count = total;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            busy = false;
+                            reportTitle.setText(getString(R.string.split_done));
+                            reportBody.setText("اتقسم لـ" + count + " مقطع، وكلهم في المكتبة.\n"
+                                    + "أطول مقطع: " + longest(segs) + " ثانية.");
+                        }
+                    });
+                } catch (final Exception e) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            busy = false;
+                            reportTitle.setText("التقطيع فشل");
+                            reportBody.setText(String.valueOf(e.getMessage()));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private int longest(List<Segmenter.Segment> segs) {
+        int max = 0;
+        for (Segmenter.Segment s : segs) max = Math.max(max, s.seconds(Recorder.RATE));
+        return max;
+    }
+
+    private double snr(short[] s) {
+        int frame = Math.max(1, Recorder.RATE / 50);
+        int frames = s.length / frame;
+        if (frames < 5) return 0;
+        double[] db = new double[frames];
+        for (int f = 0; f < frames; f++) db[f] = Dsp.rmsDb(s, f * frame, frame);
+        double[] sorted = db.clone();
+        java.util.Arrays.sort(sorted);
+        return sorted[(int) (frames * 0.90)] - sorted[(int) (frames * 0.10)];
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (recording) {
+            new AlertDialog.Builder(this)
+                    .setMessage("تسيب التسجيل وتخرج؟")
+                    .setPositiveButton(getString(R.string.yes), new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                            if (recorder != null) { recorder.stop(); recorder.discard(); }
+                            finish();
+                        }
+                    })
+                    .setNegativeButton(getString(R.string.no), null)
+                    .show();
+            return;
+        }
+        super.onBackPressed();
     }
 }

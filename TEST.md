@@ -1,6 +1,8 @@
 # Test on an Android emulator — Sawti 1.0
 
-Install `sawti-1.0.apk` (package `com.mahmoud.sawti`, minSdk 24, targetSdk 33).
+Install `sawti-1.4.apk` (package `com.mahmoud.sawti`, minSdk 24, targetSdk 33).
+Two builds exist: full 4.8 MB, and slim 476 KB (same app, without the three bundled preset
+reference voices that only the cloning path used). Test the slim one — that is what ships.
 
 Run through these in order and report pass/fail per step, with a screenshot of the failing screen:
 
@@ -18,8 +20,11 @@ Run through these in order and report pass/fail per step, with a screenshot of t
 7. **Share** — tap «مشاركة»; the system share sheet must open with the audio attached.
 8. **Record** — back to home → «سجّل صوتك» → grant the mic permission → record 20–30 s →
    stop. The report card must show duration and a quality verdict. Save.
-9. **Cloned voice (optional, needs internet)** — the «صوتي (تجريبي)» chip appears only after a
-   recording is saved. Generating with it calls a public Gradio space; a cold call takes
-   30–60 s, a warm one ~17 s per chunk. If it fails, report the error text shown on screen.
+9. **Online voice (needs internet)** — the «صوت أونلاين» chip is always listed. Generating with it
+   fetches MP3 from a public endpoint and must show, on screen, that the text is sent to an
+   external service. If it fails, the error must offer «جرّب صوت الموبايل» — not a blank screen.
+10. **Cloned voice (off by default)** — open Settings and turn on «النسخ الصوتي (تجريبي)»; the
+   «صوتي (تجريبي)» chip then appears only if a recording was saved. Generating with it calls a
+   public Gradio space (30–60 s cold, ~17 s warm per chunk). Report the error text if it fails.
 
 Report also: device/API level, whether a TTS engine was present, and any ANR or crash.

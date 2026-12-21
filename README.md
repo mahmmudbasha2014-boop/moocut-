@@ -14,8 +14,15 @@ Built APK: `sawti-1.0.apk` (signed, 4.8 MB)
    `Mp3Exporter` (jump3r, a pure-Java LAME port — no native libs).
 5. **Share** to any app through `ShareProvider` (own ContentProvider, no AndroidX).
 
-Extra (experimental, needs internet): "صوتي (تجريبي)" — voice cloning through a free public
-Coqui XTTS space (Gradio HTTP API in `TtsClient`). Not part of v1; it dies when that server dies.
+Extra, **off by default behind a Settings switch**: "صوتي (تجريبي)" — voice cloning through a
+free public Coqui XTTS space (Gradio HTTP API in `TtsClient`). Isolated: removing `TtsClient`
+and the "me" voice leaves the rest of the app intact.
+
+Third voice path: "صوت أونلاين" (`NetTts`) — a public endpoint returning MP3, used when the phone
+has no TTS voice. Discloses on screen that the text goes to an external service.
+
+Build variants: full (4.8 MB, includes 3 preset reference voices) and slim (476 KB, presets
+removed — they are only used by the cloning path).
 
 ## Build
 

@@ -88,8 +88,8 @@ public class MainActivity extends Activity {
         boolean hasClone = false;
         for (VoiceLibrary.Voice v : voices) if (v.id.equals("me")) hasClone = true;
         note.setText(hasClone
-                ? "صوتك متسجل كتجربة. النسخ بيشتغل بالنت، ولسه تحت التجربة."
-                : "التطبيق بيقرا بأصوات الموبايل من غير نت. تسجيل صوتك خطوة تانية، لسه تحت التجربة.");
+                ? "عندك تسجيلات محفوظة. افتح المكتبة تسمعها أو تصدّرها."
+                : "سجّل من المايك، والتطبيق يقيس جودة التسجيل وينضّفه ويقطّعه.");
         android.widget.Button btn = (android.widget.Button) findViewById(R.id.btn_record);
         btn.setText(voices.isEmpty() ? getString(R.string.record_now) : getString(R.string.record_again));
         refreshClips();
@@ -222,56 +222,15 @@ public class MainActivity extends Activity {
     }
 
     private void showSettings() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(this, 20);
-        box.setPadding(p, p, p, p);
-
-        TextView t1 = new TextView(this);
-        t1.setText(getString(R.string.set_server));
-        t1.setTextColor(0xFFF4F0FF);
-        t1.setTextSize(15);
-        box.addView(t1);
-
-        final EditText et = new EditText(this);
-        et.setText(prefs.server());
-        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        et.setTextSize(13);
-        et.setTextColor(0xFFF4F0FF);
-        box.addView(et);
-
-        TextView t2 = new TextView(this);
-        t2.setText(getString(R.string.set_temp) + "  (" + String.format("%.2f", prefs.temp()) + ")");
-        t2.setTextColor(0xFFF4F0FF);
-        t2.setTextSize(15);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Ui.dp(this, 16);
-        box.addView(t2, lp);
-
-        final SeekBar sb = new SeekBar(this);
-        sb.setMax(20);
-        sb.setProgress(Math.round(prefs.temp() * 20) - 2);
-        box.addView(sb);
-
         new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.settings))
-                .setView(box)
-                .setPositiveButton(getString(R.string.set_close), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        String host = et.getText().toString().trim();
-                        host = host.replace("https://", "").replace("http://", "");
-                        while (host.endsWith("/")) host = host.substring(0, host.length() - 1);
-                        if (host.length() > 3) prefs.setServer(host);
-                        prefs.setTemp((sb.getProgress() + 2) / 20f);
-                    }
-                })
-                .setNeutralButton(getString(R.string.set_reset), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        prefs.setServer(TtsClient.DEFAULT_HOST);
-                        prefs.setTemp(0.70f);
-                    }
-                })
+                .setTitle("عن التطبيق")
+                .setMessage("صوتي بيسجّل من المايك، ويقيس جودة التسجيل (ضجة · صدى · قص)، "
+                        + "وبينضّف الصوت، وبيقطّعه لمقاطع.\n\n"
+                        + "التنضيف بيشيل الهسيس، مش رنة الأوضة. الصدى بيفضل زي ما هو.\n\n"
+                        + "وبيقرا أي نص بصوت الموبايل — من غير نت.\n"
+                        + "وفيه صوت أونلاين بيحتاج نت، والنص بيتبعت لخدمة خارجية.\n\n"
+                        + "النسخ الصوتي (كلام بصوتك انت) مش في النسخة دي.")
+                .setPositiveButton(getString(R.string.set_close), null)
                 .show();
     }
 }

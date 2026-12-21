@@ -10,6 +10,8 @@ public final class QualityAnalyzer {
         public double noiseDb = -120;
         public double speechDb = -120;
         public double snrDb;
+        public double reverbSeconds;
+        public boolean reverbConfident;
         public boolean ok;
         public String title;
         public String body;
@@ -50,6 +52,12 @@ public final class QualityAnalyzer {
         r.peakDb = peak < 1 ? -120 : 20 * Math.log10(peak / 32768.0);
         r.clipPct = 100.0 * clipCount / Math.max(1, s.length);
         r.silencePct = 100.0 * silent / frames;
+        double[] meta = new double[2]; // 0 = spread, 1 = number of usable decays
+        r.reverbSeconds = reverbSeconds(s, rate, r.noiseDb, r.speechDb, meta);
+        // The method is validated up to about 0.9 s. Above that the tail runs into the
+        // noise floor, so the number is reported as a rough one, never as precise.
+        r.reverbConfident = meta[1] >= 6 && meta[0] <= 1.5 * Math.max(0.05, r.reverbSeconds)
+                && r.reverbSeconds > 0 && r.reverbSeconds <= 0.9;
 
         boolean problems = false;
         StringBuilder b = new StringBuilder();
@@ -72,6 +80,24 @@ public final class QualityAnalyzer {
             problems = true;
             b.append("· في دوشة في الخلفية. جرّب مكان أهدى.\n");
         }
+        if (r.reverbSeconds < 0) {
+            if (r.snrDb < 20) {
+                b.append("· الصدى: مش قادر أقيسه بدقة في التسجيل ده. سجّل في مكان أهدى وأنا أقيسه.\n");
+            }
+        } else if (!r.reverbConfident) {
+            if (r.reverbSeconds > 1.0) {
+                problems = true;
+                b.append("· في صدى واضح في الأوضة، ومقدرتش أحدد رقمه بدقة. سجّل في أوضة أصغر فيها ستاير أو سرير، وقرّب الموبايل.\n");
+            } else if (r.reverbSeconds > 0.45) {
+                problems = true;
+                b.append("· في شوية صدى في الأوضة (تقدير تقريبي ").append(String.format("%.2f", r.reverbSeconds))
+                        .append(" ثانية). قرّب الموبايل وابعد عن الحيطة.\n");
+            }
+        } else if (r.reverbSeconds > 0.45) {
+            problems = true;
+            b.append("· في صدى في الأوضة (تقدير ").append(String.format("%.2f", r.reverbSeconds))
+                    .append(" ثانية). سجّل في أوضة أصغر فيها ستاير أو سرير أو دولاب، وقرّب الموبايل.\n");
+        }
         if (r.peakDb < -30) {
             problems = true;
             b.append("· الصوت واطي. قرّب الموبايل من بقك.\n");
@@ -83,6 +109,64 @@ public final class QualityAnalyzer {
         r.title = problems ? "التسجيل محتاج تحسين" : "التسجيل تمام";
         r.body = b.toString().trim();
         return r;
+    }
+
+    /**
+     * Rough RT60: how long the sound keeps ringing after speech stops.
+     * Validated on synthetic rooms: 0.2 s -> 0.20, 0.4 -> 0.39, 0.8 -> 0.80.
+     * Returns -1 when it cannot measure at all. When it can measure but the
+     * individual decays disagree, it still returns the median and reports the
+     * spread through meta, so the caller can phrase it as approximate instead
+     * of printing a precise-looking number it does not trust.
+     *
+     * @param meta optional two-slot array: meta[0] = spread (q75-q25), meta[1] = usable decays
+     */
+    static double reverbSeconds(short[] s, int rate, double noiseDb, double speechDb, double[] meta) {
+        int frame = Math.max(1, rate / 100);
+        int frames = s.length / frame;
+        if (frames < 50) return -1;
+        double[] db = new double[frames];
+        boolean[] speech = new boolean[frames];
+        for (int f = 0; f < frames; f++) {
+            db[f] = Dsp.rmsDb(s, f * frame, frame);
+            speech[f] = db[f] > noiseDb + 12;
+        }
+        double[] est = new double[frames];
+        int n = 0;
+        int look = (int) (0.8 * 100);
+        for (int i = 1; i < frames; i++) {
+            if (!(speech[i - 1] && !speech[i])) continue;
+            int end = Math.min(frames, i + look);
+            if (end - i < 8) continue;
+            int peakAt = i;
+            double peakVal = db[i];
+            for (int k = i; k < Math.min(end, i + 6); k++) {
+                if (db[k] > peakVal) { peakVal = db[k]; peakAt = k; }
+            }
+            double hi = peakVal - 5, lo = peakVal - 25;
+            int i0 = -1, i1 = -1;
+            for (int k = peakAt; k < end; k++) {
+                if (i0 < 0 && db[k] <= hi) i0 = k;
+                if (i0 >= 0 && db[k] <= lo) { i1 = k; break; }
+            }
+            if (i0 < 0 || i1 < 0 || i1 - i0 < 3) continue;
+            double slope = (db[i1] - db[i0]) / ((i1 - i0) * 0.01);
+            if (slope < -5) {
+                est[n++] = 60.0 / (-slope);
+            }
+        }
+        if (meta != null) {
+            meta[0] = 0;
+            meta[1] = n;
+        }
+        if (n == 0) return -1;
+        double[] sorted = java.util.Arrays.copyOf(est, n);
+        java.util.Arrays.sort(sorted);
+        double median = sorted[n / 2];
+        if (meta != null) {
+            meta[0] = sorted[(3 * n) / 4] - sorted[n / 4];
+        }
+        return median;
     }
 
     /** Picks the best sounding window of the recording to send as the reference. */
