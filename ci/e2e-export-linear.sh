@@ -42,7 +42,18 @@ PYX
 )" >> result-home.txt
 
 exportNow /tmp/out-lin.mp4
-adb logcat -d -v brief 2>/dev/null | grep -aE "MOOCUTPATH|MOOCUTCOMP|MOOCUTLANE|ExportException|E/Transformer|E/ExoPlayer" | tail -50 >> result-home.txt
+# The first run's export file appeared and then vanished, and the whole-device logcat grep was drowned by
+# other apps' "Caused by" lines, so the reason was not in the artifact. Read this app's own lines only.
+PID=$(adb shell pidof com.mahmoud.videoeditor 2>/dev/null | tr -d '\r' | awk '{print $1}')
+echo "app pid after export [$PID]" >> result-home.txt
+if [ -n "$PID" ]; then
+  adb logcat -d --pid="$PID" -v brief 2>/dev/null | grep -aiE "MOOCUT|Export|Transformer|Exception|Codec|Graph|Compositor|FATAL" | tail -150 >> result-home.txt
+else
+  adb logcat -d -v brief 2>/dev/null | grep -aE "AndroidRuntime|FATAL EXCEPTION|com.mahmoud.videoeditor" | tail -80 >> result-home.txt
+fi
+adb shell run-as com.mahmoud.videoeditor ls -l cache >> result-home.txt 2>&1
+dumpUi ux
+echo "app screen after export [$(grep -o 'text="[^"]*"' /tmp/ux.xml | head -10 | tr '\n' ' ')]" >> result-home.txt
 
 dur() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" 2>/dev/null | cut -d. -f1; }
 isnum() { case "$1" in ''|none|None|nan|NaN|-1) return 1;; esac; python3 -c "import sys;sys.exit(0 if float(sys.argv[1])>=0 else 1)" "$1"; }
