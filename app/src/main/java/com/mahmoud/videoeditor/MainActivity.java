@@ -1296,7 +1296,13 @@ public class MainActivity extends Activity {
            is what drops them, which is a very different repair. */
         java.util.ArrayList<EditedMediaItem> linear=new java.util.ArrayList<>();
         linear.add(baseItem);
-        for(int li:VideoLanes.exportOrder(lanes))linear.addAll(laneItems(lanes.get(li),r.startMs));
+        /* Probe: the lane clips are muted, so a one-sequence file mixes an item with audio and an item
+           without. If keeping the lane clip's own audio makes the export produce a file, the failure is
+           in the audio mixing, not in the composition. */
+        boolean keepAudio=getIntent().getBooleanExtra("mt_demo_linear_audio",false);
+        for(int li:VideoLanes.exportOrder(lanes))for(EditedMediaItem it:laneItems(lanes.get(li),r.startMs))
+          linear.add(keepAudio?it.buildUpon().setRemoveAudio(false).build():it);
+        android.util.Log.i("MOOCUTCOMP","linear keepAudio="+keepAudio);
         android.util.Log.i("MOOCUTCOMP","linear items="+linear.size());
         java.util.List<EditedMediaItemSequence> oneSeq=new java.util.ArrayList<>();
         oneSeq.add(new EditedMediaItemSequence.Builder(linear).build());

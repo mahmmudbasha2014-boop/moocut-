@@ -26,7 +26,10 @@ echo "base [$VID] lane clip [$SVID]" >> result-home.txt
 
 # one lane, starting at 0 so its item list is the clip alone with no transparent padding in front
 LANES="content://media/external/video/media/$SVID@0,1500"
-adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_lanes '$LANES' --ez mt_demo_linear true --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+EXTRA=""
+[ "$LANE_AUDIO" = "1" ] && EXTRA="--ez mt_demo_linear_audio true"
+echo "lane audio kept [$LANE_AUDIO]" >> result-home.txt
+adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_lanes '$LANES' --ez mt_demo_linear true $EXTRA --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 18
 adb exec-out screencap -p > linear-timeline.png
 dumpUi lb
