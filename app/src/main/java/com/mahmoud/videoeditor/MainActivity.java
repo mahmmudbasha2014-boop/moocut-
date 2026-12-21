@@ -1353,6 +1353,14 @@ public class MainActivity extends Activity {
   * A sequence has no gap at the head, so the empty space is a transparent still of the right length;
   * without it a clip that starts late would be pulled back to 0 and cover the base footage.
   */
+ /** The project canvas: the chosen export ratio, else the base clip's own shape. */
+ private float canvasAspect(){
+  float[] ratios={0,9f/16f,1f,16f/9f};
+  int ri=ratioSpin==null?0:ratioSpin.getSelectedItemPosition();
+  if(ri>0)return ratios[ri];
+  int w=video==null?0:video.videoW(),h=video==null?0:video.videoH();
+  return (w>0&&h>0)?(float)w/h:(16f/9f);
+ }
  /** What the built Composition actually holds: sequences, items, each item's clip range and streams. */
  private void dumpComposition(String tag,Composition c){
   StringBuilder sb=new StringBuilder("MOOCUTCOMP "+tag+" media3="+androidx.media3.common.MediaLibraryInfo.VERSION
@@ -1395,13 +1403,17 @@ public class MainActivity extends Activity {
     items.add(new EditedMediaItem.Builder(pm).setRemoveAudio(true)
       .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),pe)).build());
   }
-  EditedMediaItem laneItem=new EditedMediaItem.Builder(om).setRemoveAudio(true).build();
+  /* Fit the clip to the project canvas before it is composited: cover, centred, so a lane fills the
+     frame instead of sitting in black bars. Same place the clip is drawn, not a later pass. */
+  java.util.ArrayList<androidx.media3.common.Effect> fit=new java.util.ArrayList<>();
+  fit.add(androidx.media3.effect.Presentation.createForAspectRatio(canvasAspect(),LaneFit.layoutFor(LaneFit.COVER)));
+  EditedMediaItem laneItem=new EditedMediaItem.Builder(om).setRemoveAudio(true)
+    .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),fit)).build();
   if(getIntent().getBooleanExtra("mt_demo_pip",false)){
     /* inverted colours: if this ever shows up in the file, nobody can call it the base footage */
-    java.util.ArrayList<androidx.media3.common.Effect> ie=new java.util.ArrayList<>();
-    ie.add(androidx.media3.effect.RgbFilter.createInvertedFilter());
+    fit.add(androidx.media3.effect.RgbFilter.createInvertedFilter());
     laneItem=new EditedMediaItem.Builder(om).setRemoveAudio(true)
-      .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),ie)).build();
+      .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),fit)).build();
   }
   items.add(laneItem);
   android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());
