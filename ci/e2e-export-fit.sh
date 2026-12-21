@@ -57,7 +57,26 @@ runFit() { # $1 tag, $2 lane clip id
   adb shell am force-stop com.mahmoud.videoeditor >> result-home.txt 2>&1; sleep 3
   adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_lanes 'content://media/external/video/media/$2@0,2000' --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
   sleep 16
+  # The app deletes an export it refuses, so the file must be grabbed while it exists: a missing frame
+  # then means "the export was refused", not "the harness could not read a file".
+  BEFORE_F=$(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep '^export-' | tr -d '\r' | tr '\n' ' ')
+  ( for i in $(seq 1 90); do
+      sleep 2
+      for f in $(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | grep '^export-' | tr -d '\r'); do
+        case " $BEFORE_F " in *" $f "*) continue;; esac
+        SZ=$(adb shell run-as com.mahmoud.videoeditor ls -l "cache/$f" 2>/dev/null | awk '{print $4}' | tr -dc '0-9')
+        if [ "${SZ:-0}" -gt 50000 ]; then adb exec-out run-as com.mahmoud.videoeditor cat "cache/$f" > "/tmp/captured-$1.mp4" 2>/dev/null; exit 0; fi
+      done
+    done ) &
+  CAPPER=$!
   exportNow /tmp/out-fit-$1.mp4
+  kill $CAPPER 2>/dev/null; wait $CAPPER 2>/dev/null
+  if [ -s "/tmp/captured-$1.mp4" ]; then
+    echo "captured the export before the app could delete it: /tmp/captured-$1.mp4 $(wc -c < /tmp/captured-$1.mp4) bytes, duration $(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/captured-$1.mp4 2>/dev/null)" >> result-home.txt
+    [ -s "/tmp/out-fit-$1.mp4" ] || cp "/tmp/captured-$1.mp4" "/tmp/out-fit-$1.mp4"
+  else
+    echo "nothing was captured for $1 (source: a 2 s poll of run-as cache during the export)" >> result-home.txt
+  fi
   adb exec-out screencap -p > fit-$1-screen.png
   # why an export was refused: the app logs its own numbers, and the screen says it in words
   FPID=$(adb shell pidof com.mahmoud.videoeditor 2>/dev/null | tr -d '\r' | awk '{print $1}')

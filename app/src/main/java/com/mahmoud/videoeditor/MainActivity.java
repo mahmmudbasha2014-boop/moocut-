@@ -1141,8 +1141,11 @@ public class MainActivity extends Activity {
   startExportNow();
  }
  static String sizeText(long b){return b>=1048576?String.format(java.util.Locale.US,"%.1f MB",b/1048576.0):Math.max(1,b/1024)+" KB";}
+ /** The length of the project, in milliseconds of the exported file. */
+ private long compositionMs;
  private void startExportNow(){
   TrimRange r=range();if(r==null||source==null)return;
+  compositionMs=r.endMs-r.startMs;
   if(!cues.isEmpty()){String[] lines=captionReview.getText().toString().split("\\n",-1);if(lines.length!=cues.size()){status.setText("خلي نفس عدد سطور الكابشن. عدّل الكلام من غير إضافة أو حذف سطور.");return;}for(int i=0;i<lines.length;i++)cues.get(i).text=lines[i].trim();}
   TrimRange titleRange=null;String heading=titleText.getText().toString().trim();
   if(!heading.isEmpty()){try{titleRange=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(r.endMs-r.startMs):titleEnd.getText().toString(),r.endMs-r.startMs);}catch(Exception e){status.setText("راجع توقيت العنوان: من صفر لحد مدة الجزء المقصوص، والنهاية بعد البداية.");return;}}
@@ -1307,7 +1310,7 @@ public class MainActivity extends Activity {
            without. If keeping the lane clip's own audio makes the export produce a file, the failure is
            in the audio mixing, not in the composition. */
         boolean keepAudio=getIntent().getBooleanExtra("mt_demo_linear_audio",false);
-        for(int li:VideoLanes.exportOrder(lanes))for(EditedMediaItem it:laneItems(lanes.get(li),r.startMs))
+        for(int li:VideoLanes.exportOrder(lanes))for(EditedMediaItem it:laneItems(lanes.get(li),r.startMs,r.endMs-r.startMs))
           linear.add(keepAudio?it.buildUpon().setRemoveAudio(false).build():it);
         android.util.Log.i("MOOCUTCOMP","linear keepAudio="+keepAudio);
         android.util.Log.i("MOOCUTCOMP","linear items="+linear.size());
@@ -1383,10 +1386,10 @@ public class MainActivity extends Activity {
   android.util.Log.i("MOOCUTCOMP",sb.toString());
  }
  private EditedMediaItemSequence overlayLane(VideoLanes.Lane lane,long baseInMs){
-  return new EditedMediaItemSequence.Builder(laneItems(lane,baseInMs)).build();
+  return new EditedMediaItemSequence.Builder(laneItems(lane,baseInMs,baseInMs+compositionMs)).build();
  }
  /** The lane's items: the empty space in front of a late clip, then the clip itself. */
- private java.util.List<EditedMediaItem> laneItems(VideoLanes.Lane lane,long baseInMs){
+ private java.util.List<EditedMediaItem> laneItems(VideoLanes.Lane lane,long baseInMs,long compositionMs){
   long[] sp=lane.span(duration);
   long ovIn=lane.inMs,ovLen=Math.max(1,Math.min(lane.lenMs,sp[1]-sp[0]));
   long pad=LaneGap.padMs(sp[0]);
@@ -1416,7 +1419,22 @@ public class MainActivity extends Activity {
       .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),fit)).build();
   }
   items.add(laneItem);
-  android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());
+  /* The file's length is the FIRST sequence's length, and the base clip is now the last sequence so the
+     lanes can sit on top. So every lane sequence is padded at the tail to the whole composition: a
+     lane that stops at 2 s in a 6 s project must still be 6 s long, or the export comes out 2 s
+     (measured: exportMs=1917 against compositionMs=6000, run 50804666316). */
+  long tail=LaneGap.tailPadMs(sp[1],compositionMs);
+  if(tail>0){
+    java.util.ArrayList<androidx.media3.common.Effect> te=new java.util.ArrayList<>();
+    te.add(new androidx.media3.effect.AlphaScale(0f));
+    long tStart=Math.max(0,Math.min(baseInMs+compositionMs-tail,duration-1));
+    long tEnd=Math.max(tStart+1,Math.min(baseInMs+compositionMs,duration));
+    MediaItem tm=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+      .setStartPositionMs(tStart).setEndPositionMs(tEnd).build()).build();
+    items.add(new EditedMediaItem.Builder(tm).setRemoveAudio(true)
+      .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),te)).build());
+  }
+  android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" tail="+tail+" composition="+compositionMs+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());
   return items;
  }
  /** One line under the lane buttons: where the second clip starts and stops on the timeline. */

@@ -25,4 +25,11 @@ public final class LaneGap {
 
   /** Milliseconds of padding the lane needs in front of its clip so the clip starts at startMs. */
   public static long padMs(long startMs){return Math.max(0,startMs);}
+
+  /**
+   * Milliseconds of padding a lane needs after its clip so its sequence is exactly as long as the
+   * whole composition. The composition's length has to be the same for every sequence: a lane that
+   * stops early must not shorten the file.
+   */
+  public static long tailPadMs(long laneEndMs,long compositionMs){return Math.max(0,compositionMs-Math.max(0,laneEndMs));}
 }

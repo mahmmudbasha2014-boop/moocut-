@@ -27,4 +27,12 @@ public class LaneGapTest {
   @Test public void aClipLongerThanTheBaseFillsIt(){
     assertArrayEquals(new long[]{0,4200},LaneGap.span(0,9000,4200));
   }
+
+  @Test public void aLaneThatStopsEarlyIsPaddedToTheEndOfTheComposition(){
+    // the composition is 6000 ms and the lane ends at 2000: 4000 ms of tail padding keeps the lane's
+    // sequence the same length as the composition
+    assertEquals(4000, LaneGap.tailPadMs(2000, 6000));
+    assertEquals("a lane that reaches the end needs no tail", 0, LaneGap.tailPadMs(6000, 6000));
+    assertEquals("never negative", 0, LaneGap.tailPadMs(7000, 6000));
+  }
 }
