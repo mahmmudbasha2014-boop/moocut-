@@ -9,3 +9,4 @@ visual/
 *.keystore
 *.enc
 p_*.txt
+result-home.txt

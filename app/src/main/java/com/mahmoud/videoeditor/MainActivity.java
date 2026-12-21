@@ -757,8 +757,8 @@ public class MainActivity extends Activity {
   final String demoLanes=it.getStringExtra("mt_demo_lanes");
   if(demoLanes!=null&&!demoLanes.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;
     lanes.clear();boolean refused=false;
-    for(String part:demoLanes.split(";")){String[] u=part.split("@");if(u.length<2)continue;String[] sl=u[1].split(",");if(sl.length<2)continue;
-      try{VideoLanes.Lane l=new VideoLanes.Lane(u[0].trim(),Long.parseLong(sl[0].trim()),Long.parseLong(sl[1].trim()),0);
+    for(String part:demoLanes.split(";")){String[] laneParts=part.split("@");if(laneParts.length<2)continue;String[] sl=laneParts[1].split(",");if(sl.length<2)continue;
+      try{VideoLanes.Lane l=new VideoLanes.Lane(laneParts[0].trim(),Long.parseLong(sl[0].trim()),Long.parseLong(sl[1].trim()),0);
         if(!VideoLanes.add(lanes,l)){refused=true;break;}}catch(Exception ignored){}}
     laneSel=0;syncLanes();updateOverlayInfo();
     status.setText(refused?VideoLanes.fullText()+" — شيل واحد الأول.":"المسارات: "+TrimBar.ar(String.valueOf(lanes.size()))+".");

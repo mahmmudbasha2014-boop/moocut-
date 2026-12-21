@@ -1,4 +1,0 @@
-SUMMARY tests=0 app_fail=0 harness_error=1
-HARNESS_ERROR: helper cyanAt is not defined before the test body
-SUMMARY tests=0 app_fail=0 harness_error=1
-HARNESS_ERROR: helper cyanAt is not defined before the test body
