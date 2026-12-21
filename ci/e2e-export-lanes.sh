@@ -41,6 +41,8 @@ PYX
 echo "lanes on screen [$LANETEXT]" >> result-home.txt
 
 exportNow /tmp/out-lanes.mp4
+# which path the export actually took, and anything the transformer refused
+adb logcat -d -v brief 2>/dev/null | grep -aE "MOOCUTPATH|MOOCUTLANE|MOOCUTAUDIO|ExportException|E/Transformer|Composition" | tail -40 >> result-home.txt
 
 # frames: the base alone at 0.5 s, the second lane over it at 1.5 s, the third at 3.5 s
 frame() { ffmpeg -v error -y -ss "$2" -i "$1" -frames:v 1 -vf scale=640:360 "/tmp/f_$3.png" 2>>result-home.txt; }
@@ -50,7 +52,10 @@ frame /tmp/out-lanes.mp4 3.5 out35
 frame /tmp/v1.mp4 0.5 base05
 frame /tmp/v1.mp4 1.5 base15
 frame /tmp/v1.mp4 3.5 base35
-ssim() { ffmpeg -v error -i "$1" -i "$2" -lavfi ssim -f null - 2>&1 | grep -o 'All:[0-9.]*' | head -1 | cut -d: -f2; }
+# -v info, not -v error: the ssim filter prints its line at info level, and silencing it made the
+# number look absent. A number that is absent is a failure below, never a pass.
+ssim() { ffmpeg -v info -i "$1" -i "$2" -lavfi ssim -f null - 2>&1 | grep -o 'All:[0-9.]*' | head -1 | cut -d: -f2; }
+isnum() { case "$1" in ''|none|None|nan|NaN) return 1;; esac; python3 -c "import sys;sys.exit(0 if float(sys.argv[1])>=0 else 1)" "$1"; }
 S05=$(ssim /tmp/f_out05.png /tmp/f_base05.png)
 S15=$(ssim /tmp/f_out15.png /tmp/f_base15.png)
 S35=$(ssim /tmp/f_out35.png /tmp/f_base35.png)
@@ -59,17 +64,26 @@ echo "SSIM out15 vs base15 = ${S15:-none} (source: /tmp/f_out15.png vs /tmp/f_ba
 echo "SSIM out35 vs base35 = ${S35:-none} (source: /tmp/f_out35.png vs /tmp/f_base35.png)" >> result-home.txt
 
 TEST_TOTAL=$((TEST_TOTAL+1))
-python3 - "${S05:-0}" "${S15:-0}" <<'PYX' && echo "CHECK 1 PASS: the export shows the base at 0.5 s and a different picture under the lane at 1.5 s (SSIM ${S05:-0} vs ${S15:-0})" >> result-home.txt || { echo "CHECK 1 FAIL: the export does not show the lane (SSIM ${S05:-0} base vs ${S15:-0} lane)" >> result-home.txt; APP_FAIL=$((APP_FAIL+1)); }
-import sys
-base, lane = float(sys.argv[1]), float(sys.argv[2])
-raise SystemExit(0 if base > 0.85 and lane < 0.75 else 1)
-PYX
+if ! isnum "$S05" || ! isnum "$S15"; then
+  echo "CHECK 1 FAIL: no SSIM value to read (base=${S05:-none} lane=${S15:-none}) — a missing number is a failure, not a pass" >> result-home.txt
+  APP_FAIL=$((APP_FAIL+1))
+elif python3 -c "import sys;sys.exit(0 if float(sys.argv[1])>0.85 and float(sys.argv[2])<0.75 else 1)" "$S05" "$S15"; then
+  echo "CHECK 1 PASS: base at 0.5 s matches (SSIM $S05, source /tmp/f_out05.png vs /tmp/f_base05.png) and the lane differs at 1.5 s (SSIM $S15, source /tmp/f_out15.png vs /tmp/f_base15.png)" >> result-home.txt
+else
+  echo "CHECK 1 FAIL: base 0.5 s SSIM $S05, lane 1.5 s SSIM $S15 (sources /tmp/f_out05.png, /tmp/f_out15.png vs the base clip frames)" >> result-home.txt
+  APP_FAIL=$((APP_FAIL+1))
+fi
 
 TEST_TOTAL=$((TEST_TOTAL+1))
-python3 - "${S35:-0}" <<'PYX' && echo "CHECK 2 PASS: the third lane is over the base at 3.5 s (SSIM ${S35:-0})" >> result-home.txt || { echo "CHECK 2 FAIL: the third lane is not in the export at 3.5 s (SSIM ${S35:-0})" >> result-home.txt; APP_FAIL=$((APP_FAIL+1)); }
-import sys
-raise SystemExit(0 if float(sys.argv[1]) < 0.75 else 1)
-PYX
+if ! isnum "$S35"; then
+  echo "CHECK 2 FAIL: no SSIM value at 3.5 s (${S35:-none}) — a missing number is a failure" >> result-home.txt
+  APP_FAIL=$((APP_FAIL+1))
+elif python3 -c "import sys;sys.exit(0 if float(sys.argv[1])<0.75 else 1)" "$S35"; then
+  echo "CHECK 2 PASS: the second lane is over the base at 3.5 s (SSIM $S35, source /tmp/f_out35.png vs /tmp/f_base35.png)" >> result-home.txt
+else
+  echo "CHECK 2 FAIL: the second lane is not in the export at 3.5 s (SSIM $S35, source /tmp/f_out35.png vs /tmp/f_base35.png)" >> result-home.txt
+  APP_FAIL=$((APP_FAIL+1))
+fi
 
 summary
 cat result-home.txt
