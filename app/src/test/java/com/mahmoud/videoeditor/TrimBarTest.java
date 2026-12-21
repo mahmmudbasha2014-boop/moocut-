@@ -39,9 +39,11 @@ public class TrimBarTest {
  /** Five minutes is the length where a lane drawn by proportion can drift or vanish. */
  @Test public void laneBlockOnALongClip()throws Exception{
   TrimBar b=new TrimBar(RuntimeEnvironment.getApplication());
-  final long[] moved={-1};b.setOverlayMover(m->moved[0]=m);
+  final long[] moved={-1};b.setLaneMover((i,m)->moved[0]=m);
   long dur=300000;b.setDuration(dur);
-  b.setOverlay(true,120000,30000);
+  java.util.ArrayList<VideoLanes.Lane> ls=new java.util.ArrayList<>();
+  ls.add(new VideoLanes.Lane("content://lane",120000,30000,0));
+  b.setLanes(ls,dur);
   b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
   b.layout(0,0,1080,b.getMeasuredHeight());
   float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
@@ -74,7 +76,10 @@ public class TrimBarTest {
   b.setDuration(300000);Assert.assertEquals(30000L,tk.invoke(b));
   b.setDuration(900000);Assert.assertEquals(60000L,tk.invoke(b));
   // a shot with the playhead at the very start and the lane in place, back on the five minute clip
-  b.setDuration(300000);b.setOverlay(true,120000,30000);b.setPlayhead(0);
+  b.setDuration(300000);
+  java.util.ArrayList<VideoLanes.Lane> one=new java.util.ArrayList<>();
+  one.add(new VideoLanes.Lane("content://lane",120000,30000,0));
+  b.setLanes(one,300000);b.setPlayhead(0);
   b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
   b.layout(0,0,1080,b.getMeasuredHeight());
   Bitmap bmp2=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c2=new Canvas(bmp2);c2.drawColor(0xff0f172a);b.draw(c2);

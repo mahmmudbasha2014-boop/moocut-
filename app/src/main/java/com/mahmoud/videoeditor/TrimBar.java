@@ -46,12 +46,25 @@ public class TrimBar extends View {
  public long titleStart(){return titleA;} public long titleEnd(){return titleB;}
  public long audioStartMs(){return audioStartMs;}
  private float[] wave; private long waveMs=0; private float clipVol=1f; private float waveFloorDb=-60f, waveMaxDb=0f; private int waveState=0;
- /** Second video lane: a clip that plays over the base one, starting at ovStartMs for ovLenMs. */
- private boolean hasOv=false; private long ovStartMs=0, ovLenMs=0;
- /** Told where the person dropped the second lane's clip, so the model and the export follow it. */
- public interface OverlayMover{void onOverlayMoved(long startMs);}
- private OverlayMover ovMover;
- public void setOverlayMover(OverlayMover m){ovMover=m;}
+ /** The video lanes above the base clip: one row each, in list order, the way the export reads them. */
+ private java.util.List<VideoLanes.Lane> lanes=new java.util.ArrayList<>(); private long laneBaseMs=0;
+ /** Told which lane the person moved and where, so the model and the export follow the same list. */
+ public interface LaneMover{void onLaneMoved(int index,long startMs);}
+ private LaneMover laneMover;
+ public void setLaneMover(LaneMover m){laneMover=m;}
+ public int laneCount(){return lanes.size();}
+ public long laneStart(int i){return i>=0&&i<lanes.size()?lanes.get(i).startMs:0;}
+ /** Height of one lane row, and the space before it. Every row of the strip uses these two numbers. */
+ private float laneRowH(){return 19*d;}
+ private float laneTop(){return 20*d+40*d+3*d+16*d+3*d+18*d+3*d;}
+ /** Which lane row a touch at y lands on, or -1. Rows are drawn top to bottom in list order. */
+ private int laneRowAt(float y){return VideoLanes.rowAt(y,lanes.size(),laneTop(),laneRowH());}
+ /** Replaces the lane list. The bar grows a row per lane, so the caller gets a layout pass. */
+ public void setLanes(java.util.List<VideoLanes.Lane> l,long baseMs){
+  boolean grew=l.size()!=lanes.size();
+  lanes=new java.util.ArrayList<>(l);laneBaseMs=Math.max(1,baseMs>0?baseMs:duration);baseDirty=true;invalidate();
+  if(grew)requestLayout();
+ }
  /** The clip's own audio levels, one dBFS value per 20 ms window, plus the clip length they cover. */
  public void setWave(float[] w,long ms){wave=w;waveMs=ms;waveState=w!=null&&w.length>0?1:0;waveFloorDb=-60f;waveMaxDb=0f;
   if(w!=null&&w.length>0){
@@ -69,15 +82,7 @@ public class TrimBar extends View {
   baseDirty=true;invalidate();}
  /** 0..1 volume of the clip's own sound, drawn as a level line over the waveform. */
  public void setClipVolume(float v){clipVol=v;baseDirty=true;invalidate();}
- public void setOverlay(boolean has,long lenMs){setOverlay(has,ovStartMs,lenMs);}
- public void setOverlay(boolean has,long startMs,long lenMs){
-  boolean grew=has!=hasOv;
-  hasOv=has;ovStartMs=Math.max(0,startMs);ovLenMs=Math.max(0,lenMs);baseDirty=true;invalidate();
-  /* The lane row makes the bar taller. Without a new layout pass the row is drawn past the view's
-     bottom edge and gets clipped, so adding a lane from the panel would show nothing. */
-  if(grew)requestLayout();
- }
- public long overlayStartMs(){return ovStartMs;}
+
  /** 0 unknown, 1 the clip has sound, 2 the clip has no audio track at all. */
  public void setNoAudio(boolean no){waveState=no?2:0;baseDirty=true;invalidate();}
  /** Name and length of the music file, drawn as its own lane under the video lane. */
@@ -99,7 +104,9 @@ public class TrimBar extends View {
  private float x(long ms){return left()+ms*ppm();}
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
  private float lastX;
- private boolean ovDrag=false; private float ovDragX=0; private long ovDragStart=0;
+ private int laneDrag=-1; private float laneDragX=0; private long laneDragStart=0;
+ /** One colour per lane, so two lanes with different places on the timeline never look the same. */
+ private static final int[] LANE_COLORS={0xff4c1d95,0xff0f766e,0xff9a3412};
  private boolean auDrag=false; private float auDragX=0; private long auDragStart=0;
  private boolean txDrag=false; private float txDragX=0; private long txDragStart=0;
  /* Captions as blocks on the text lane: {start,end} in source time, plus the offset they were made at.
@@ -112,11 +119,11 @@ public class TrimBar extends View {
  private int cueAt(float x){if(cueSpans==null)return -1;for(int i=0;i<cueSpans.length;i++){float a=x(cueBase+cueSpans[i][0]),b=x(cueBase+cueSpans[i][1]);if(x>=a-2*d&&x<=b+2*d)return i;}return -1;}
  /** True when the touch lands on the music block, so it can be dragged along the timeline. */
  /** True when the touch lands on the text block, so it can be dragged along the timeline. */
- private boolean inTitleRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d;float tTop=(hasOv?aBot+3*d+16*d:aBot)+3*d;return y>=tTop-3*d&&y<=getHeight();}
+ private boolean inTitleRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d;float tTop=(lanes.isEmpty()?aBot:aBot+3*d+lanes.size()*laneRowH())+3*d;return y>=tTop-3*d&&y<=getHeight();}
  private boolean inAudioRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d;return y>=aTop-4*d&&y<=aBot+4*d;}
  /** True when the touch lands on the second video lane's row, so it can be dragged along the timeline. */
- private boolean inOverlayRow(float y){float top=20*d,bot=top+40*d,wTop=bot+3*d,wBot=wTop+16*d,aTop=wBot+3*d,aBot=aTop+18*d,oTop=aBot+3*d,oBot=oTop+16*d;return y>=oTop-4*d&&y<=oBot+4*d;}
- @Override protected void onMeasure(int w,int h){setMeasuredDimension(View.getDefaultSize(0,w),(int)((hasOv?145:126)*d));}
+
+ @Override protected void onMeasure(int w,int h){setMeasuredDimension(View.getDefaultSize(0,w),(int)(126*d+lanes.size()*laneRowH()));}
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);baseDirty=true;}
  @Override protected void onDraw(Canvas c){
   if(duration<=0)return;
@@ -209,7 +216,7 @@ public class TrimBar extends View {
   float wTop=bot+3*d,wBot=wTop+16*d;
   float aTop=wBot+3*d,aBot=aTop+18*d;
   float oTop=aBot+3*d,oBot=oTop+16*d;
-  float tTop=(hasOv?oBot:aBot)+3*d,tBot=getHeight()-3*d;
+  float tTop=(lanes.isEmpty()?aBot:aBot+3*d+lanes.size()*laneRowH())+3*d,tBot=getHeight()-3*d;
   float x0=x(0),x1=x(duration);
   p.setStyle(Paint.Style.FILL);p.setColor(0xff1e293b);c.drawRect(x0,top,x1,bot,p);
   p.setColor(0xff94a3b8);p.setTextSize(10*d);
@@ -232,14 +239,17 @@ public class TrimBar extends View {
   p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
   if(!audioName.isEmpty()){long ae=Math.max(100,Math.min(audioMs>0?audioMs:duration,duration-audioStartMs));float ax0=x(audioStartMs),ax1=x(audioStartMs+ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);String al="♪ "+audioName;float acx=Math.max(ax0,x0)+(Math.min(ax1,w)-Math.max(ax0,x0))/2f;float aw=p.measureText(al);if(aw>Math.min(ax1,w)-Math.max(ax0,x0)-8*d&&aw>0)p.setTextSize(Math.max(8*d,11*d*(Math.min(ax1,w)-Math.max(ax0,x0)-8*d)/aw));c.drawText(al,acx,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
   else{rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(waveState==2?0xfff0a6a6:0xff9fb0c6);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);c.drawText(waveState==2?"مسار الصوت: المقطع مافيهوش صوت — مفيش موجة تترسم":waveState==1?"مسار الصوت: صوت الفيديو شغّال — مفيش موسيقى مضافة":"مسار الصوت: بيقيس الصوت…",(Math.max(x0,0)+Math.min(x1,w))/2f,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
-  if(hasOv){
-    p.setColor(0xff16202c);c.drawRect(x0,oTop,x1,oBot,p);
-    float oa=x(ovStartMs),ob=x(ovStartMs+ovLenMs);
+  for(int li=0;li<lanes.size();li++){
+    float rowTop=laneTop()+li*laneRowH(),rowBot=rowTop+16*d;
+    p.setColor(0xff16202c);c.drawRect(x0,rowTop,x1,rowBot,p);
+    VideoLanes.Lane lane=lanes.get(li);
+    long[] sp=lane.span(laneBaseMs);
+    float oa=x(sp[0]),ob=x(sp[1]);
     if(oa<x0)oa=x0;if(ob>x1)ob=x1;if(ob<oa+18*d)ob=Math.min(x1,oa+18*d);
-    rf.set(oa+1.5f*d,oTop+1.5f*d,Math.max(ob,oa+18*d),oBot-1.5f*d);
-    p.setColor(0xff4c1d95);c.drawRoundRect(rf,4*d,4*d,p);
+    rf.set(oa+1.5f*d,rowTop+1.5f*d,Math.max(ob,oa+18*d),rowBot-1.5f*d);
+    p.setColor(LANE_COLORS[li%LANE_COLORS.length]);c.drawRoundRect(rf,4*d,4*d,p);
     p.setColor(0xffffffff);p.setTextSize(10*d);p.setTextAlign(Paint.Align.LEFT);
-    c.drawText("طبقة فيديو",oa+6*d,oBot-5*d,p);p.setTextAlign(Paint.Align.LEFT);
+    c.drawText("مسار "+ar(String.valueOf(li+1)),oa+6*d,rowBot-5*d,p);p.setTextAlign(Paint.Align.LEFT);
   }
   p.setColor(0xff16202c);c.drawRect(x0,tTop,x1,tBot,p);
   for(long[] h2:holes){float hx0=x(h2[0]),hx1=x(h2[1]);p.setColor(0xcc0f172a);c.drawRect(hx0,top,hx1,bot,p);p.setColor(0xffef4444);p.setStrokeWidth(2*d);c.drawLine(hx0,top,hx1,bot,p);c.drawLine(hx0,bot,hx1,top,p);c.drawRect(hx0-d,top,hx0+d,bot,p);c.drawRect(hx1-d,top,hx1+d,bot,p);}
@@ -260,7 +270,8 @@ public class TrimBar extends View {
       if(ci>=0){cueDrag=ci;cueDragStart=cueSpans[ci][0];txDragX=ex;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
       if(titleA>=0){txDrag=true;txDragX=ex;txDragStart=titleA;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     }
-    if(hasOv&&inOverlayRow(e.getY())){ovDrag=true;ovDragX=ex;ovDragStart=ovStartMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
+    int li=laneRowAt(e.getY());
+    if(li>=0){laneDrag=li;laneDragX=ex;laneDragStart=lanes.get(li).startMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     if(!audioName.isEmpty()&&inAudioRow(e.getY())){auDrag=true;auDragX=ex;auDragStart=audioStartMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     float ds=Math.abs(ex-(x(startMs)-7*d)),de=Math.abs(ex-(x(endMs)+7*d));
     if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
@@ -268,7 +279,9 @@ public class TrimBar extends View {
     if(Math.min(ds,de)<=24*d){dragging=ds<=de?1:2;return true;}
     scrubbing=true;return true;}
    case MotionEvent.ACTION_MOVE:{
-    if(ovDrag){long q=LaneGap.clampStart(ovStartMs+(long)((ex-ovDragX)/ppm()),duration,ovLenMs);if(q!=ovStartMs){ovStartMs=q;baseDirty=true;invalidate();}return true;}
+    if(laneDrag>=0){VideoLanes.Lane lane=lanes.get(laneDrag);
+      long q=LaneGap.clampStart(laneDragStart+(long)((ex-laneDragX)/ppm()),laneBaseMs,lane.lenMs);
+      if(q!=lane.startMs){lanes.set(laneDrag,lane.movedTo(q,laneBaseMs));baseDirty=true;invalidate();}return true;}
     /* The title's timing is measured from the selection, so its block must stay inside the selection:
        pushed past it, the export reads a start after the end and refuses to run. */
     if(cueDrag>=0){long len=Math.max(100,cueSpans[cueDrag][1]-cueSpans[cueDrag][0]);
@@ -293,7 +306,7 @@ public class TrimBar extends View {
       long q=txDragStart+(long)((ex-txDragX)/ppm());q=Math.max(lo,Math.min(hi,q));if(q!=titleA){titleA=q;titleB=q+len;baseDirty=true;invalidate();}
       if(titleMover!=null)titleMover.onTitleMoved(titleA);return true;}
     if(auDrag){auDrag=false;if(audioMover!=null)audioMover.onAudioMoved(audioStartMs);return true;}
-    if(ovDrag){ovDrag=false;if(ovMover!=null)ovMover.onOverlayMoved(ovStartMs);return true;}
+    if(laneDrag>=0){int li=laneDrag;laneDrag=-1;if(laneMover!=null)laneMover.onLaneMoved(li,lanes.get(li).startMs);return true;}
     if(scrubbing){scrubbing=false;return true;}
     boolean s=dragging==1;boolean was=dragging!=0;dragging=0;if(was&&listener!=null)listener.onChanged(startMs,endMs,s,true);return was;}
   }
