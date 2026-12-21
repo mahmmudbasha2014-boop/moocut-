@@ -617,7 +617,7 @@ public class MainActivity extends Activity {
   box.addView(text("المدة من ١٠٠ لـ٨٠٠ مللي ثانية. الانتقال بيحصل عند حدود الأجزاء، ولو مفيش تقسيم مش هيبان.",12,0xff94a3b8));
  box=panels[0];
   /* Second video lane: a clip that plays over the base one from wherever the playhead is. */
-  box.addView(text("الطبقة الثانية — فيديو فوق الفيديو",15,0xffcbd5e1));
+  box.addView(text("مسارات الفيديو — فيديو فوق الفيديو",15,0xffcbd5e1));
   {LinearLayout ovRow=new LinearLayout(this);ovRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(ovRow);
    Button addOv=new Button(this);addOv.setAllCaps(false);styleBtn(addOv,false);addOv.setText("+ ضيف طبقة فيديو");
    Button rmOv=new Button(this);rmOv.setAllCaps(false);styleBtn(rmOv,false);rmOv.setText("شيل الطبقة");
@@ -626,7 +626,7 @@ public class MainActivity extends Activity {
    addOv.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(i,OVERLAY);});
    rmOv.setOnClickListener(v->{if(lanes.isEmpty()){status.setText("مفيش مسار يتشال.");return;}int ri=Math.max(0,Math.min(laneSel,lanes.size()-1));VideoLanes.remove(lanes,ri);laneSel=Math.max(0,Math.min(laneSel,lanes.size()-1));syncLanes();discardOutput();updateOverlayInfo();status.setText(lanes.isEmpty()?"اتشال المسار. التصدير هيرجع فيديو واحد.":"اتشال المسار. باقي "+TrimBar.ar(String.valueOf(lanes.size()))+".");});}
   overlayInfo=text("",13,0xff94a3b8);box.addView(overlayInfo);updateOverlayInfo();
-  box.addView(text("الطبقة بتبدأ من مكان المؤشر على التايم لاين، وطولها بطول الفيديو اللي تختاره لحد آخر المقطع. اسحب البلوك البنفسجي على الشريط لتغيير بدايته.",12,0xff94a3b8));
+  box.addView(text("كل مسار بيبدأ من مكان المؤشر على التايم لاين، وطوله بطول الفيديو اللي تختاره لحد آخر المقطع. اسحب بلوك أي مسار على الشريط لتغيير بدايته. الحد ٣ مسارات",12,0xff94a3b8));
   {LinearLayout links=new LinearLayout(this);links.setOrientation(LinearLayout.HORIZONTAL);box.addView(links);
    int[] targets={12,8,9,5,11};String[] labels={"مقاطع","ماسك","شفافية","سرعة","قوالب"};
    for(int n=0;n<targets.length;n++){final int target=targets[n];TextView chip=text(labels[n],12,0xffC2D0E0);chip.setGravity(Gravity.CENTER);chip.setBackground(roundBg(0xff1B2531));chip.setPadding(0,dp(6),0,dp(6));

@@ -46,7 +46,7 @@ PYX
 echo "texts on screen [$ALL]" >> result-home.txt
 TEST_TOTAL=$((TEST_TOTAL+1))
 case "$ALL" in
-  *"شيل واحد"*|*"الحد 3 مسارات"*) echo "CHECK 1 PASS: a fourth lane was refused and the message is on screen" >> result-home.txt ;;
+  *"شيل واحد"*|*"الحد 3 مسارات"*) echo "CHECK 1 PASS: a fourth lane was refused; message source=<node text containing \"شيل واحد\" in [$ALL]>" >> result-home.txt ;;
   *) echo "CHECK 1 FAIL: no refusal message on screen" >> result-home.txt; APP_FAIL=$((APP_FAIL+1)) ;;
 esac
 
@@ -62,13 +62,14 @@ print(best)
 PYX
 )
 echo "lane info [$INFO]" >> result-home.txt
+# the dump escapes a newline inside one node as &#10;, so count the lane labels themselves
 LANECOUNT=$(python3 - "$INFO" <<'PYX'
 import sys
-t=sys.argv[1]
-print(sum(1 for part in t.split('\n') if 'مسار' in part))
+t=sys.argv[1].replace('&#10;',' ')
+print(t.count('مسار'))
 PYX
 )
-echo "lane rows on the info line [$LANECOUNT]" >> result-home.txt
+echo "lane rows on the info line: count=$LANECOUNT source=<node text=\"$INFO\">" >> result-home.txt
 if [ "$LANECOUNT" -ge 3 ]; then echo "CHECK 2 PASS: the info line lists $LANECOUNT lanes [$INFO]" >> result-home.txt
 else echo "CHECK 2 FAIL: the info line lists $LANECOUNT lanes [$INFO]" >> result-home.txt; APP_FAIL=$((APP_FAIL+1)); fi
 
