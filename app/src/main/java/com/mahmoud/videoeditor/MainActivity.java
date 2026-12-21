@@ -752,6 +752,17 @@ public class MainActivity extends Activity {
     try{cues.clear();int n=0;for(String part:demoCues.split("\\|")){String[] ab=part.split(",");cues.add(new CaptionOverlay.Cue(Long.parseLong(ab[0].trim()),Long.parseLong(ab[1].trim()),"سطر "+(++n)));}captionStart=0;captionEnd=duration;syncCueBlocks();StringBuilder sb=new StringBuilder();for(CaptionOverlay.Cue c:cues){if(sb.length()>0)sb.append('\n');sb.append(c.text);}captionReview.setText(sb.toString());android.util.Log.i("MOOCUTCUES","blocks="+cues.size());}catch(Exception e){android.util.Log.e("MOOCUTCUES","parse",e);}},10000);
   final String demoMusic=it.getStringExtra("mt_demo_music_uri");
   if(demoMusic!=null&&!demoMusic.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;music=Uri.parse(demoMusic);musicName="نغمة تجربة";musicStartMs=it.getIntExtra("mt_demo_music_start",0);updateMusicInfo();android.util.Log.i("MOOCUTAUDIO","music from uri start="+musicStartMs);},9000);
+  // debug builds only: a list of lanes "uri@startMs,lenMs;..." so an emulator run can fill the strip
+  // and prove that one more than the cap is refused instead of replacing a lane that is already there
+  final String demoLanes=it.getStringExtra("mt_demo_lanes");
+  if(demoLanes!=null&&!demoLanes.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;
+    lanes.clear();boolean refused=false;
+    for(String part:demoLanes.split(";")){String[] u=part.split("@");if(u.length<2)continue;String[] sl=u[1].split(",");if(sl.length<2)continue;
+      try{VideoLanes.Lane l=new VideoLanes.Lane(u[0].trim(),Long.parseLong(sl[0].trim()),Long.parseLong(sl[1].trim()),0);
+        if(!VideoLanes.add(lanes,l)){refused=true;break;}}catch(Exception ignored){}}
+    laneSel=0;syncLanes();updateOverlayInfo();
+    status.setText(refused?VideoLanes.fullText()+" — شيل واحد الأول.":"المسارات: "+TrimBar.ar(String.valueOf(lanes.size()))+".");
+    android.util.Log.i("MOOCUTLANE","demo lanes="+lanes.size()+" refused="+refused);},8000);
   final int demoOverlay=it.getIntExtra("mt_demo_overlay",-1);
   if(demoOverlay>0&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||source==null)return;lanes.clear();lanes.add(new VideoLanes.Lane(source.toString(),0,demoOverlay,(long)(duration*0.6)));laneSel=0;syncLanes();android.util.Log.i("MOOCUTLANE","overlay set "+demoOverlay+"ms");},8000);
   final int demoSplit=it.getIntExtra("mt_demo_split",-1);
