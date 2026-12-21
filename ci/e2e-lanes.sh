@@ -32,39 +32,45 @@ adb exec-out screencap -p > lanes.png
 
 TEST_TOTAL=$((TEST_TOTAL+1))
 dumpUi lanes
-STATUS=$(python3 - /tmp/lanes.xml <<'PYX'
+# every text on screen, so the refusal is found wherever the app put it
+ALL=$(python3 - /tmp/lanes.xml <<'PYX'
 import re,sys
 xml=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
-best=''
+out=[]
 for m in re.finditer(r'<node[^>]*text="([^"]*)"',xml):
-    t=m.group(1)
-    if 'مسارات' in t or 'شيل واحد' in t or 'مسار' in t: best=t
-print(best)
+    t=m.group(1).strip()
+    if t: out.append(t)
+print(" || ".join(out))
 PYX
 )
-echo "status text [$STATUS]" >> result-home.txt
-case "$STATUS" in
-  *"شيل واحد"*|*"الحد"*) echo "CHECK 1 PASS: a fourth lane is refused with [$STATUS]" >> result-home.txt ;;
-  *) appFail "a fourth lane was not refused; the screen said [$STATUS]" ;;
+echo "texts on screen [$ALL]" >> result-home.txt
+TEST_TOTAL=$((TEST_TOTAL+1))
+case "$ALL" in
+  *"شيل واحد"*|*"الحد 3 مسارات"*) echo "CHECK 1 PASS: a fourth lane was refused and the message is on screen" >> result-home.txt ;;
+  *) echo "CHECK 1 FAIL: no refusal message on screen" >> result-home.txt; APP_FAIL=$((APP_FAIL+1)) ;;
 esac
 
 TEST_TOTAL=$((TEST_TOTAL+1))
 INFO=$(python3 - /tmp/lanes.xml <<'PYX'
 import re,sys
 xml=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
-lines=[]
+best=''
 for m in re.finditer(r'<node[^>]*text="([^"]*)"',xml):
     t=m.group(1)
-    if 'مسار' in t and ('←' in t or ':' in t): lines.append(t)
-print(" | ".join(lines))
+    if t.count('مسار') >= 1 and '←' in t: best=t
+print(best)
 PYX
 )
 echo "lane info [$INFO]" >> result-home.txt
-case "$INFO" in
-  *"مسار ٣"*) echo "CHECK 2 PASS: the info line lists three lanes [$INFO]" >> result-home.txt ;;
-  *"مسار ٢"*) echo "CHECK 2 FAIL: only two lanes on the info line [$INFO]" >> result-home.txt; APP_FAIL=$((APP_FAIL+1)) ;;
-  *) echo "CHECK 2 FAIL: the info line does not list the lanes [$INFO]" >> result-home.txt; APP_FAIL=$((APP_FAIL+1)) ;;
-esac
+LANECOUNT=$(python3 - "$INFO" <<'PYX'
+import sys
+t=sys.argv[1]
+print(sum(1 for part in t.split('\n') if 'مسار' in part))
+PYX
+)
+echo "lane rows on the info line [$LANECOUNT]" >> result-home.txt
+if [ "$LANECOUNT" -ge 3 ]; then echo "CHECK 2 PASS: the info line lists $LANECOUNT lanes [$INFO]" >> result-home.txt
+else echo "CHECK 2 FAIL: the info line lists $LANECOUNT lanes [$INFO]" >> result-home.txt; APP_FAIL=$((APP_FAIL+1)); fi
 
 summary
 cat result-home.txt
