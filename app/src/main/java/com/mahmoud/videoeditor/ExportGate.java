@@ -7,6 +7,17 @@ final class ExportGate {
 
   private ExportGate() {}
 
+  /**
+   * How long the finished file should be: the whole timeline, not just the base clip. A lane that runs
+   * past the end of the base clip makes the composition longer, the way a timeline is as long as its
+   * longest track.
+   */
+  static long compositionMs(long baseMs, long[] laneEndsMs) {
+    long out = baseMs;
+    if (laneEndsMs != null) for (long e : laneEndsMs) if (e > out) out = e;
+    return out;
+  }
+
   static boolean lengthOk(long outMs, long expectedMs) {
     if (outMs <= 0 || expectedMs <= 0) return false;
     return Math.abs(outMs - expectedMs) <= TOLERANCE_MS;

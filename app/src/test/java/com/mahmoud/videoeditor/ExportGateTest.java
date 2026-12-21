@@ -1,5 +1,6 @@
 package com.mahmoud.videoeditor;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -26,5 +27,16 @@ public class ExportGateTest {
   @Test public void nonsenseLengthsAreRejected() {
     assertFalse(ExportGate.lengthOk(0, 4200));
     assertFalse(ExportGate.lengthOk(4200, 0));
+  }
+
+  @Test public void theReferenceLengthIsTheWholeTimelineNotTheBaseClip() {
+    // base 5759 ms and one lane ending at 7261 ms: the file is expected to be 7261, the number the app
+    // measured on the real export, not the 5759 it used to demand.
+    assertEquals(7261, ExportGate.compositionMs(5759, new long[]{7261}));
+    assertTrue(ExportGate.lengthOk(7261, ExportGate.compositionMs(5759, new long[]{7261})));
+    // a lane that ends before the base does not shorten the file
+    assertEquals(5759, ExportGate.compositionMs(5759, new long[]{1500, 4000}));
+    // no lanes at all: the base clip is the timeline
+    assertEquals(5759, ExportGate.compositionMs(5759, null));
   }
 }
