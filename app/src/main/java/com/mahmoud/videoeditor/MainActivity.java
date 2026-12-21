@@ -1300,11 +1300,15 @@ public class MainActivity extends Activity {
         android.util.Log.i("MOOCUTCOMP","linear items="+linear.size());
         java.util.List<EditedMediaItemSequence> oneSeq=new java.util.ArrayList<>();
         oneSeq.add(new EditedMediaItemSequence.Builder(linear).build());
-        transformer.start(new Composition.Builder(oneSeq).build(),output.getAbsolutePath());handler.post(progressTick);
+        Composition linComp=new Composition.Builder(oneSeq).build();
+        dumpComposition("linear",linComp);
+        transformer.start(linComp,output.getAbsolutePath());handler.post(progressTick);
       }else{
-      transformer.start(new Composition.Builder(laneSeqs)
+      Composition parComp=new Composition.Builder(laneSeqs)
         .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),new java.util.ArrayList<androidx.media3.common.Effect>()))
-        .build(),output.getAbsolutePath());handler.post(progressTick);}
+        .build();
+      dumpComposition("parallel",parComp);
+      transformer.start(parComp,output.getAbsolutePath());handler.post(progressTick);}
     }else{
     transformer.start(baseItem,output.getAbsolutePath());handler.post(progressTick);}}
   }catch(Exception e){lastExportError="start "+e;cancelExport();status.setText("تعذر بدء التصدير. جرّب ملف تاني.");}
@@ -1314,6 +1318,27 @@ public class MainActivity extends Activity {
   * A sequence has no gap at the head, so the empty space is a transparent still of the right length;
   * without it a clip that starts late would be pulled back to 0 and cover the base footage.
   */
+ /** What the built Composition actually holds: sequences, items, each item's clip range and streams. */
+ private void dumpComposition(String tag,Composition c){
+  StringBuilder sb=new StringBuilder("MOOCUTCOMP "+tag+" media3="+androidx.media3.common.MediaLibraryInfo.VERSION
+    +" sequences="+c.sequences.size()
+    +" compositorSettings="+(c.videoCompositorSettings!=null)
+    +" fxAudio="+c.effects.audioProcessors.size()+" fxVideo="+c.effects.videoEffects.size());
+  for(int i=0;i<c.sequences.size();i++){
+   EditedMediaItemSequence sq=c.sequences.get(i);
+   sb.append(" | seq").append(i).append(" items=").append(sq.editedMediaItems.size()).append(" looping=").append(sq.isLooping);
+   for(int j=0;j<sq.editedMediaItems.size();j++){
+    EditedMediaItem it=sq.editedMediaItems.get(j);
+    android.net.Uri u=it.mediaItem.localConfiguration!=null?it.mediaItem.localConfiguration.uri:null;
+    sb.append(" [").append(j)
+      .append(" src=").append(u==null?"-":u.getLastPathSegment())
+      .append(" clipUs=").append(it.mediaItem.clippingConfiguration.startPositionMs*1000L).append("..").append(it.mediaItem.clippingConfiguration.endPositionMs*1000L)
+      .append(" durUs=").append(it.durationUs)
+      .append(" video=").append(!it.removeVideo).append(" audio=").append(!it.removeAudio).append("]");
+   }
+  }
+  android.util.Log.i("MOOCUTCOMP",sb.toString());
+ }
  private EditedMediaItemSequence overlayLane(VideoLanes.Lane lane,long baseInMs){
   return new EditedMediaItemSequence.Builder(laneItems(lane,baseInMs)).build();
  }
