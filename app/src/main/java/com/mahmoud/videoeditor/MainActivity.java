@@ -1552,8 +1552,8 @@ public class MainActivity extends Activity {
     EditedMediaItem em=new EditedMediaItem.Builder(mi).setRemoveAudio(false).setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),ie)).build();
     java.util.List<androidx.media3.transformer.EditedMediaItemSequence> sq=new java.util.ArrayList<>();
     sq.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(em).build());
-    Transformer.Builder tb=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
-    try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(12000000).build()).build());}catch(Exception ignored){}
+    Transformer.Builder tb=new Transformer.Builder(MainActivity.this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
+    try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(MainActivity.this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(12000000).build()).build());}catch(Exception ignored){}
     tb.addListener(new Transformer.Listener(){
      @Override public void onCompleted(Composition c,ExportResult r){
       long got=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(out.getAbsolutePath());got=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
