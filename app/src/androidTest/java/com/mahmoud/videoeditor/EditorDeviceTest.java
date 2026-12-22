@@ -540,6 +540,36 @@ public class EditorDeviceTest {
   }
  }
 
+ /** The same long cut at 1.5x. Together with the 2x test it says whether the stop follows the output
+  *  length or how long the speed effect runs. */
+ @Test public void longCutAt15xKeepsItsLength() throws Exception {
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File in=longFixture(ctx);
+  Assert.assertTrue("the long fixture is missing ("+in.length()+" bytes)",in.length()>1000000);
+  final File out=new File(ctx.getCacheDir(),"longcut_15x.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(3000);
+   MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
+   long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
+   final long endSec=Math.max(20,(srcMs-10000)/1000);
+   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText(String.valueOf(endSec));});
+   Thread.sleep(1200);
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"١٫٥×");Assert.assertNotNull("1.5x chip",c);c.performClick();});
+   Thread.sleep(1000);
+   exportTo(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   long expect=(long)(((endSec*1000)-10000)/1.5f);
+   long tolerance=Math.max(600,expect/100);
+   Assert.assertTrue("cut 10 s to "+endSec+" s at 1.5x should be about "+expect+" ms, got "+got+" ms",Math.abs(got-expect)<=tolerance);
+  }
+ }
+
  /** Presses the app's own export buttons and saves the finished file to the given path. */
  private void exportTo(ActivityScenario<MainActivity> s,final File out) throws Exception {
   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
