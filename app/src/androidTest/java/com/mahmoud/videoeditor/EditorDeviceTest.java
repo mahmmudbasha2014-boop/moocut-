@@ -448,6 +448,8 @@ public class EditorDeviceTest {
    for(int i=0;i<600;i++){
     final String[] st={""};s.onActivity((MainActivity a)->{st[0]=a.statusText();});
     if(samples.isEmpty()||!samples.get(samples.size()-1).equals(st[0]))samples.add(st[0]);
+    // A picture of two different moments: a status line can contain a number and still never move.
+    if(st[0].contains("جاري تجهيز")&&(samples.size()==2||samples.size()==12||samples.size()==30))shot("progress_"+samples.size()+".png");
     if(st[0].contains("التصدير خلص"))break;
     Thread.sleep(120);
    }

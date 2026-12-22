@@ -75,3 +75,4 @@ jobs:
           path: |
             app/build/reports/androidTests/connected/**
             /tmp/pulled/*.mp4
+            /tmp/pulled/*.png
