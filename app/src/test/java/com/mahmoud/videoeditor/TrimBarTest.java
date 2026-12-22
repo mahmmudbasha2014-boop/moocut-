@@ -25,10 +25,15 @@ public class TrimBarTest {
   float sx=xOf.apply(0L)-7*d3;
   Assert.assertTrue(touch(b,MotionEvent.ACTION_DOWN,sx));touch(b,MotionEvent.ACTION_MOVE,xOf.apply(2000L));touch(b,MotionEvent.ACTION_UP,xOf.apply(2000L));
   Assert.assertEquals(2000,got[0],30);Assert.assertEquals(10000,got[1]);Assert.assertTrue(fin[0]);
-  // scrubbing: drag on the strip middle moves the playhead, handles untouched
+  // scrubbing: a touch puts the head under the finger, and a drag moves it by the drag distance from there.
+  // The old expectation (a drag from the middle landing at 3000) was the defect: the head moved from wherever
+  // it already was instead of from the finger.
   final long[] sc={-1};b.setScrubListener(m->sc[0]=m);
-  touch(b,MotionEvent.ACTION_DOWN,xOf.apply(5000L));touch(b,MotionEvent.ACTION_MOVE,xOf.apply(5000L)-3000*ppm);touch(b,MotionEvent.ACTION_UP,xOf.apply(2000L));
-  Assert.assertEquals(3000,sc[0],40);Assert.assertEquals(2000,got[0],30);
+  touch(b,MotionEvent.ACTION_DOWN,xOf.apply(5000L));
+  Assert.assertEquals("a touch must put the head under the finger",5000,sc[0],60);
+  touch(b,MotionEvent.ACTION_MOVE,xOf.apply(5000L)-3000*ppm);touch(b,MotionEvent.ACTION_UP,xOf.apply(5000L)-3000*ppm);
+  Assert.assertEquals("dragging 3000 ms left from 5000 lands at 8000",8000,sc[0],60);
+  Assert.assertEquals(2000,got[0],30);
   // end handle drag (playhead now 3000): grab the end handle at 10000 and pull it back to 7000
   touch(b,MotionEvent.ACTION_DOWN,xOf.apply(10000L)+7*d3);touch(b,MotionEvent.ACTION_MOVE,xOf.apply(7000L));touch(b,MotionEvent.ACTION_UP,xOf.apply(7000L));
   Assert.assertEquals(7000,got[1],40);
