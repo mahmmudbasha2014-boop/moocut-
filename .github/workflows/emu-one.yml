@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: ffmpeg
+        run: command -v ffprobe >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg; }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,7 +37,18 @@ jobs:
             ./gradlew -Pci connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.mahmoud.videoeditor.EditorDeviceTest#${{ inputs.method }} --no-daemon > /tmp/one.log 2>&1 || echo "TEST RUN FAILED"
             tail -40 /tmp/one.log
             if grep -q "BUILD FAILED" /tmp/one.log; then echo "ONE TEST DID NOT RUN"; exit 1; fi
-            adb logcat -d -v brief | grep -a "MOOCUTGATE\|MOOCUTPATH\|MOOCUTEXPORT" | tail -30
+            adb logcat -d -v brief | grep -a "MOOCUTGATE\|MOOCUTPATH\|MOOCUTEXPORT\|MOOCUTAUDIO" | tail -30
+            echo "== the files the test exported, measured by ffprobe (not by the app)"
+            mkdir -p /tmp/pulled
+            for f in $(adb shell run-as com.mahmoud.videoeditor ls cache 2>/dev/null | tr -d '\r'); do
+              case "$f" in *.mp4) adb exec-out run-as com.mahmoud.videoeditor cat "cache/$f" > "/tmp/pulled/$f" 2>/dev/null ;; esac
+            done
+            ls -l /tmp/pulled
+            for f in /tmp/pulled/*.mp4; do
+              [ -s "$f" ] || continue
+              d=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$f")
+              echo "FFPROBE $(basename "$f") duration=$d"
+            done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
