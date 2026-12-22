@@ -95,15 +95,44 @@ public class TrimBar extends View {
  String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;return (ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60);}
  /* The whole clip always fits the width, like a normal editor timeline: a bar that cannot show the end of
     the clip is not a timeline. Very short clips are capped so they do not stretch to a silly scale. */
- private float ppm(){float fit=(getWidth()-60*d)/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
+ /** How far in the strip can be pinched. The whole clip is 1; at the top a second is about a tenth of the
+   width, which is the precision a cut needs on a five minute clip. */
+ static final float MAX_ZOOM = 8f;
+ private float zoom = 1f;
+ /** The left edge of the visible window, in clip time, while zoomed in. */
+ private float panMs = 0f;
+ /** The unzoomed scale: the whole clip fits the width, like a normal editor timeline. */
+ private float fitPpm(){float fit=(getWidth()-60*d)/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
+ private float ppm(){return fitPpm()*zoom;}
+ private void clampPan(){float viewMs=getWidth()/Math.max(0.0001f,ppm());panMs=Math.max(0f,Math.min(Math.max(0f,duration-viewMs),panMs));}
+ /** Zoom around a point on screen: the moment under that point stays under it, so the person does not lose
+   the place they were looking at. */
+ void zoomAround(float focusX,float factor){
+  long anchor=ms(focusX);
+  float nz=Math.max(1f,Math.min(MAX_ZOOM,zoom*factor));
+  if(nz==zoom)return;
+  zoom=nz;
+  if(zoom<=1.0001f){panMs=0f;}else{panMs=anchor-focusX/Math.max(0.0001f,ppm());clampPan();}
+  baseDirty=true;invalidate();
+ }
+ void panBy(float dxPx){if(zoom<=1.0001f)return;panMs-=dxPx/Math.max(0.0001f,ppm());clampPan();baseDirty=true;invalidate();}
+ float zoomForTest(){return zoom;}
+ long msAtForTest(float x){return ms(x);}
+ void zoomReset(){zoom=1f;panMs=0f;baseDirty=true;invalidate();}
  /** Ruler step for this clip's length: dense on a short clip, coarse on a long one, so labels never pile up. */
  private long tickMs(){return duration<30000?5000:duration<120000?15000:duration<600000?30000:60000;}
  /** The step actually drawn: the rule above, widened until two labels are far enough apart to read. */
  private long labelStep(){long s=tickMs();float minGap=30*d;while(s*ppm()<minGap&&s<duration)s*=2;return s;}
- private float left(){return (getWidth()-duration*ppm())/2f;}
+ private float left(){return zoom<=1.0001f?(getWidth()-duration*ppm())/2f:-panMs*ppm();}
  private float x(long ms){return left()+ms*ppm();}
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
  private float lastX;
+ /** Two fingers pinch the strip; the zoom keeps the moment under the pinch under the fingers. */
+ private float pinchX=-1e8f;
+ private final android.view.ScaleGestureDetector scaleDetector=new android.view.ScaleGestureDetector(getContext(),new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
+  @Override public boolean onScale(android.view.ScaleGestureDetector g){zoomAround(g.getFocusX(),g.getScaleFactor());return true;}
+ });
+ private static float avgX(MotionEvent e){float s=0;for(int i=0;i<e.getPointerCount();i++)s+=e.getX(i);return s/Math.max(1,e.getPointerCount());}
  private int laneDrag=-1; private float laneDragX=0; private long laneDragStart=0;
  /** One colour per lane, so two lanes with different places on the timeline never look the same. */
  private static final int[] LANE_COLORS={0xff4c1d95,0xff0f766e,0xff9a3412};
@@ -265,6 +294,15 @@ public class TrimBar extends View {
  static final int HANDLE_TOUCH_DP = 24;
  @Override public boolean onTouchEvent(MotionEvent e){
   if(duration<=0||!isEnabled())return false;
+  if(scaleDetector.onTouchEvent(e))return true;
+  if(e.getPointerCount()>=2){
+   float ax=avgX(e);
+   if(pinchX>-1e8f&&e.getActionMasked()==MotionEvent.ACTION_MOVE)panBy(ax-pinchX);
+   pinchX=ax;
+   scrubbing=false;dragging=0;laneDrag=-1;cueDrag=-1;txDrag=false;auDrag=false;
+   return true;
+  }
+  if(e.getActionMasked()==MotionEvent.ACTION_POINTER_UP)pinchX=-1e8f;
   float ex=e.getX();
   switch(e.getActionMasked()){
    case MotionEvent.ACTION_DOWN:{
@@ -307,6 +345,7 @@ public class TrimBar extends View {
     startMs=Math.max(0,startMs);endMs=Math.min(duration,endMs);
     invalidate();if(listener!=null)listener.onChanged(startMs,endMs,dragging==1,false);return true;}
    case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:{
+    pinchX=-1e8f;
     /* Take the release point too: the last move event can sit a few pixels behind the finger, and the
        block would land short of where it was dropped. */
     if(cueDrag>=0){int ci=cueDrag;cueDrag=-1;long len=Math.max(100,cueSpans[ci][1]-cueSpans[ci][0]);

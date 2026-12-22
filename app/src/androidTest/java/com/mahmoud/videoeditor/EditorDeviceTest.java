@@ -351,6 +351,62 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** Pinching must keep the moment under the fingers under the fingers. If the zoom slid the head, every
+  *  zoom would lose the place the person was working on. */
+ @Test public void pinchKeepsTheMomentUnderTheFingers() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   int[] geo=openEditorAndMeasureBar(s,in);
+   final float focus=geo[2]*0.5f;
+   final long[] before={-1},after={-1};final float[] z={-1};
+   s.onActivity((MainActivity a)->{before[0]=a.bar.msAtForTest(focus);a.bar.zoomAround(focus,2f);after[0]=a.bar.msAtForTest(focus);z[0]=a.bar.zoomForTest();});
+   Assert.assertEquals("pinching to 2x should leave the zoom at 2x",2f,z[0],0.05f);
+   Assert.assertEquals("the moment under the fingers must not move while zooming",before[0],after[0],80);
+  }
+ }
+
+ /** Zoomed in, the same finger distance covers less time - that is the whole point of zooming. */
+ @Test public void zoomMakesAFingerDistanceCoverLessTime() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   int[] geo=openEditorAndMeasureBar(s,in);
+   final float x0=geo[2]*0.3f,x1=geo[2]*0.4f;
+   final long[] wide={-1},tight={-1};
+   s.onActivity((MainActivity a)->{wide[0]=a.bar.msAtForTest(x1)-a.bar.msAtForTest(x0);a.bar.zoomAround(geo[2]*0.5f,4f);tight[0]=a.bar.msAtForTest(x1)-a.bar.msAtForTest(x0);});
+   Assert.assertTrue("zoomed 4x, the same distance must cover about a quarter of the time: "+wide[0]+" -> "+tight[0],wide[0]>0&&tight[0]>0&&tight[0]<wide[0]*0.4);
+  }
+ }
+
+ /** Zoomed in, two fingers drag the strip to both ends of the clip. */
+ @Test public void zoomedPanReachesBothEnds() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   int[] geo=openEditorAndMeasureBar(s,in);
+   final long[] left={-1},right={-1};
+   s.onActivity((MainActivity a)->{
+    a.bar.zoomAround(geo[2]*0.5f,8f);
+    a.bar.panBy(20000f);left[0]=a.bar.msAtForTest(0f);
+    a.bar.panBy(-40000f);right[0]=a.bar.msAtForTest(geo[2]);
+   });
+   Assert.assertEquals("dragging to the start must reach 0 ms",0,left[0],60);
+   Assert.assertTrue("dragging to the end must reach the clip's end, got "+right[0],right[0]>3400);
+  }
+ }
+
+ /** After zooming, one finger still moves the playhead - and to the moment under the finger, in the zoomed view. */
+ @Test public void singleFingerStillSeeksAfterZoom() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   int[] geo=openEditorAndMeasureBar(s,in);
+   final long[] want={-1},got={-1};
+   s.onActivity((MainActivity a)->{a.bar.zoomAround(geo[2]*0.5f,4f);want[0]=a.bar.msAtForTest(geo[2]*0.6f);});
+   gestureOnBar(s,geo[0]+geo[2]*0.6f,geo[1]+geo[3]/2f,0f);
+   s.onActivity((MainActivity a)->{got[0]=a.lastHeadMs;});
+   Assert.assertEquals("a touch must land on the moment it points at, zoomed in",want[0],got[0],200);
+  }
+ }
+
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
