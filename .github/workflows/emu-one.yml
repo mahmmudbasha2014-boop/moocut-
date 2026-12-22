@@ -71,4 +71,7 @@ jobs:
         if: always()
         with:
           name: one
-          path: app/build/reports/androidTests/connected/**
+          # the pulled exports travel with the report: the file is the evidence, and it was staying on the runner
+          path: |
+            app/build/reports/androidTests/connected/**
+            /tmp/pulled/*.mp4
