@@ -25,7 +25,7 @@ echo "black base [$VID]" >> result-home.txt
 [ -z "$VID" ] && harnessFail "no black clip in the media store"
 
 # title from 0 to 6 s, and the keyframe path on: y 0.60 -> -0.30, scale 0.65 -> 1.35, alpha 0 -> 1 -> 0.25
-adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'كين فريمز' --ei mt_demo_title_end 6000 --es mt_key_title 1 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
+adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'كين فريمز' --ei mt_demo_title_end 6 --es mt_key_title 1 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 20
 # exportNow exits the script on its own harnessFail, so it runs in a subshell: the log and the screen
 # of the failed attempt are what tell an app refusal apart from a harness that lost the button.
