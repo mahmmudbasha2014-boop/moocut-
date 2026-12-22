@@ -1211,7 +1211,12 @@ public class MainActivity extends Activity {
       speed effect fails the same way, which is why it was dropped on 6 Dec. So the speed is applied
       BEFORE the composition: every segment is exported on its own at the chosen speed, checked, and
       only then composed, with no speed effect left in the final timeline. */
-   if(!speedPrepassDone&&userSp!=1f&&!twoPass){startSpeedPrepass(userSp);return;}
+   /* OFF for now: the pre-pass was built and measured (run 51047792325) and its FIRST segment, a 40 s
+      cut at 2x, stopped the encoder with 7002 on the emulator. A single item with the speed effect fails
+      there just like the composition-wide one, so the structure is not the cause: the speed effect
+      itself cannot run that long on the emulator's software GL/encoder. The path stays in the code,
+      switched off, until a real phone says whether 7002 happens there at all.
+   if(!speedPrepassDone&&userSp!=1f&&!twoPass){startSpeedPrepass(userSp);return;} */
    androidx.media3.common.audio.SpeedProvider prov=null;
    if(sp!=1f){
     prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};

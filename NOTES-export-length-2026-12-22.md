@@ -37,5 +37,19 @@ Splitting and deleting a middle part is not the cause: the run with no split at 
 The next question is whether the length alone breaks it or the speed effect over a long timeline does.
 `longCutWithoutSpeedKeepsItsLength` runs the same 60 s cut at 1x for that answer.
 
+## The speed pre-pass, built and measured
+
+The plan was: export every segment on its own at the chosen speed, check each temp file, then compose
+the already-sped segments so the final composition carries no speed effect. It was built and run
+(run 51047792325). **It failed on its FIRST segment**: a 40 s cut at 2x, a single item with the speed
+effect, stopped the encoder with 7002.
+
+So the structure is not the cause. A single short item with a speed effect fails on the emulator the
+same way the composition-wide effect does, once the clip is long enough. The speed effect is the one
+piece that needs a GL pipeline (Presentation plus frame processing), and this emulator has no GPU.
+
+The pre-pass stays in `MainActivity` switched off, with that reason written next to it. It doubles the
+export time, and shipping an unverified slower path is worse than keeping the simple one.
+
 **Do not treat any of this as an app defect until a real phone is measured.** If the same 60 s cut
 exports on the Redmi and fails here, the difference is the encoder, not the app.
