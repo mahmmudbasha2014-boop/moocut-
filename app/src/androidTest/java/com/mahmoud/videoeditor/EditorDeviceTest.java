@@ -198,8 +198,10 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"✂  قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
    Thread.sleep(700);
    // The playhead can land exactly on the split, where the earlier piece owns it and there is nothing to move
-   // forward. Put it inside the second piece first, so the move always has somewhere to go.
-   gestureOnBar(s,geo[0]+geo[2]*0.85f,geo[1]+geo[3]/2f,0f);
+   // forward. Put it in the middle of the SECOND piece - where that is depends on the split, which the drag
+   // decides, so the position is computed from the split and not guessed at 85%.
+   final float frac=(float)((splitMs[0]+(4000-splitMs[0])/2)/4000.0);
+   gestureOnBar(s,geo[0]+geo[2]*frac,geo[1]+geo[3]/2f,0f);
    s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"قدّم الجزء ▶");Assert.assertNotNull("move forward button",b);b.performClick();});
    Thread.sleep(700);
    shot("ui_reorder.png");
