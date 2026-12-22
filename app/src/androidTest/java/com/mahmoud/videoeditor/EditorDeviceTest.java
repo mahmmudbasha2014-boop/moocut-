@@ -376,7 +376,7 @@ public class EditorDeviceTest {
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
    long src=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
-   Assert.assertTrue("the exported file is "+got+" ms; a short music track must not shorten the video",got>5000);
+   Assert.assertTrue("the exported file is "+got+" ms; a short music track must not shorten the 4000 ms video",Math.abs(got-4000)<600);
   }
  }
 

@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
  private Thread asrThread;
  private String[] fontFiles,fontLabels;
  private boolean combining; private Uri source; private long duration; long totalDurationMs(){return duration;} String statusText(){return status.getText().toString();} boolean isCombining(){return combining;} private Transformer transformer; private File output;
- private boolean exporting=false,previewing=false,saving=false; private boolean keyTitleDemo=false; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
+ private boolean exporting=false,previewing=false,saving=false; private boolean keyTitleDemo=false; private long exportExpectedMs=0; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
  ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private int fitPos=0; private Spinner fitSpin; private int transitionPos=0; private int transitionMs=500; private Spinner transitionSpin; private TextView transitionLabel; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
  private static final char[] AR_DIGITS={'\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'};
  static String arDigits(String s){if(s==null)return null;StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c>='0'&&c<='9')b.append(AR_DIGITS[c-'0']);else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
@@ -1170,7 +1170,11 @@ public class MainActivity extends Activity {
         is wrong, and a wrong file must never reach the save step. */
      if(!twoPass){long[] laneEnds=new long[lanes.size()];
       for(int li=0;li<lanes.size();li++)laneEnds[li]=lanes.get(li).span(duration)[1]-r.startMs;
-      long expect=ExportGate.compositionMs(r.endMs-r.startMs,laneEnds);
+      /* The expectation is the timeline that was actually exported, not the trim range: after a split
+         and a delete the timeline is shorter than the range, and a 2x speed halves it again. The old
+         expectation was the trim range, so a correct 0.580 s file was refused as "expected 4000"
+         (run 51008709202) and every cut-and-delete test failed with the app's own gate message. */
+      long expect=ExportGate.compositionMs(exportExpectedMs>0?exportExpectedMs:(r.endMs-r.startMs),laneEnds);
       android.util.Log.i("MOOCUTGATE","exportMs="+d+" compositionMs="+expect+" baseMs="+(r.endMs-r.startMs)+" laneEnds="+java.util.Arrays.toString(laneEnds)
         +" r="+r.startMs+".."+r.endMs+" srcDuration="+duration+" bytes="+output.length()+" lanes="+lanes.size()+" cues="+cues.size()+" music="+(music!=null)+" sp="+sp);
       if(!ExportGate.lengthOk(d,expect)){lastExportError="length "+d+" expected "+expect;output.delete();output=null;save.setVisibility(View.GONE);status.setText("الملف المصدَّر مدته "+seconds(d)+" ثانية والمطلوب "+seconds(expect)+" ثانية. اترفض ومش هيتحفظ — جرّب تاني.");return;}}
@@ -1308,10 +1312,14 @@ public class MainActivity extends Activity {
       android.util.Log.i("MOOCUTAUDIO","music start="+mStart+" len="+musicLen+" md="+md+" filled="+filled+" totalMs="+totalMs+" items="+mitems.size());
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(mitems).build());}
      for(int li:VideoLanes.exportOrder(lanes)){seqs.add(overlayLane(lanes.get(li),r.startMs));}
-     android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size());
+     long segTotal=0;for(Clips.Seg sg0:segs)segTotal+=sg0.lengthMs();
+     exportExpectedMs=Math.max(1,Math.round(segTotal/sp));
+     android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size()
+       +" segTotal="+segTotal+" sp="+sp+" expect="+exportExpectedMs);
      transformer.start(new Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
-    android.util.Log.i("MOOCUTPATH","single fadeAudio="+fadeAudio+" audio="+audio.size()+" effects="+effects.size());
+    exportExpectedMs=Math.max(1,r.endMs-r.startMs);
+    android.util.Log.i("MOOCUTPATH","single fadeAudio="+fadeAudio+" audio="+audio.size()+" effects="+effects.size()+" expect="+exportExpectedMs);
     EditedMediaItem baseItem=new EditedMediaItem.Builder(item).setRemoveAudio(eff0==0f).setEffects(new Effects(audio,withFrameDrop(effects))).build();
     if(!lanes.isEmpty()){
       /* Every video lane as its own sequence, each one padded so a late clip still starts where it was
