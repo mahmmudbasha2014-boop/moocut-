@@ -400,6 +400,53 @@ public class EditorDeviceTest {
   }
  }
 
+ /** A real length, not a fixture: five minutes and forty seconds, cut, a hole deleted, and 2x speed.
+  *  The short fixtures cannot show a relative error that grows with length, and that is what a person
+  *  with a real video feels. The long source is pushed into the app's own cache by the CI script. */
+ @Test public void longProjectCutDeleteAndSpeedKeepsItsLength() throws Exception {
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File in=new File(ctx.getCacheDir(),"long_project.mp4");
+  Assert.assertTrue("the long fixture is missing from the app cache ("+in.length()+" bytes)",in.length()>1000000);
+  final File out=new File(ctx.getCacheDir(),"longcut.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(3000);
+   // cut the first ten seconds and the last ten
+   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText("330");});
+   Thread.sleep(1200);
+   // move the playhead into the clip, split, and delete the middle part
+   final int[] geo=new int[4];
+   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+   float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
+   long t1=android.os.SystemClock.uptimeMillis();
+   android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
+   dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
+   for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-140f*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
+   android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-140f,py,0);
+   up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
+   Thread.sleep(1200);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
+   Thread.sleep(1200);
+   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
+   Thread.sleep(1200);
+   final long[] removed={0},trim={0};
+   s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];trim[0]=a.bar.endMs()-a.bar.startMs();});
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   Thread.sleep(1000);
+   exportTo(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   long expect=(trim[0]-removed[0])/2;
+   long tolerance=Math.max(500,expect/100);
+   Assert.assertTrue("a "+trim[0]+" ms trim minus a "+removed[0]+" ms hole at 2x should be about "+expect+" ms, got "+got+" ms (tolerance "+tolerance+")",Math.abs(got-expect)<=tolerance);
+  }
+ }
+
  /** Presses the app's own export buttons and saves the finished file to the given path. */
  private void exportTo(ActivityScenario<MainActivity> s,final File out) throws Exception {
   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
