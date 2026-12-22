@@ -294,8 +294,10 @@ public class TrimBar extends View {
  static final int HANDLE_TOUCH_DP = 24;
  @Override public boolean onTouchEvent(MotionEvent e){
   if(duration<=0||!isEnabled())return false;
-  if(scaleDetector.onTouchEvent(e))return true;
+  /* Only two fingers go to the pinch detector. It answers true for a plain down as well, and letting it see
+     a one-finger touch swallowed the tap, so the playhead stopped following the finger (run 51099200803). */
   if(e.getPointerCount()>=2){
+   scaleDetector.onTouchEvent(e);
    float ax=avgX(e);
    if(pinchX>-1e8f&&e.getActionMasked()==MotionEvent.ACTION_MOVE)panBy(ax-pinchX);
    pinchX=ax;
