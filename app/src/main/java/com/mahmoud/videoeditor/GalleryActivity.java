@@ -92,7 +92,10 @@ public class GalleryActivity extends Activity {
  private void confirm(){
   if(picked.isEmpty())return;
   ArrayList<Uri> out=new ArrayList<>();
-  for(Cell c:cells)if(picked.containsKey(c.id))out.add(c.uri);
+  // The order the person tapped, not the order the grid happens to show them in: a multi-pick is a
+  // sequence, and returning it in grid order silently reshuffles their clips (test
+  // galleryMultiSelectReturnsInOrder: the second tapped came back first).
+  for(Long id:picked.keySet())for(Cell c:cells)if(c.id==id){out.add(c.uri);break;}
   if(out.isEmpty())return;
   returnWith(out);
  }
@@ -113,7 +116,8 @@ public class GalleryActivity extends Activity {
  private void toggle(Cell c){
   if(picked.containsKey(c.id))picked.remove(c.id);
   else picked.put(c.id,0);
-  int k=1;for(Cell x:cells){if(picked.containsKey(x.id))picked.put(x.id,k++);}
+  // Number the badges by when they were picked, so the number on the tile and the place in the file agree.
+  int k=1;for(Long id:new java.util.ArrayList<>(picked.keySet()))picked.put(id,k++);
   for(Cell x:cells)decorate(x);
   updateNext();
  }
