@@ -202,6 +202,10 @@ public class EditorDeviceTest {
    shot("ui_reorder.png");
    final int[] order={-1};
    s.onActivity((MainActivity a)->{order[0]=a.order.size();Assert.assertEquals("order was not changed",2,a.order.size());Assert.assertTrue("the moved part did not become first",a.order.get(0)>300);});
+   // What the export will actually build, read from the app's own list, before any file is written.
+   final long[] firstSeg={-1};final String[] clipOrder={""};
+   s.onActivity((MainActivity a)->{java.util.List<Clips.Seg> sg=a.projectSegs();firstSeg[0]=sg.isEmpty()?-1:sg.get(0).a;Clips.Clip c=a.selClip();clipOrder[0]=c==null?"none":c.order.toString();});
+   Assert.assertTrue("the export's own first piece starts at "+firstSeg[0]+" and the clip's order is "+clipOrder[0]+", so the move never reached the clip",firstSeg[0]>300);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
