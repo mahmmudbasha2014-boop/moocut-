@@ -40,7 +40,9 @@ jobs:
             ./gradlew -Pci installDebug --no-daemon > /tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
             adb push /tmp/long_project.mp4 /sdcard/Android/data/com.mahmoud.videoeditor/cache/long_project.mp4
             adb shell run-as com.mahmoud.videoeditor ls -l cache/long_project.mp4 || echo "LONG FIXTURE NOT IN THE APP CACHE"
-            ./gradlew -Pci connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.mahmoud.videoeditor.EditorDeviceTest#${{ inputs.method }} --no-daemon > /tmp/one.log 2>&1 || echo "TEST RUN FAILED"
+            # leave the app installed: connectedAndroidTest uninstalls it at the end, and the exported
+            # file goes with it. Without this the pull finds an empty cache ("total 0").
+            ./gradlew -Pci connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.mahmoud.videoeditor.EditorDeviceTest#${{ inputs.method }} --no-daemon > /tmp/one.log 2>&1 || echo "TEST RUN FAILED"
             tail -40 /tmp/one.log
             if grep -q "BUILD FAILED" /tmp/one.log; then echo "ONE TEST DID NOT RUN"; exit 1; fi
             adb logcat -d -v brief | grep -a "MOOCUTGATE\|MOOCUTPATH\|MOOCUTEXPORT\|MOOCUTAUDIO" | tail -30
