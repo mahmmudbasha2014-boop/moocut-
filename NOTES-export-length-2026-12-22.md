@@ -53,3 +53,29 @@ export time, and shipping an unverified slower path is worse than keeping the si
 
 **Do not treat any of this as an app defect until a real phone is measured.** If the same 60 s cut
 exports on the Redmi and fails here, the difference is the encoder, not the app.
+
+## Reorder reaches the file (22 Dec, evening)
+
+The reorder defect was not the composition: `moveClip` wrote the new order into the live `order` list only,
+and the export's own clip reload copied the clip's empty `order` back over it. Fixed by saving into the clip
+on the move (`6201a91`).
+
+Proof, read off the file frame by frame with a fixture whose frames carry their own index (`frames15.mp4`,
+six white blocks = frame number, 15 fps, 60 frames):
+
+- plan the app built: `400-4000` then `0-400`
+- what the file plays: `[6..59, 0..5]` — exactly the requested order
+- video track: 60 frames, 4.000 s; audio track 173 AAC frames, 4.017 s
+- run 51088147402 (test `reorderExportedFramesAreInOrder`): green
+
+Two numbers that were wrong before and are worth keeping:
+
+1. **A split between frames loses a frame.** `red_blue.mp4` split at 2100 ms (not on the 15 fps grid) exported
+   59 frames instead of 60 (run 51075114520). `splitHere` now snaps the cut to the nearest frame; the same
+   project exports 60.
+2. **Container duration is not picture duration.** The video was 60 frames all along; reading frames up to the
+   container length (4.017 s, the AAC tail) counts the held last frame twice and invents a 61st. The test now
+   reads the video track's duration from `MediaExtractor`.
+
+The length gate stays at its flat 120 ms; the frame-aware tolerance that was tried for one run was reverted
+once the split snapped, so a real loss still fails.
