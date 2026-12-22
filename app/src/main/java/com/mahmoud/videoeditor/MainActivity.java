@@ -201,7 +201,11 @@ public class MainActivity extends Activity {
  /** Writes the edits of the clip that is open back into the clip list. */
  void saveSelClip(){Clips.Clip c=selClip();if(c==null||duration<=0)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),c.sourceDurationMs);c.inMs=r.startMs;c.outMs=r.endMs;}catch(Exception ignored){}c.splits.clear();c.splits.addAll(splits);c.holes.clear();for(long[] h:holes)c.holes.add(new long[]{h[0],h[1]});c.order.clear();c.order.addAll(order);}
  /** Every piece of the finished video, in order, each with its own file. */
- java.util.List<Clips.Seg> projectSegs(){saveSelClip();java.util.ArrayList<Clips.Seg> out=new java.util.ArrayList<>();for(Clips.Clip c:clips)for(long[] s:c.segments())out.add(new Clips.Seg(c.uri,s[0],s[1],c.vol));return out;}
+ java.util.List<Clips.Seg> projectSegs(){saveSelClip();java.util.ArrayList<Clips.Seg> out=new java.util.ArrayList<>();for(Clips.Clip c:clips)for(long[] s:c.segments())out.add(new Clips.Seg(c.uri,s[0],s[1],c.vol));
+  StringBuilder sb=new StringBuilder();for(Clips.Seg g:out)sb.append(g.a).append('-').append(g.b).append(' ');
+  Clips.Clip sc=selClip();
+  android.util.Log.i("MOOCUTORDER","segs="+out.size()+" ["+sb.toString().trim()+"] liveOrder="+order+" clipOrder="+(sc==null?"none":sc.order.toString())+" splits="+splits);
+  return out;}
  long projectMs(){saveSelClip();return Clips.total(clips);}
  int clipCount(){return clips.size();}
  /** Opens one clip in the editor: its own file, its own trim range, its own cuts. */
