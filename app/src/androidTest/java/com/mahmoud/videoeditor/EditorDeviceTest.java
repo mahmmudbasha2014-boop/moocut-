@@ -445,11 +445,18 @@ public class EditorDeviceTest {
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
    java.util.ArrayList<String> samples=new java.util.ArrayList<>();
+   int shots=0;
    for(int i=0;i<600;i++){
     final String[] st={""};s.onActivity((MainActivity a)->{st[0]=a.statusText();});
     if(samples.isEmpty()||!samples.get(samples.size()-1).equals(st[0]))samples.add(st[0]);
     // A picture of two different moments: a status line can contain a number and still never move.
-    if(st[0].contains("جاري تجهيز")&&(samples.size()==2||samples.size()==12||samples.size()==30))shot("progress_"+samples.size()+".png");
+    // Pictures only once there is something to see: one early in the run and one later, so the two frames
+    // together show the number moving. A shot at 0% proves nothing.
+    if(st[0].contains("جاري تجهيز")&&shots<2){
+     boolean early=st[0].matches(".*[1-9][0-9]?٪.*")||st[0].contains("بدأ من ٠:٠");
+     boolean later=st[0].matches(".*[5-9][0-9]٪.*");
+     if((shots==0&&early)||(shots==1&&later)){shots++;shot("progress_"+shots+".png");}
+    }
     if(st[0].contains("التصدير خلص"))break;
     Thread.sleep(120);
    }
