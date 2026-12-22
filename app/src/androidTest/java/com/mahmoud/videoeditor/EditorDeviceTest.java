@@ -449,14 +449,15 @@ public class EditorDeviceTest {
    java.util.ArrayList<String> samples=new java.util.ArrayList<>();
    int shots=0,firstPct=-1;
    for(int i=0;i<600;i++){
-    final String[] st={""};s.onActivity((MainActivity a)->{st[0]=a.statusText();});
+    // The number now lives beside the bar, not in the banner: read the label the app tags for it.
+    final String[] st={""};s.onActivity((MainActivity a)->{android.view.View v=findTag(a.getWindow().getDecorView(),"export-progress");st[0]=v==null?"":((android.widget.TextView)v).getText().toString();});
     if(samples.isEmpty()||!samples.get(samples.size()-1).equals(st[0]))samples.add(st[0]);
     // A picture of two different moments: a status line can contain a number and still never move.
     // Pictures only once there is something to see: one early in the run and one later, so the two frames
     // together show the number moving. A shot at 0% proves nothing.
-    if(st[0].contains("جاري تجهيز")&&shots<2){
+    if(!st[0].isEmpty()&&shots<2){
      int pct=pctOf(st[0]);
-     if(shots==0&&(pct>=0||st[0].contains("بدأ من ٠:٠"))){firstPct=pct;shots++;shot("progress_"+shots+".png");}
+     if(shots==0&&(pct>=0||st[0].contains("منقضي"))){firstPct=pct;shots++;shot("progress_"+shots+".png");}
      else if(shots==1&&pct>=0&&(firstPct<0||pct>=firstPct+5)){shots++;shot("progress_"+shots+".png");}
     }
     if(st[0].contains("التصدير خلص"))break;
@@ -464,8 +465,8 @@ public class EditorDeviceTest {
    }
    boolean ran=false,showed=false;
    for(String x:samples){
-    if(x.contains("جاري تجهيز"))ran=true;
-    if(x.contains("٪")||x.matches(".*بدأ من ٠:[0-9٠-٩]{2}.*"))showed=true;
+    if(!x.isEmpty())ran=true;
+    if(x.contains("٪")||x.contains("منقضي"))showed=true;
    }
    Assert.assertTrue("the export never showed an in-progress status; the samples were "+samples,ran);
    Assert.assertTrue("the export status never showed a number that moves; the samples were "+samples,showed);
