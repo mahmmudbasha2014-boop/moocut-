@@ -236,7 +236,9 @@ public class EditorDeviceTest {
   * wearing a different shape. */
  private static int frameIndexOf(android.graphics.Bitmap f){
   int bits=0;
-  for(int k=0;k<6;k++){int px=f.getPixel(10+k*40+16,26);int r=(px>>16)&255,g=(px>>8)&255,b=px&255;if(r>200&&g>200&&b>200)bits|=1<<k;}
+  // The export scales the frame (the default preset is 720p), so the blocks are found by ratio, not by pixel.
+  float sx=f.getWidth()/320f,sy=f.getHeight()/240f;
+  for(int k=0;k<6;k++){int px=f.getPixel(Math.min(f.getWidth()-1,(int)((10+k*40+16)*sx)),Math.min(f.getHeight()-1,(int)(26*sy)));int r=(px>>16)&255,g=(px>>8)&255,b=px&255;if(r>200&&g>200&&b>200)bits|=1<<k;}
   return bits;
  }
 
