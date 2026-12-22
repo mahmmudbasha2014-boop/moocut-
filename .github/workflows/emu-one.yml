@@ -5,6 +5,14 @@ on:
       method:
         description: 'EditorDeviceTest method name'
         required: true
+      size:
+        description: 'fixture size, e.g. 320x240 or 1920x1080'
+        required: false
+        default: '320x240'
+      bitrate:
+        description: 'fixture bitrate'
+        required: false
+        default: '400k' 
 permissions:
   contents: read
 jobs:
@@ -36,7 +44,8 @@ jobs:
             adb logcat -c
             # a real length: five and a half minutes of 320x240 video, generated here, pushed into the
             # app's own cache so the test can open it without any storage permission
-            ffmpeg -v error -y -f lavfi -i testsrc2=duration=330:size=320x240:rate=15 -pix_fmt yuv420p -c:v libx264 -preset ultrafast /tmp/long_project.mp4
+            ffmpeg -v error -y -f lavfi -i testsrc2=duration=330:size=${{ inputs.size }}:rate=15 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v ${{ inputs.bitrate }} /tmp/long_project.mp4
+            ls -l /tmp/long_project.mp4
             ./gradlew -Pci installDebug --no-daemon > /tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
             adb push /tmp/long_project.mp4 /sdcard/Android/data/com.mahmoud.videoeditor/cache/long_project.mp4
             adb shell run-as com.mahmoud.videoeditor ls -l cache/long_project.mp4 || echo "LONG FIXTURE NOT IN THE APP CACHE"
