@@ -51,5 +51,6 @@ jobs:
           name: keyframes
           path: |
             result-home.txt
+            export-attempt.png
             /tmp/kf_*.png
             /tmp/out-keys.mp4

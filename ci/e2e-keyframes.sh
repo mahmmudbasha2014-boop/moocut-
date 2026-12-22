@@ -27,8 +27,15 @@ echo "black base [$VID]" >> result-home.txt
 # title from 0 to 6 s, and the keyframe path on: y 0.60 -> -0.30, scale 0.65 -> 1.35, alpha 0 -> 1 -> 0.25
 adb shell "am start -a android.intent.action.VIEW -d 'content://media/external/video/media/$VID' -t video/mp4 --es mt_demo_title 'كين فريمز' --ei mt_demo_title_end 6000 --es mt_key_title 1 --grant-read-uri-permission -n com.mahmoud.videoeditor/.MainActivity" >> result-home.txt 2>&1
 sleep 20
-exportNow /tmp/out-keys.mp4
-adb logcat -d -v brief 2>/dev/null | grep -aE "MOOCUTKEYS|ExportException|E/Transformer" | tail -20 >> result-home.txt
+# exportNow exits the script on its own harnessFail, so it runs in a subshell: the log and the screen
+# of the failed attempt are what tell an app refusal apart from a harness that lost the button.
+( exportNow /tmp/out-keys.mp4 ); export_rc=$?
+adb exec-out screencap -p > export-attempt.png 2>/dev/null
+adb logcat -d -v brief 2>/dev/null | grep -aE "MOOCUTKEYS|MOOCUTPATH|ExportException|E/Transformer|AndroidRuntime" | tail -40 >> result-home.txt
+if [ "$export_rc" != "0" ]; then
+  echo "export did not start (exit $export_rc); the log and export-attempt.png say why" >> result-home.txt
+  harnessFail "export did not start (exit $export_rc)"
+fi
 
 frameAt() { ffmpeg -v error -y -ss "$2" -i "$1" -frames:v 1 "/tmp/kf_$3.png" 2>>result-home.txt; }
 frameAt /tmp/out-keys.mp4 0.2 k02
