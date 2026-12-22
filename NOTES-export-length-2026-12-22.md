@@ -91,3 +91,21 @@ once the split snapped, so a real loss still fails.
 
 The wait in the device tests now scales with the project (`exportWaitTicks`: four 500 ms ticks per second of
 timeline, minimum 100 s), because a fixed 100 s wait called a working export unfinished.
+
+## End to end, the way a person uses it (22 Dec, night)
+
+Three different clips (4 + 3 + 4 = 11 s), a one second cut on the first clip, a 3x zoom on the timeline, an
+export, and the exported file opened with MediaPlayer on the device (run 51139496357, green):
+
+- video: h264 1280x720, 195 frames, **10.000 s**; audio aac 10.008 s (AAC padding)
+- requested 11 - 1 = 10 s, so 0.0% off
+- the test fails if the file does not open for playback, so "it plays" is asserted, not assumed
+
+## The export screen
+
+- The percentage and the elapsed time sit beside the bar, not only in the banner: the banner can be clipped by
+  the status bar, and it was (20:00 screenshots).
+- Each line of that label starts with an Arabic word (`النسبة ٧٦٪` / `منقضي ٢:٠٣`). A line that starts with
+  digits and symbols gets its parts reordered by the text direction, and "منقضي" appeared in front of the
+  percentage on screen.
+- Two screenshots of one export (2% then 76%, 0:00 then 2:03) prove the number moves, not just that it exists.
