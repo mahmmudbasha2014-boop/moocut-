@@ -505,8 +505,11 @@ public class EditorDeviceTest {
    Thread.sleep(3000);
    MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
    long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
-   final long endSec=Math.max(20,(srcMs-10000)/1000);
-   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText(String.valueOf(endSec));});
+   // Same clamp as above: a 14 s fixture cannot give a 20 s window, and a refused window says nothing
+   // about the speed path.
+   final long endSec=Math.max(2,(srcMs-10000)/1000);
+   final long startSec=Math.min(10,Math.max(0,endSec-2));
+   s.onActivity((MainActivity a)->{a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
