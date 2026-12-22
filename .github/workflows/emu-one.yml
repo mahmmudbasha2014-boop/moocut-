@@ -47,6 +47,8 @@ jobs:
             ffmpeg -v error -y -f lavfi -i testsrc2=duration=330:size=${{ inputs.size }}:rate=15 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v ${{ inputs.bitrate }} /tmp/long_project.mp4
             ls -l /tmp/long_project.mp4
             ./gradlew -Pci installDebug --no-daemon > /tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
+            adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO || true
+            adb shell pm grant com.mahmoud.videoeditor android.permission.READ_EXTERNAL_STORAGE || true
             adb push /tmp/long_project.mp4 /sdcard/Download/long_project.mp4
             adb shell content call --uri content://media/external --method scan_volume --arg external_primary >/dev/null 2>&1 || true
             sleep 5
