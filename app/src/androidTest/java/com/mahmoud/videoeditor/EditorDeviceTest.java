@@ -282,6 +282,7 @@ public class EditorDeviceTest {
    for(int f:got)if(!seen.add(f))twice.add(f);
    Assert.assertTrue("frames that play more than once: "+twice+" (file plays "+got+")",twice.isEmpty());
   }
+ }
 
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
