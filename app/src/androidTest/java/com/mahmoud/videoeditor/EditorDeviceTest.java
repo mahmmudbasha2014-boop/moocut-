@@ -111,7 +111,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   if(!ready){final String[] st={""};s.onActivity((MainActivity a)->{st[0]=a.statusText();});Assert.fail("export did not finish (app said: "+st[0]+")");}
    final String[] st={""};s.onActivity((MainActivity a)->{android.view.View sv=findText(a.getWindow().getDecorView(),"حجم الملف");st[0]=sv==null?"":((android.widget.TextView)sv).getText().toString();});
    Assert.assertTrue("status must show the real file size: "+st[0],st[0].contains("مدة الملف الناتج")&&(st[0].contains(" MB")||st[0].contains(" KB")));
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
@@ -451,8 +451,11 @@ public class EditorDeviceTest {
    // cut the first ten seconds and the last ten
    MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
    long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
-   final long endSec=Math.max(20,(srcMs-10000)/1000);
-   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText(String.valueOf(endSec));});
+   // The window has to stay inside the clip: asking for 20 s of a 14 s fixture is refused by the trim
+   // gate and proves nothing about speed. A short fixture now gets a short cut instead of a bad request.
+   final long endSec=Math.max(2,(srcMs-10000)/1000);
+   final long startSec=Math.min(10,Math.max(0,endSec-2));
+   s.onActivity((MainActivity a)->{a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
    // move the playhead into the clip, split, and delete the middle part
    final int[] geo=new int[4];
@@ -510,9 +513,9 @@ public class EditorDeviceTest {
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
-   long expect=((endSec*1000)-10000)/2;
+   long expect=((endSec-startSec)*1000)/2;
    long tolerance=Math.max(500,expect/100);
-   Assert.assertTrue("cut 10 s to "+endSec+" s at 2x should be about "+expect+" ms, got "+got+" ms",Math.abs(got-expect)<=tolerance);
+   Assert.assertTrue("cut "+startSec+" s to "+endSec+" s at 2x should be about "+expect+" ms, got "+got+" ms",Math.abs(got-expect)<=tolerance);
   }
  }
 
