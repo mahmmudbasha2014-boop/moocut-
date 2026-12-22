@@ -229,6 +229,60 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** Each frame of frames15.mp4 carries its own index in six white blocks, so the exported file can be read
+  * frame by frame: which frames it plays, in which order, how many, and whether any frame plays twice.
+  * The order alone is not enough - a file with the right order and a repeated frame is the same defect
+  * wearing a different shape. */
+ private static int frameIndexOf(android.graphics.Bitmap f){
+  int bits=0;
+  for(int k=0;k<6;k++){int px=f.getPixel(10+k*40+16,26);int r=(px>>16)&255,g=(px>>8)&255,b=px&255;if(r>200&&g>200&&b>200)bits|=1<<k;}
+  return bits;
+ }
+
+ @Test public void reorderExportedFramesAreInOrder() throws Exception {
+  final File in=stage("frames15.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"frames_out.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   final int[] geo=new int[4];
+   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+   float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
+   long t1=android.os.SystemClock.uptimeMillis();
+   android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
+   dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
+   for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-90f*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
+   android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-90f,py,0);
+   up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
+   Thread.sleep(700);
+   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"✂  قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
+   Thread.sleep(700);
+   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"قدّم الجزء ▶");Assert.assertNotNull("move forward button",b);b.performClick();});
+   Thread.sleep(700);
+   // The pieces the export will build, straight from the app, in milliseconds.
+   final String[] plan={""};
+   s.onActivity((MainActivity a)->{StringBuilder b=new StringBuilder();for(Clips.Seg sg:a.projectSegs())b.append(sg.a).append('-').append(sg.b).append(' ');plan[0]=b.toString().trim();});
+   exportTo(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long dur=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+   java.util.ArrayList<Integer> got=new java.util.ArrayList<>();
+   for(int i=0;i*1000/15<dur;i++){android.graphics.Bitmap f=r.getFrameAtTime(i*1000000L/15+30000,MediaMetadataRetriever.OPTION_CLOSEST);if(f==null)break;got.add(frameIndexOf(f));f.recycle();}
+   r.release();
+   // What the plan means in frames: 15 frames a second, so ms/66.67.
+   java.util.ArrayList<Integer> want=new java.util.ArrayList<>();
+   for(String piece:plan[0].split(" ")){if(piece.isEmpty())continue;String[] ab=piece.split("-");int from=Math.round(Long.parseLong(ab[0])*15f/1000f),to=Math.round(Long.parseLong(ab[1])*15f/1000f);for(int f=from;f<to;f++)want.add(f);}
+   Assert.assertEquals("the plan was "+plan[0]+" but the file plays "+got,want,got);
+   java.util.HashSet<Integer> seen=new java.util.HashSet<>();java.util.ArrayList<Integer> twice=new java.util.ArrayList<>();
+   for(int f:got)if(!seen.add(f))twice.add(f);
+   Assert.assertTrue("frames that play more than once: "+twice+" (file plays "+got+")",twice.isEmpty());
+  }
+
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
