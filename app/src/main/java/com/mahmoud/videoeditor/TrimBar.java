@@ -277,7 +277,15 @@ public class TrimBar extends View {
     if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
     lastX=ex;
     if(Math.min(ds,de)<=24*d){dragging=ds<=de?1:2;return true;}
-    scrubbing=true;return true;}
+    scrubbing=true;
+    /* A touch on the strip puts the playhead where the finger is. Without this the head only ever moved by
+       the distance of a drag, measured from wherever it already was: a tap at 3 s left it at 0, and a 90 px
+       drag from the middle landed at 400 ms instead of 2400 (device runs, 22 Dec). */
+    playMs=Math.max(0,Math.min(duration,ms(ex)));
+    lastX=ex;
+    invalidate();
+    if(scrub!=null)scrub.onScrub(playMs);
+    return true;}
    case MotionEvent.ACTION_MOVE:{
     if(laneDrag>=0){VideoLanes.Lane lane=lanes.get(laneDrag);
       long q=LaneGap.clampStart(laneDragStart+(long)((ex-laneDragX)/ppm()),laneBaseMs,lane.lenMs);
