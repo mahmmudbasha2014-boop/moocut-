@@ -301,6 +301,56 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** One gesture on the timeline strip: press at (px,py), move by dx over 20 steps, release. dx=0 is a tap. */
+ private void gestureOnBar(ActivityScenario<MainActivity> s,float px,float py,float dx) throws Exception {
+  android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+  long t1=android.os.SystemClock.uptimeMillis();
+  android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
+  dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
+  for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px+dx*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
+  android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px+dx,py,0);
+  up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
+  Thread.sleep(600);
+ }
+
+ /** The strip's geometry on screen, and the editor open on the given file. */
+ private int[] openEditorAndMeasureBar(ActivityScenario<MainActivity> s,File in) throws Exception {
+  Thread.sleep(1500);
+  s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+  final android.view.View[] exp={null};
+  for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+  Assert.assertNotNull("editor did not open",exp[0]);
+  Thread.sleep(2500);
+  final int[] geo=new int[4];
+  s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+  return geo;
+ }
+
+ /** A touch on the strip has to put the playhead where the finger is. It used to move only by the distance
+  *  of a drag, measured from wherever the head already was, so a tap at three seconds left it at zero. */
+ @Test public void aTouchMovesThePlayheadToTheFinger() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   int[] geo=openEditorAndMeasureBar(s,in);
+   gestureOnBar(s,geo[0]+geo[2]*0.75f,geo[1]+geo[3]/2f,0f);
+   final long[] head={-1};s.onActivity((MainActivity a)->{head[0]=a.lastHeadMs;});
+   Assert.assertTrue("a touch at 75% of a 4 s clip must put the playhead near 3000 ms, it is at "+head[0],head[0]>2600&&head[0]<3400);
+  }
+ }
+
+ /** Dragging after a touch moves the head by the drag distance from the touch point, not from zero. */
+ @Test public void aDragMovesThePlayheadFromTheTouchPoint() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   int[] geo=openEditorAndMeasureBar(s,in);
+   // Press at the middle (2000 ms of 4 s) and drag 10% of the strip to the left: the head should gain 400 ms.
+   gestureOnBar(s,geo[0]+geo[2]*0.5f,geo[1]+geo[3]/2f,-geo[2]*0.1f);
+   final long[] head={-1};s.onActivity((MainActivity a)->{head[0]=a.lastHeadMs;});
+   Assert.assertTrue("pressing at the middle then dragging 10% left should put the head near 2400 ms, it is at "+head[0],head[0]>1900&&head[0]<2900);
+  }
+ }
+
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.

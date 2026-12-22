@@ -260,6 +260,9 @@ public class TrimBar extends View {
   if(titleA>=0&&titleB>titleA){float tx0=x(Math.max(0,titleA)),tx1=x(Math.min(duration,titleB));rf.set(tx0,tTop+2*d,Math.max(tx1,tx0+22*d),tBot-2*d);p.setColor(0xff7c3aed);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);c.drawText("نص",tx0+6*d,tBot-8*d,p);}
   baseDirty=false;
  }
+ /** How close a touch has to be to a trim handle to grab it instead of moving the playhead. A finger that
+   lands on a handle must never make the playhead jump to the end of the strip. */
+ static final int HANDLE_TOUCH_DP = 24;
  @Override public boolean onTouchEvent(MotionEvent e){
   if(duration<=0||!isEnabled())return false;
   float ex=e.getX();
@@ -276,7 +279,7 @@ public class TrimBar extends View {
     float ds=Math.abs(ex-(x(startMs)-7*d)),de=Math.abs(ex-(x(endMs)+7*d));
     if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
     lastX=ex;
-    if(Math.min(ds,de)<=24*d){dragging=ds<=de?1:2;return true;}
+    if(Math.min(ds,de)<=HANDLE_TOUCH_DP*d){dragging=ds<=de?1:2;return true;}
     scrubbing=true;
     /* A touch on the strip puts the playhead where the finger is. Without this the head only ever moved by
        the distance of a drag, measured from wherever it already was: a tap at 3 s left it at 0, and a 90 px
