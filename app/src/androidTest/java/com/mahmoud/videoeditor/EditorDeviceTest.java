@@ -20,6 +20,15 @@ import org.junit.runner.RunWith;
 /** Runs on a real Android runtime (CI emulator). Uses bundled fixtures only. */
 @RunWith(AndroidJUnit4.class)
 public class EditorDeviceTest {
+ /** Every test starts with no saved projects. The app process is shared between tests, and a project
+  *  saved by one test was restored into the next one's editor: an export was refused with "check the
+  *  time" in a test that never touched the trim, because the trim came from the previous test. */
+ @org.junit.Before public void clearSavedProjects() {
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  File d=new File(ctx.getFilesDir(),"projects");
+  File[] all=d.listFiles();
+  if(all!=null)for(File f:all)f.delete();
+ }
  private File stage(String name) throws IOException {
   Context test=InstrumentationRegistry.getInstrumentation().getContext();
   Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
