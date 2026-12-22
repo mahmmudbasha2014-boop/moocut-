@@ -197,6 +197,9 @@ public class EditorDeviceTest {
    Assert.assertTrue("playhead did not move off the start ("+head[0]+")",head[0]>300&&head[0]<3600);
    s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"✂  قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
    Thread.sleep(700);
+   // The playhead can land exactly on the split, where the earlier piece owns it and there is nothing to move
+   // forward. Put it inside the second piece first, so the move always has somewhere to go.
+   gestureOnBar(s,geo[0]+geo[2]*0.85f,geo[1]+geo[3]/2f,0f);
    s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"قدّم الجزء ▶");Assert.assertNotNull("move forward button",b);b.performClick();});
    Thread.sleep(700);
    shot("ui_reorder.png");
@@ -431,27 +434,30 @@ public class EditorDeviceTest {
  /** While an export runs the status has to move: a percentage, or at least the elapsed time. A message that
   *  never changes reads as a frozen app even when the export is fine. */
  @Test public void exportShowsProgressAndTime() throws Exception {
-  final File in=stage("h264_aac.mp4");
+  final File a1=stage("h264_aac.mp4"),b1=stage("green_bg.mp4"),c1=stage("red_blue.mp4");
+  final java.util.ArrayList<Uri> many=new java.util.ArrayList<>();many.add(Uri.fromFile(a1));many.add(Uri.fromFile(b1));many.add(Uri.fromFile(c1));
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"progress.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   // Three clips, so the export runs long enough to be watched: a single 4 s clip can finish between samples.
+   pickClips(s,many);
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
-   final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
-   Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2500);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
-   boolean moving=false;
-   String seen="";
-   for(int i=0;i<60&&!moving;i++){
-    Thread.sleep(300);
+   java.util.ArrayList<String> samples=new java.util.ArrayList<>();
+   for(int i=0;i<600;i++){
     final String[] st={""};s.onActivity((MainActivity a)->{st[0]=a.statusText();});
-    seen=st[0];
-    moving=seen.contains("٪")||seen.contains("بدأ من ٠:")||seen.matches(".*٠:٠[1-9].*")||seen.matches(".*٠:[1-5].*");
+    if(samples.isEmpty()||!samples.get(samples.size()-1).equals(st[0]))samples.add(st[0]);
+    if(st[0].contains("التصدير خلص"))break;
+    Thread.sleep(120);
    }
-   Assert.assertTrue("the export status must show progress or elapsed time, it said: "+seen,moving);
+   boolean ran=false,showed=false;
+   for(String x:samples){
+    if(x.contains("جاري تجهيز"))ran=true;
+    if(x.contains("٪")||x.matches(".*بدأ من ٠:[0-9٠-٩]{2}.*"))showed=true;
+   }
+   Assert.assertTrue("the export never showed an in-progress status; the samples were "+samples,ran);
+   Assert.assertTrue("the export status never showed a number that moves; the samples were "+samples,showed);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+30000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
