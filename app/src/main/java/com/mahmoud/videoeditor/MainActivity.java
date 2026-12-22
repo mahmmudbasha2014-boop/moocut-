@@ -1201,7 +1201,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
     @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;lastExportError="onError "+ex.errorCode+" "+ex.getMessage();android.util.Log.e("MOOCUTEXPORT","code="+ex.errorCode+" msg="+ex.getMessage(),ex.getCause()!=null?ex.getCause():ex);cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
    }).build();
-   lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);status.setText("جاري تجهيز الفيديو… سيب الشاشة مفتوحة لحد ما يخلص.");
+   lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);exportStartedMs=System.currentTimeMillis();status.setText("جاري تجهيز الفيديو… بدأ من ٠:٠٠");
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
    int rot=rotSpin.getSelectedItemPosition();if(rot>0)effects.add(new androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees(rot*90f).build());
    float[] ratios={0,9f/16f,1f,16f/9f};int ri=ratioSpin.getSelectedItemPosition();int fitMode=fitPos==1?androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT:androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP;if(ri>0)effects.add(androidx.media3.effect.Presentation.createForAspectRatio(ratios[ri],fitMode));
@@ -1640,7 +1640,21 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    transformer.start(new Composition.Builder(sq).setEffects(new Effects(ca,withFrameDrop(ce))).build(),out2.getAbsolutePath());handler.post(progressTick);
   }catch(Exception e){lastExportError="pass2 "+e;cancelExport();status.setText("تعذر تطبيق السرعة. جرّب من غير كابشن.");}
  }
- private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
+ private long exportStartedMs=0;
+/** Elapsed export time as m:ss, in the digits the app uses everywhere else. */
+private String exportElapsed(){long e=Math.max(0,System.currentTimeMillis()-exportStartedMs);return TrimBar.ar((e/60000)+":"+String.format(java.util.Locale.US,"%02d",(e/1000)%60));}
+/* The person watching an export needs a number that moves: the percentage when the transformer reports one,
+   and the elapsed time always. A message that never changes reads as a frozen app even when the export is
+   running fine (an eight minute export on the emulator takes over sixteen). */
+private final Runnable progressTick=new Runnable(){public void run(){
+  if(!exporting||transformer==null)return;
+  ProgressHolder p=new ProgressHolder();
+  int s=transformer.getProgress(p);
+  boolean known=s==Transformer.PROGRESS_STATE_AVAILABLE;
+  progress.setIndeterminate(!known);
+  if(known){progress.setProgress(p.progress);status.setText("جاري تجهيز الفيديو… "+TrimBar.ar(String.valueOf(p.progress))+"٪ · "+exportElapsed());}
+  else status.setText("جاري تجهيز الفيديو… بدأ من "+exportElapsed());
+  handler.postDelayed(this,400);}};
  private void discardOutput(){if(save.getVisibility()!=View.GONE)save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}
  private void cancelExport(){clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}boolean wasCombining=combining;combining=false;if(transformer!=null)transformer.cancel();transformer=null;exporting=false;handler.removeCallbacks(progressTick);discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(source!=null);status.setText(wasCombining?"تم إلغاء فتح المقاطع. مفيش مشروع جديد اتفتح.":"تم إلغاء التصدير. الفيديو الأصلي زي ما هو.");}
  private void showLicenses(){

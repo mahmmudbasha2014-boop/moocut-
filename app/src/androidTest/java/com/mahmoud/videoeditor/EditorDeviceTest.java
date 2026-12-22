@@ -427,6 +427,38 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** While an export runs the status has to move: a percentage, or at least the elapsed time. A message that
+  *  never changes reads as a frozen app even when the export is fine. */
+ @Test public void exportShowsProgressAndTime() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"progress.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
+   boolean moving=false;
+   String seen="";
+   for(int i=0;i<60&&!moving;i++){
+    Thread.sleep(300);
+    final String[] st={""};s.onActivity((MainActivity a)->{st[0]=a.statusText();});
+    seen=st[0];
+    moving=seen.contains("٪")||seen.contains("بدأ من ٠:")||seen.matches(".*٠:٠[1-9].*")||seen.matches(".*٠:[1-5].*");
+   }
+   Assert.assertTrue("the export status must show progress or elapsed time, it said: "+seen,moving);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+30000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Assert.assertTrue("the export never produced a file",out.length()>2000);
+  }
+ }
+
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
