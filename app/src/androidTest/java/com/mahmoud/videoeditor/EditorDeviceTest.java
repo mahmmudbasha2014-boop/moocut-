@@ -355,6 +355,68 @@ public class EditorDeviceTest {
   }
  }
 
+ /** A music file shorter than the video must not shorten the export: a composition is as long as its
+  *  shortest sequence, so a 1.166 s track used to cut a 7 s video down to 1.166 s (and to 0.580 s at 2x). */
+ @Test public void shortMusicDoesNotShortenTheExport() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File music=stage("music.m4a");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"shortmusic.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{a.onActivityResult(13,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(music)));});
+   Thread.sleep(1500);
+   exportTo(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+   long src=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   Assert.assertTrue("the exported file is "+got+" ms; a short music track must not shorten the video",got>5000);
+  }
+ }
+
+ /** Cutting the clip must give a file as long as the cut, not as long as the source. */
+ @Test public void cutFourSecondsFromSevenExportsFour() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"cut47.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{a.start.setText("3");a.end.setText("7");});
+   Thread.sleep(800);
+   exportTo(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   Assert.assertTrue("cut 3..7 of a 7 s clip exported "+got+" ms, expected about 4000",Math.abs(got-4000)<400);
+  }
+ }
+
+ /** Presses the app's own export buttons and saves the finished file to the given path. */
+ private void exportTo(ActivityScenario<MainActivity> s,final File out) throws Exception {
+  s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+  Thread.sleep(600);
+  s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+  boolean ready=false;
+  for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+  final String[] said={""};
+  s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();});
+  Assert.assertTrue("export did not finish (app said: "+said[0]+")",ready);
+  s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+  long deadline=System.currentTimeMillis()+25000;
+  while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+  Thread.sleep(1200);
+  Assert.assertTrue("saved file is empty",out.length()>2000);
+ }
+
  /** A cut edit must be saved as a project and come back when the project is reopened. */
  @Test public void projectSavesAndReopens() throws Exception {
   final File in=stage("red_blue.mp4");

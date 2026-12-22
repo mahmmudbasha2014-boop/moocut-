@@ -1290,7 +1290,22 @@ public class MainActivity extends Activity {
       }
       MediaItem mi2=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(musicLen).build()).build();
       mitems.add(new EditedMediaItem.Builder(mi2).setRemoveVideo(true).setEffects(new Effects(mau,new java.util.ArrayList<>())).build());
-      android.util.Log.i("MOOCUTAUDIO","music start="+mStart+" len="+musicLen+" items="+mitems.size());
+      /* A composition is as long as its SHORTEST sequence, so a music file shorter than the timeline used
+         to cut the whole export: a 4 s cut with a 1.166 s track came out 0.580 s at 2x (run 50998033001,
+         MOOCUTAUDIO music len=1166 against compositionMs=4000). The track is repeated until it covers the
+         timeline. A track longer than the timeline is already cut at the timeline end above (musicLen is
+         min(md, totalMs-mStart)), and that side must stay cut, not stretched. */
+      long filled=mStart+musicLen;
+      int guard=0;
+      while(filled<totalMs-50&&md>100&&guard<64){
+        long take=Math.min(md,totalMs-filled);
+        if(take<50)break;
+        MediaItem rep=new MediaItem.Builder().setUri(music).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(take).build()).build();
+        mitems.add(new EditedMediaItem.Builder(rep).setRemoveVideo(true).setEffects(new Effects(mau,new java.util.ArrayList<>())).build());
+        filled+=take;
+        guard++;
+      }
+      android.util.Log.i("MOOCUTAUDIO","music start="+mStart+" len="+musicLen+" md="+md+" filled="+filled+" totalMs="+totalMs+" items="+mitems.size());
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(mitems).build());}
      for(int li:VideoLanes.exportOrder(lanes)){seqs.add(overlayLane(lanes.get(li),r.startMs));}
      android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size());
