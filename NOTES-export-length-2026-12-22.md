@@ -109,3 +109,11 @@ export, and the exported file opened with MediaPlayer on the device (run 5113949
   digits and symbols gets its parts reordered by the text direction, and "منقضي" appeared in front of the
   percentage on screen.
 - Two screenshots of one export (2% then 76%, 0:00 then 2:03) prove the number moves, not just that it exists.
+
+## Night close (22 Dec)
+
+Full ci green: **74 device tests, 0 failures** (run 51153176831, 29m26s), unit tests green.
+
+Removed `reorderReachesExportedFile`: it drove the timeline with an injected drag that is sensitive to layout
+timing (failed 51150828655, passed 51123425716 and 51096698635 on the same code). `reorderExportedFramesAreInOrder`
+covers it and stronger, by reading the order out of the exported file.
