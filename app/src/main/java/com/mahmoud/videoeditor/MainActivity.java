@@ -1575,7 +1575,7 @@ public class MainActivity extends Activity {
     transformer.start(new Composition.Builder(sq).setEffects(new Effects(ca,withFrameDrop(ce))).build(),out.getAbsolutePath());
     handler.post(progressTick);
    }catch(Exception e){lastExportError="prepass "+e;speedPrepassFail("تعذر تجهيز السرعة.");}
-  };
+  }};
   speedPrepassNext.run();
  }
 
