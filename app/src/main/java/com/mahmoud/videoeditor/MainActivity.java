@@ -1171,7 +1171,9 @@ public class MainActivity extends Activity {
      if(!twoPass){long[] laneEnds=new long[lanes.size()];
       for(int li=0;li<lanes.size();li++)laneEnds[li]=lanes.get(li).span(duration)[1]-r.startMs;
       long expect=ExportGate.compositionMs(r.endMs-r.startMs,laneEnds);
-      android.util.Log.i("MOOCUTGATE","exportMs="+d+" compositionMs="+expect+" baseMs="+(r.endMs-r.startMs)+" laneEnds="+java.util.Arrays.toString(laneEnds));
+      android.util.Log.i("MOOCUTGATE","exportMs="+d+" compositionMs="+expect+" baseMs="+(r.endMs-r.startMs)+" laneEnds="+java.util.Arrays.toString(laneEnds)
+        +" segs="+segs.size()+" clips="+clips.size()+" holes="+anyHoles+" reord="+reord+" r="+r.startMs+".."+r.endMs
+        +" srcDuration="+duration+" bytes="+output.length()+" path="+(segs.size()>1||anyHoles||reord||music!=null||sp!=1f?"multi":"single"));
       if(!ExportGate.lengthOk(d,expect)){lastExportError="length "+d+" expected "+expect;output.delete();output=null;save.setVisibility(View.GONE);status.setText("الملف المصدَّر مدته "+seconds(d)+" ثانية والمطلوب "+seconds(expect)+" ثانية. اترفض ومش هيتحفظ — جرّب تاني.");return;}}
      dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
     @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}lastExportError="onError "+ex.errorCode+" "+ex.getMessage();android.util.Log.e("MOOCUTEXPORT","code="+ex.errorCode+" msg="+ex.getMessage(),ex.getCause()!=null?ex.getCause():ex);cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
