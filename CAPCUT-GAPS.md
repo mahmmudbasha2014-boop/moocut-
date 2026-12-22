@@ -57,7 +57,7 @@ Legend: `[x]` done and proven by a test · `[~]` partly there, with the exact li
 22. **[ ] G22 — Voice effects.**
 23. **[ ] G23 — Built-in sound effects.**
 24. **[ ] G24 — Text animation presets.**
-25. **[ ] G25 — Keyframes** for mask, text and colour.
+25. **[~] G25 — Keyframes** for mask, text and colour. The arithmetic is in `Keyframes.java` with `Ease.LINEAR` and `Ease.IN_OUT` (smoothstep), 23 checks green by `ci/keyframes-test.sh`. Not wired to any control or to the export yet: no keyframe button on screen, and nothing reads the value at export time.
 26. **[ ] G26 — Caption styling parity**: karaoke word-by-word, outline/box presets, per-word emphasis.
 27. **[ ] G27 — Export presets per platform** (TikTok/Shorts/Reels sizes and bitrates).
 28. **[ ] G28 — Cover/thumbnail pick.**
