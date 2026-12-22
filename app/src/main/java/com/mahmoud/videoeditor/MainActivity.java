@@ -1165,6 +1165,7 @@ public class MainActivity extends Activity {
   try{
    MediaItem item=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(r.startMs).setEndPositionMs(r.endMs).build()).build();
    Transformer.Builder tb=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
+   try{tb.experimentalSetTrimOptimizationEnabled(false);}catch(Exception ignored){}
    int[] bitrates={0,12000000,8000000,4000000};
    int wanted=bitrates[Math.max(0,Math.min(3,qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition()))];
    // Two-pass exports encode twice; pass 1 keeps a high bitrate so the final file does not inherit the loss.
@@ -1211,12 +1212,10 @@ public class MainActivity extends Activity {
       speed effect fails the same way, which is why it was dropped on 6 Dec. So the speed is applied
       BEFORE the composition: every segment is exported on its own at the chosen speed, checked, and
       only then composed, with no speed effect left in the final timeline. */
-   /* OFF for now: the pre-pass was built and measured (run 51047792325) and its FIRST segment, a 40 s
-      cut at 2x, stopped the encoder with 7002 on the emulator. A single item with the speed effect fails
-      there just like the composition-wide one, so the structure is not the cause: the speed effect
-      itself cannot run that long on the emulator's software GL/encoder. The path stays in the code,
-      switched off, until a real phone says whether 7002 happens there at all.
-   if(!speedPrepassDone&&userSp!=1f&&!twoPass){startSpeedPrepass(userSp);return;} */
+   /* The speed effect retimes every frame, so a passthrough or a trim-only optimisation can never carry
+      it: the file would keep the old timestamps. The re-encode is forced here and trim optimisation is
+      switched off explicitly, so 7002 cannot be a "copy path" failure. */
+   if(!speedPrepassDone&&userSp!=1f&&!twoPass){startSpeedPrepass(userSp);return;}
    androidx.media3.common.audio.SpeedProvider prov=null;
    if(sp!=1f){
     prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
@@ -1559,6 +1558,7 @@ public class MainActivity extends Activity {
     java.util.List<androidx.media3.transformer.EditedMediaItemSequence> sq=new java.util.ArrayList<>();
     sq.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(em).build());
     Transformer.Builder tb=new Transformer.Builder(MainActivity.this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
+    try{tb.experimentalSetTrimOptimizationEnabled(false);}catch(Exception ignored){}
     try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(MainActivity.this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(12000000).build()).build());}catch(Exception ignored){}
     tb.addListener(new Transformer.Listener(){
      @Override public void onCompleted(Composition c,ExportResult r){
