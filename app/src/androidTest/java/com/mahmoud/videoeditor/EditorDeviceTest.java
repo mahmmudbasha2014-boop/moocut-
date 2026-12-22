@@ -407,6 +407,26 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** Tapping a clip in the list opens that clip. The row has had a click listener since the panel was
+  *  written, but nothing tested it: the panel test only looked at the summary text. */
+ @Test public void tappingAClipInTheListOpensIt() throws Exception {
+  final File a=stage("h264_aac.mp4"),b=stage("green_bg.mp4"),c=stage("red_blue.mp4");
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));uris.add(Uri.fromFile(c));
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   openClipsTool(s);
+   final int[] rows={-1};s.onActivity((MainActivity x)->{rows[0]=x.clipsBox==null?-1:x.clipsBox.getChildCount();});
+   Assert.assertEquals("three clips should make three rows",3,rows[0]);
+   s.onActivity((MainActivity x)->{x.clipsBox.getChildAt(1).performClick();});
+   Thread.sleep(2000);
+   final int[] sel={-1};final long[] dur={0};
+   s.onActivity((MainActivity x)->{sel[0]=x.clipSel;dur[0]=x.totalDurationMs();});
+   Assert.assertEquals("tapping the second row must open the second clip",1,sel[0]);
+   Assert.assertEquals("the open clip is the 3 s one",3000,dur[0],700);
+  }
+ }
+
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
