@@ -477,6 +477,51 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** The whole thing, the way a person uses it: three different clips, a cut, a zoom on the timeline, an
+  *  export, and then the exported file opened on the device. The file playing is the only proof that counts. */
+ @Test public void endToEndProjectExportsAPlayableFile() throws Exception {
+  final File a1=stage("h264_aac.mp4"),b1=stage("green_bg.mp4"),c1=stage("red_blue.mp4");
+  final java.util.ArrayList<Uri> many=new java.util.ArrayList<>();many.add(Uri.fromFile(a1));many.add(Uri.fromFile(b1));many.add(Uri.fromFile(c1));
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"endtoend.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,many);
+   Thread.sleep(2500);
+   // a cut on the open clip: drop its first second
+   s.onActivity((MainActivity a)->{a.start.setText("1");});
+   Thread.sleep(800);
+   // a zoom on the timeline, the way a thumb would
+   final int[] geo=new int[4];
+   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   final float[] z={0};
+   s.onActivity((MainActivity a)->{a.bar.zoomAround(geo[2]*0.5f,3f);z[0]=a.bar.zoomForTest();});
+   Assert.assertTrue("the timeline must zoom in",z[0]>2.5f);
+   shot("endtoend_editor.png");
+   exportTo(s,out);
+   Assert.assertTrue("no file came out",out.length()>2000);
+   // Open it the way a player would, on the device.
+   android.media.MediaMetadataRetriever r=new android.media.MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long dur=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+   android.graphics.Bitmap frame=r.getFrameAtTime(dur*400,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   r.release();
+   Assert.assertNotNull("the exported file has no readable frame",frame);
+   frame.recycle();
+   final boolean[] played={false};
+   android.media.MediaPlayer mp=new android.media.MediaPlayer();
+   try{
+    mp.setDataSource(out.getAbsolutePath());
+    final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+    mp.setOnPreparedListener(m->{played[0]=true;latch.countDown();});
+    mp.setOnErrorListener((m,w,x)->{latch.countDown();return true;});
+    mp.prepareAsync();
+    latch.await(20,java.util.concurrent.TimeUnit.SECONDS);
+   }finally{try{mp.release();}catch(Exception ignored){}}
+   Assert.assertTrue("the exported file did not open for playback",played[0]);
+   // 4+3+4 = 11 s, minus the 1 s cut on the first clip.
+   Assert.assertEquals("the finished file is the project minus the cut",10000,dur,900);
+  }
+ }
+
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
