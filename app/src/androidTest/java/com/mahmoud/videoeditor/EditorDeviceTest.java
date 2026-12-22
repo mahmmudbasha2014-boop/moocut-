@@ -437,7 +437,9 @@ public class EditorDeviceTest {
  @Test public void longProjectCutDeleteAndSpeedKeepsItsLength() throws Exception {
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File in=longFixture(ctx);
-  Assert.assertTrue("the long fixture is missing ("+in.length()+" bytes)",in.length()>1000000);
+  // The long clip is pushed only by the emu-one workflow. In the full suite there is none, and a test
+  // that cannot run must say so instead of failing as if the app were broken.
+  org.junit.Assume.assumeTrue("no long fixture in this run",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
@@ -487,7 +489,9 @@ public class EditorDeviceTest {
  @Test public void longCutAndSpeedKeepsItsLength() throws Exception {
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File in=longFixture(ctx);
-  Assert.assertTrue("the long fixture is missing ("+in.length()+" bytes)",in.length()>1000000);
+  // The long clip is pushed only by the emu-one workflow. In the full suite there is none, and a test
+  // that cannot run must say so instead of failing as if the app were broken.
+  org.junit.Assume.assumeTrue("no long fixture in this run",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut_nosplit.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
@@ -517,7 +521,9 @@ public class EditorDeviceTest {
  @Test public void longCutWithoutSpeedKeepsItsLength() throws Exception {
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File in=longFixture(ctx);
-  Assert.assertTrue("the long fixture is missing ("+in.length()+" bytes)",in.length()>1000000);
+  // The long clip is pushed only by the emu-one workflow. In the full suite there is none, and a test
+  // that cannot run must say so instead of failing as if the app were broken.
+  org.junit.Assume.assumeTrue("no long fixture in this run",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut_1x.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
@@ -545,7 +551,9 @@ public class EditorDeviceTest {
  @Test public void longCutAt15xKeepsItsLength() throws Exception {
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File in=longFixture(ctx);
-  Assert.assertTrue("the long fixture is missing ("+in.length()+" bytes)",in.length()>1000000);
+  // The long clip is pushed only by the emu-one workflow. In the full suite there is none, and a test
+  // that cannot run must say so instead of failing as if the app were broken.
+  org.junit.Assume.assumeTrue("no long fixture in this run",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut_15x.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
