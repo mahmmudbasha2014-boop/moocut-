@@ -57,7 +57,10 @@ Legend: `[x]` done and proven by a test · `[~]` partly there, with the exact li
 22. **[ ] G22 — Voice effects.**
 23. **[ ] G23 — Built-in sound effects.**
 24. **[ ] G24 — Text animation presets.**
-25. **[~] G25 — Keyframes** for mask, text and colour. The arithmetic is in `Keyframes.java` with `Ease.LINEAR` and `Ease.IN_OUT` (smoothstep), 23 checks green by `ci/keyframes-test.sh`. Not wired to any control or to the export yet: no keyframe button on screen, and nothing reads the value at export time.
+25. **[~] G25 — Keyframes** for mask, text and colour.
+    - Arithmetic: `Keyframes.java`, `Ease.LINEAR` and `Ease.IN_OUT` (smoothstep), 23 checks green by `ci/keyframes-test.sh`.
+    - Text: done and proven on an exported file. `KeyTitleOverlay` reads place, size and opacity from the keys every frame; `ci/e2e-keyframes.sh` exports a title on black and measures its pixels at three moments (run 51007701803, 3/3 pass): absent at 0.2 s (0 px), present at 3.0 s (2457 px, centre 0.477 of the height, block 54 px, mean 175.5), and at 5.7 s lower, bigger and fainter (centre 0.581, block 71 px, mean 49.5).
+    - Not done: no keyframe control on screen yet (the proof is driven by the debug extra `mt_key_title`), and mask and colour keyframes are not wired.
 26. **[ ] G26 — Caption styling parity**: karaoke word-by-word, outline/box presets, per-word emphasis.
 27. **[ ] G27 — Export presets per platform** (TikTok/Shorts/Reels sizes and bitrates).
 28. **[ ] G28 — Cover/thumbnail pick.**
