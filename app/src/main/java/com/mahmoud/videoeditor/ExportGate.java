@@ -19,7 +19,28 @@ final class ExportGate {
   }
 
   static boolean lengthOk(long outMs, long expectedMs) {
+    return lengthOk(outMs, expectedMs, TOLERANCE_MS);
+  }
+
+  /**
+   * How far a file may drift when a cut lands between two frames. A cut at a time that is not on the
+   * source's frame grid cannot be honoured exactly: the encoder can only start a segment on a frame, so
+   * every cut boundary may cost up to one frame. On a 15 fps source that is 67 ms per boundary, and a
+   * two-piece export came out 133 ms short (run 51063690865: 3867 ms against a requested 4000 ms) and was
+   * refused as if the export were broken. The allowance is one frame per piece, never less than the flat
+   * tolerance, so a real loss still fails.
+   */
+  static long toleranceMs(long frameMs, int pieces) {
+    long t = TOLERANCE_MS;
+    if (frameMs > 0 && pieces > 0) {
+      long quantised = frameMs * pieces;
+      if (quantised > t) t = quantised;
+    }
+    return t;
+  }
+
+  static boolean lengthOk(long outMs, long expectedMs, long toleranceMs) {
     if (outMs <= 0 || expectedMs <= 0) return false;
-    return Math.abs(outMs - expectedMs) <= TOLERANCE_MS;
+    return Math.abs(outMs - expectedMs) <= toleranceMs;
   }
 }

@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
  private Thread asrThread;
  private String[] fontFiles,fontLabels;
  private boolean combining; private Uri source; private long duration; long totalDurationMs(){return duration;} String statusText(){return status.getText().toString();} boolean isCombining(){return combining;} private Transformer transformer; private File output;
- private boolean exporting=false,previewing=false,saving=false; private boolean keyTitleDemo=false; private long exportExpectedMs=0;
+ private boolean exporting=false,previewing=false,saving=false; private boolean keyTitleDemo=false; private long exportExpectedMs=0; private long exportFrameMs=0; private int exportPieces=1;
  /** True while the export runs on segments that a speed pre-pass already sped up. */
  private boolean speedPrepassDone=false;
  /** The sped-up segments the final export composes, and the temp files behind them. */
@@ -1188,7 +1188,8 @@ public class MainActivity extends Activity {
       long expect=ExportGate.compositionMs(exportExpectedMs>0?exportExpectedMs:(r.endMs-r.startMs),laneEnds);
       android.util.Log.i("MOOCUTGATE","exportMs="+d+" compositionMs="+expect+" baseMs="+(r.endMs-r.startMs)+" laneEnds="+java.util.Arrays.toString(laneEnds)
         +" r="+r.startMs+".."+r.endMs+" srcDuration="+duration+" bytes="+output.length()+" lanes="+lanes.size()+" cues="+cues.size()+" music="+(music!=null)+" sp="+sp);
-      if(!ExportGate.lengthOk(d,expect)){lastExportError="length "+d+" expected "+expect;output.delete();output=null;save.setVisibility(View.GONE);status.setText("الملف المصدَّر مدته "+seconds(d)+" ثانية والمطلوب "+seconds(expect)+" ثانية. اترفض ومش هيتحفظ — جرّب تاني.");return;}}
+      long tolMs=ExportGate.toleranceMs(exportFrameMs,exportPieces);
+      if(!ExportGate.lengthOk(d,expect,tolMs)){lastExportError="length "+d+" expected "+expect;output.delete();output=null;save.setVisibility(View.GONE);status.setText("الملف المصدَّر مدته "+seconds(d)+" ثانية والمطلوب "+seconds(expect)+" ثانية. اترفض ومش هيتحفظ — جرّب تاني.");return;}}
      dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
     @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;lastExportError="onError "+ex.errorCode+" "+ex.getMessage();android.util.Log.e("MOOCUTEXPORT","code="+ex.errorCode+" msg="+ex.getMessage(),ex.getCause()!=null?ex.getCause():ex);cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
    }).build();
@@ -1232,6 +1233,7 @@ public class MainActivity extends Activity {
    int vi=volSpin.getSelectedItemPosition();float[] vols={0f,0.5f,1f,1.5f};
    Clips.Clip only=selClip();int cv0=only==null?2:Math.max(0,Math.min(3,only.vol));float eff0=vols[cv0]*vols[vi];
    if(eff0!=0f&&eff0!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mix=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mix.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(eff0));audio.add(mix);}
+   {float ef=fpsOf(source!=null?source:projectSegs().isEmpty()?null:projectSegs().get(0).uri);exportFrameMs=ef>0f?(long)Math.ceil(1000f/ef):0;}
    android.util.Log.i("MOOCUTFILTER","export pos="+filter.getSelectedItemPosition()+" name="+FILTERS[Math.max(0,filter.getSelectedItemPosition())][0]+" twoPass="+twoPass);
    {Object[] fo=FILTERS[Math.max(0,filter.getSelectedItemPosition())];
     if((Integer)fo[7]==1)effects.add(androidx.media3.effect.RgbFilter.createGrayscaleFilter());
@@ -1339,11 +1341,13 @@ public class MainActivity extends Activity {
      for(int li:VideoLanes.exportOrder(lanes)){seqs.add(overlayLane(lanes.get(li),r.startMs));}
      long segTotal=0;for(Clips.Seg sg0:segs)segTotal+=sg0.lengthMs();
      exportExpectedMs=Math.max(1,Math.round(segTotal/sp));
+     exportPieces=Math.max(1,segs.size());
      android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size()
        +" segTotal="+segTotal+" sp="+sp+" expect="+exportExpectedMs);
      transformer.start(new Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
     exportExpectedMs=Math.max(1,r.endMs-r.startMs);
+    exportPieces=1;
     android.util.Log.i("MOOCUTPATH","single fadeAudio="+fadeAudio+" audio="+audio.size()+" effects="+effects.size()+" expect="+exportExpectedMs);
     EditedMediaItem baseItem=new EditedMediaItem.Builder(item).setRemoveAudio(eff0==0f).setEffects(new Effects(audio,withFrameDrop(effects))).build();
     if(!lanes.isEmpty()){
