@@ -54,12 +54,12 @@ if len(data)!=w*h:
     print("MEASURE %s WIDTH_MISMATCH got=%d want=%d"%(label,len(data),w*h)); sys.exit(0)
 ys=[];vals=[]
 for i,v in enumerate(data):
-    if v>140:
+    if v>25:
         ys.append(i//w); vals.append(v)
 if not ys:
-    print("MEASURE %s count=0 cy=0 top=0 bottom=0 height=0 mean=0 frame=%dx%d"%(label,w,h)); sys.exit(0)
+    print("MEASURE %s count=0 cy=0 top=0 bottom=0 height=0 mean=0 frame=%dx%d threshold=25"%(label,w,h)); sys.exit(0)
 cy=sum(ys)/len(ys)
-print("MEASURE %s count=%d cy=%.4f top=%d bottom=%d height=%d mean=%.1f frame=%dx%d"%(label,len(ys),cy/h,min(ys),max(ys),max(ys)-min(ys),sum(vals)/len(vals),w,h))
+print("MEASURE %s count=%d cy=%.4f top=%d bottom=%d height=%d mean=%.1f frame=%dx%d threshold=25"%(label,len(ys),cy/h,min(ys),max(ys),max(ys)-min(ys),sum(vals)/len(vals),w,h))
 PYX
 }
 measure /tmp/kf_k02.png k02
