@@ -201,7 +201,10 @@ public class EditorDeviceTest {
    Thread.sleep(700);
    shot("ui_reorder.png");
    final int[] order={-1};
-   s.onActivity((MainActivity a)->{order[0]=a.order.size();Assert.assertEquals("order was not changed",2,a.order.size());Assert.assertTrue("the moved part did not become first",a.order.get(0)>300);});
+   final long[] splitMs={-1};
+   s.onActivity((MainActivity a)->{splitMs[0]=a.splits.isEmpty()?-1:a.splits.get(0);order[0]=a.order.size();});
+   Assert.assertTrue("the drag did not move the playhead, so there is nothing to split at ("+splitMs[0]+")",splitMs[0]>300);
+   s.onActivity((MainActivity a)->{Assert.assertEquals("order was not changed",2,a.order.size());Assert.assertTrue("the moved part did not become first",a.order.get(0)>300);});
    // What the export will actually build, read from the app's own list, before any file is written.
    final long[] firstSeg={-1};final String[] clipOrder={""};
    s.onActivity((MainActivity a)->{java.util.List<Clips.Seg> sg=a.projectSegs();firstSeg[0]=sg.isEmpty()?-1:sg.get(0).a;Clips.Clip c=a.selClip();clipOrder[0]=c==null?"none":c.order.toString();});
@@ -225,7 +228,14 @@ public class EditorDeviceTest {
    int p0=first.getPixel(w/2,h/2);first.recycle();
    int r0=(p0>>16)&255,b0=p0&255;
    Assert.assertEquals("reordering must not change the length",4000,dur,600);
-   Assert.assertTrue("the exported file still starts with the red part: "+r0+","+b0,b0>r0+60);
+   // The colour is not assumed: the file must start where the split was, so it is compared with the source
+   // at the split itself. An assumed "blue" only held while the drag happened to land past the halfway mark.
+   MediaMetadataRetriever sr=new MediaMetadataRetriever();sr.setDataSource(in.getAbsolutePath());
+   android.graphics.Bitmap sf=sr.getFrameAtTime(splitMs[0]*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);sr.release();
+   Assert.assertNotNull("could not read the source at the split",sf);
+   int sp=sf.getPixel(sf.getWidth()/2,sf.getHeight()/2);sf.recycle();
+   boolean srcBlue=(sp&255)>((sp>>16)&255);
+   Assert.assertEquals("the file must start at the split ("+splitMs[0]+" ms), where the source is "+(srcBlue?"blue":"red")+", but it starts "+(b0>r0?"blue":"red")+": "+r0+","+b0,srcBlue,b0>r0);
   }
  }
 
@@ -466,12 +476,19 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{a.start.setText("3");a.end.setText("7");});
+   // The window comes from the clip, not from a hardcoded 3..7: h264_aac.mp4 is 4 s, so asking for 7 was a
+   // request outside the file and the trim gate refused it - a test error, not an app error.
+   MediaMetadataRetriever sr=new MediaMetadataRetriever();sr.setDataSource(in.getAbsolutePath());
+   long srcMs=Long.parseLong(sr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));sr.release();
+   final long endSec=Math.max(1,srcMs/1000-1);
+   final long startSec=Math.max(0,endSec-4);
+   s.onActivity((MainActivity a)->{a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
    Thread.sleep(800);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
-   Assert.assertTrue("cut 3..7 of a 7 s clip exported "+got+" ms, expected about 4000",Math.abs(got-4000)<400);
+   long want=(endSec-startSec)*1000;
+   Assert.assertTrue("cut "+startSec+".."+endSec+" of a "+srcMs+" ms clip exported "+got+" ms, expected about "+want,Math.abs(got-want)<400);
   }
  }
 
