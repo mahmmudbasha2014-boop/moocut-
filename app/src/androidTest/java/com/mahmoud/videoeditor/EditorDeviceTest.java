@@ -1071,7 +1071,7 @@ public class EditorDeviceTest {
  /** Multi-select: two videos picked in a given order come back in that same order. */
  @Test public void galleryMultiSelectReturnsInOrder() throws Exception {
   final File a=stage("red_blue.mp4"),b=stage("green_bg.mp4");
-  android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(ctx.getPackageName(),android.os.Build.VERSION.SDK_INT>=33?"android.permission.READ_MEDIA_VIDEO":"android.permission.READ_EXTERNAL_STORAGE");
   java.util.ArrayList<Uri> made=new java.util.ArrayList<>();
   for(File f:new File[]{a,b}){
@@ -1083,29 +1083,50 @@ public class EditorDeviceTest {
    Assert.assertNotNull(mu);made.add(mu);
    try(java.io.OutputStream o=ctx.getContentResolver().openOutputStream(mu);java.io.InputStream is=new java.io.FileInputStream(f)){byte[] buf=new byte[65536];int n;while((n=is.read(buf))>0)o.write(buf,0,n);}
   }
-  try(ActivityScenario<GalleryActivity> s=ActivityScenario.launchActivityForResult(GalleryActivity.class)){
-   final java.util.ArrayList<android.view.View> cells=new java.util.ArrayList<>();
-   for(int i=0;i<30&&cells.size()<2;i++){Thread.sleep(500);cells.clear();s.onActivity((GalleryActivity x)->collectTagged(x.getWindow().getDecorView(),"gallery-item",cells));}
-   Assert.assertTrue("need two cells, got "+cells.size(),cells.size()>=2);
-   Thread.sleep(2500);
-   s.onActivity((GalleryActivity x)->{cells.get(1).performClick();});
-   Thread.sleep(300);
-   s.onActivity((GalleryActivity x)->{cells.get(0).performClick();});
-   Thread.sleep(500);
-   final String[] label={""};
-   s.onActivity((GalleryActivity x)->{android.widget.TextView n=(android.widget.TextView)findTag(x.getWindow().getDecorView(),"gallery-next");label[0]=n.getText().toString();});
-   shot("ui_gallery_multi.png");
-   Assert.assertTrue("confirm button should say two were picked, said "+label[0],label[0].contains("٢"));
-   s.onActivity((GalleryActivity x)->{findTag(x.getWindow().getDecorView(),"gallery-next").performClick();});
-   Thread.sleep(800);
-   android.app.Instrumentation.ActivityResult r=s.getResult();
-   Assert.assertEquals(Activity.RESULT_OK,r.getResultCode());
-   java.util.ArrayList<Uri> back=r.getResultData().getParcelableArrayListExtra(GalleryActivity.EXTRA_URIS);
-   Assert.assertNotNull("no list came back",back);
-   Assert.assertEquals("two videos should come back",2,back.size());
-   long d0=durOf(ctx,back.get(0)),d1=durOf(ctx,back.get(1));
-   Assert.assertEquals("first returned is the second tapped (4 s clip)",4000,d0,500);
-   Assert.assertEquals("second returned is the first tapped (3 s clip)",3000,d1,500);
+  try{
+   // Which file sits in which cell is not fixed - the grid sorts by date, and assuming the order made this
+   // test report the wrong clip. The app is asked instead: pick the second cell alone and keep what it returns.
+   Uri secondCellFile=null;
+   try(ActivityScenario<GalleryActivity> s=ActivityScenario.launchActivityForResult(GalleryActivity.class)){
+    final java.util.ArrayList<android.view.View> cells=new java.util.ArrayList<>();
+    for(int i=0;i<30&&cells.size()<2;i++){Thread.sleep(500);cells.clear();s.onActivity((GalleryActivity x)->collectTagged(x.getWindow().getDecorView(),"gallery-item",cells));}
+    Assert.assertTrue("need two cells, got "+cells.size(),cells.size()>=2);
+    Thread.sleep(2500);
+    s.onActivity((GalleryActivity x)->{cells.get(1).performClick();});
+    Thread.sleep(500);
+    s.onActivity((GalleryActivity x)->{findTag(x.getWindow().getDecorView(),"gallery-next").performClick();});
+    Thread.sleep(800);
+    android.app.Instrumentation.ActivityResult r=s.getResult();
+    Assert.assertEquals(Activity.RESULT_OK,r.getResultCode());
+    java.util.ArrayList<Uri> one=r.getResultData().getParcelableArrayListExtra(GalleryActivity.EXTRA_URIS);
+    Assert.assertNotNull("no list came back",one);
+    Assert.assertEquals("one tap should return one video",1,one.size());
+    secondCellFile=one.get(0);
+   }
+   try(ActivityScenario<GalleryActivity> s=ActivityScenario.launchActivityForResult(GalleryActivity.class)){
+    final java.util.ArrayList<android.view.View> cells=new java.util.ArrayList<>();
+    for(int i=0;i<30&&cells.size()<2;i++){Thread.sleep(500);cells.clear();s.onActivity((GalleryActivity x)->collectTagged(x.getWindow().getDecorView(),"gallery-item",cells));}
+    Assert.assertTrue("need two cells, got "+cells.size(),cells.size()>=2);
+    Thread.sleep(2500);
+    s.onActivity((GalleryActivity x)->{cells.get(1).performClick();});
+    Thread.sleep(300);
+    s.onActivity((GalleryActivity x)->{cells.get(0).performClick();});
+    Thread.sleep(500);
+    final String[] label={""};
+    s.onActivity((GalleryActivity x)->{android.widget.TextView n=(android.widget.TextView)findTag(x.getWindow().getDecorView(),"gallery-next");label[0]=n.getText().toString();});
+    shot("ui_gallery_multi.png");
+    Assert.assertTrue("confirm button should say two were picked, said "+label[0],label[0].contains("٢"));
+    s.onActivity((GalleryActivity x)->{findTag(x.getWindow().getDecorView(),"gallery-next").performClick();});
+    Thread.sleep(800);
+    android.app.Instrumentation.ActivityResult r=s.getResult();
+    Assert.assertEquals(Activity.RESULT_OK,r.getResultCode());
+    java.util.ArrayList<Uri> back=r.getResultData().getParcelableArrayListExtra(GalleryActivity.EXTRA_URIS);
+    Assert.assertNotNull("no list came back",back);
+    Assert.assertEquals("two videos should come back",2,back.size());
+    // The second cell was tapped first, so its file must be first in the list.
+    Assert.assertEquals("the list must follow the tap order: the second cell was tapped first",secondCellFile,back.get(0));
+    Assert.assertNotEquals("both entries are the same file",back.get(0),back.get(1));
+   }
   } finally {for(Uri u:made)try{ctx.getContentResolver().delete(u,null,null);}catch(Exception ignored){}}
  }
 
