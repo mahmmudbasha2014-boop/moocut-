@@ -153,7 +153,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -207,7 +207,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -246,7 +246,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -283,7 +283,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -314,7 +314,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -352,7 +352,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -585,6 +585,17 @@ public class EditorDeviceTest {
  }
 
  /** Presses the app's own export buttons and saves the finished file to the given path. */
+
+/** The one place that reports "the export never finished". It names the test that called it and prints
+  * the app's own status, so twenty copies of the same line can never again make a fix land in the wrong
+  * test, and improving the message is one edit instead of twenty. */
+ private void assertExportFinished(ActivityScenario<MainActivity> s,boolean ready) throws Exception {
+  if(ready)return;
+  final String[] said={""};
+  s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();});
+  Assert.fail("export did not finish in "+Thread.currentThread().getStackTrace()[2].getMethodName()+" (app said: "+said[0]+")");
+ }
+
  private void exportTo(ActivityScenario<MainActivity> s,final File out) throws Exception {
   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
   Thread.sleep(600);
@@ -671,7 +682,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -706,7 +717,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -752,7 +763,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -1350,7 +1361,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -1419,7 +1430,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -1464,7 +1475,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -1505,7 +1516,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -1605,7 +1616,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -1661,7 +1672,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -1710,7 +1721,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -1749,7 +1760,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -1803,7 +1814,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   Assert.assertTrue("export did not finish",ready);
+   assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
