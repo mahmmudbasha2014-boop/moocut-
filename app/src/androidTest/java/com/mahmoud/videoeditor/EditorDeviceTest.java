@@ -271,8 +271,13 @@ public class EditorDeviceTest {
    final String[] plan={""};
    s.onActivity((MainActivity a)->{StringBuilder b=new StringBuilder();for(Clips.Seg sg:a.projectSegs())b.append(sg.a).append('-').append(sg.b).append(' ');plan[0]=b.toString().trim();});
    exportTo(s,out);
+   // The video track's own length, not the container's: the audio runs 17 ms past the picture (AAC pads to
+   // its frame size), and reading to the container length counted the held last frame a second time.
+   long dur=0;
+   android.media.MediaExtractor ex=new android.media.MediaExtractor();ex.setDataSource(out.getAbsolutePath());
+   for(int t=0;t<ex.getTrackCount();t++){android.media.MediaFormat mf=ex.getTrackFormat(t);String mime=mf.getString(android.media.MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith("video/"))dur=mf.getLong(android.media.MediaFormat.KEY_DURATION)/1000L;}
+   ex.release();
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
-   long dur=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
    java.util.ArrayList<Integer> got=new java.util.ArrayList<>();
    for(int i=0;i*1000/15<dur;i++){android.graphics.Bitmap f=r.getFrameAtTime(i*1000000L/15+30000,MediaMetadataRetriever.OPTION_CLOSEST);if(f==null)break;got.add(frameIndexOf(f));f.recycle();}
    r.release();
