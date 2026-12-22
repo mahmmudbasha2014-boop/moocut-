@@ -441,11 +441,13 @@ public class EditorDeviceTest {
    // Three clips, so the export runs long enough to be watched: a single 4 s clip can finish between samples.
    pickClips(s,many);
    Thread.sleep(1500);
+   // 1080p so the export lasts long enough to photograph two different moments of it.
+   s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
    java.util.ArrayList<String> samples=new java.util.ArrayList<>();
-   int shots=0;
+   int shots=0,firstPct=-1;
    for(int i=0;i<600;i++){
     final String[] st={""};s.onActivity((MainActivity a)->{st[0]=a.statusText();});
     if(samples.isEmpty()||!samples.get(samples.size()-1).equals(st[0]))samples.add(st[0]);
@@ -453,9 +455,9 @@ public class EditorDeviceTest {
     // Pictures only once there is something to see: one early in the run and one later, so the two frames
     // together show the number moving. A shot at 0% proves nothing.
     if(st[0].contains("جاري تجهيز")&&shots<2){
-     boolean early=st[0].matches(".*[1-9][0-9]?٪.*")||st[0].contains("بدأ من ٠:٠");
-     boolean later=st[0].matches(".*[5-9][0-9]٪.*");
-     if((shots==0&&early)||(shots==1&&later)){shots++;shot("progress_"+shots+".png");}
+     int pct=pctOf(st[0]);
+     if(shots==0&&(pct>=0||st[0].contains("بدأ من ٠:٠"))){firstPct=pct;shots++;shot("progress_"+shots+".png");}
+     else if(shots==1&&pct>=0&&(firstPct<0||pct>=firstPct+5)){shots++;shot("progress_"+shots+".png");}
     }
     if(st[0].contains("التصدير خلص"))break;
     Thread.sleep(120);
@@ -859,6 +861,16 @@ public class EditorDeviceTest {
   final long[] project={0};
   s.onActivity((MainActivity a)->{project[0]=a.projectMs();});
   return (int)Math.max(200,(project[0]/1000L)*4);
+ }
+
+
+ /** The percentage the status line shows, or -1 when it shows no number yet. */
+ private static int pctOf(String s){
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("([٠-٩]+)٪").matcher(s);
+  if(!m.find())return -1;
+  StringBuilder b=new StringBuilder();
+  for(char ch:m.group(1).toCharArray())b.append((char)('0'+(ch-'٠')));
+  try{return Integer.parseInt(b.toString());}catch(Exception e){return -1;}
  }
 
  private void exportTo(ActivityScenario<MainActivity> s,final File out) throws Exception {
