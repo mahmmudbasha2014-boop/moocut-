@@ -197,6 +197,9 @@ public class EditorDeviceTest {
    Assert.assertTrue("playhead did not move off the start ("+head[0]+")",head[0]>300&&head[0]<3600);
    s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"✂  قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
    Thread.sleep(700);
+   final long[] splitMs={-1};
+   s.onActivity((MainActivity a)->{splitMs[0]=a.splits.isEmpty()?-1:a.splits.get(0);});
+   Assert.assertTrue("the drag did not move the playhead, so there is nothing to split at ("+splitMs[0]+")",splitMs[0]>300);
    // The playhead can land exactly on the split, where the earlier piece owns it and there is nothing to move
    // forward. Put it in the middle of the SECOND piece - where that is depends on the split, which the drag
    // decides, so the position is computed from the split and not guessed at 85%.
@@ -206,9 +209,7 @@ public class EditorDeviceTest {
    Thread.sleep(700);
    shot("ui_reorder.png");
    final int[] order={-1};
-   final long[] splitMs={-1};
-   s.onActivity((MainActivity a)->{splitMs[0]=a.splits.isEmpty()?-1:a.splits.get(0);order[0]=a.order.size();});
-   Assert.assertTrue("the drag did not move the playhead, so there is nothing to split at ("+splitMs[0]+")",splitMs[0]>300);
+   s.onActivity((MainActivity a)->{order[0]=a.order.size();});
    s.onActivity((MainActivity a)->{Assert.assertEquals("order was not changed",2,a.order.size());Assert.assertTrue("the moved part did not become first",a.order.get(0)>300);});
    // What the export will actually build, read from the app's own list, before any file is written.
    final long[] firstSeg={-1};final String[] clipOrder={""};
