@@ -1219,7 +1219,12 @@ public class MainActivity extends Activity {
    /* The speed effect retimes every frame, so a passthrough or a trim-only optimisation can never carry
       it: the file would keep the old timestamps. The re-encode is forced here and trim optimisation is
       switched off explicitly, so 7002 cannot be a "copy path" failure. */
-   if(!speedPrepassDone&&userSp!=1f&&!twoPass){startSpeedPrepass(userSp);return;}
+   /* The speed pre-pass is switched off. It fails with 7002 on its own first segment even when that
+      segment is two seconds long: emu-one run 51061124092, a 14 s source with a 2..4 s cut at 2x, failed
+      inside the pre-pass ("7002 (مقطع ١)"). The size that matters is the length the speed effect runs on
+      inside the pre-pass, not the exported length, so there is no length at which this path is safe yet.
+      A broken new path must not stand in front of a working one: the export goes straight to the normal
+      single/composition path as before. The pre-pass methods stay here for when the cause is found. */
    androidx.media3.common.audio.SpeedProvider prov=null;
    if(sp!=1f){
     prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
