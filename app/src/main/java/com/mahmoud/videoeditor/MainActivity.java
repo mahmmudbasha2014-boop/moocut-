@@ -727,7 +727,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setVisibility(View.GONE);box.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
   /* The number goes next to the bar, not only in the banner: the eye waits on the bar, and the banner can be
      clipped by the status bar (it was, in the 20:00 screenshot). */
-  progressLabel=text("",14,0xff67e8f9);progressLabel.setVisibility(View.GONE);progressLabel.setTag("export-progress");box.addView(progressLabel);
+  progressLabel=text("",14,0xff67e8f9);progressLabel.setMaxLines(2);progressLabel.setVisibility(View.GONE);progressLabel.setTag("export-progress");box.addView(progressLabel);
   save=button("حفظ نسخة MP4",box);styleBtn(save,true);save.setVisibility(View.GONE);cancel=button("إلغاء التصدير",box);cancel.setVisibility(View.GONE);
   box.addView(text("البداية دي لفيديو واحد. الماسك وإزالة الخلفية والدمج لسه مش موجودين. الكابشن والفلتر محتاجين اختبار فعلي.",13,0xff94a3b8));
   preview.setOnClickListener(v->preview());export.setOnClickListener(v->export());
@@ -1205,7 +1205,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;lastExportError="onError "+ex.errorCode+" "+ex.getMessage();android.util.Log.e("MOOCUTEXPORT","code="+ex.errorCode+" msg="+ex.getMessage(),ex.getCause()!=null?ex.getCause():ex);cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
    }).build();
    lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);exportStartedMs=System.currentTimeMillis();status.setText("جاري التصدير…");
-   if(progressLabel!=null){progressLabel.setVisibility(View.VISIBLE);progressLabel.setText("٠:٠٠ منقضي");}
+   if(progressLabel!=null){progressLabel.setVisibility(View.VISIBLE);progressLabel.setText("منقضي ٠:٠٠");}
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
    int rot=rotSpin.getSelectedItemPosition();if(rot>0)effects.add(new androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees(rot*90f).build());
    float[] ratios={0,9f/16f,1f,16f/9f};int ri=ratioSpin.getSelectedItemPosition();int fitMode=fitPos==1?androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT:androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP;if(ri>0)effects.add(androidx.media3.effect.Presentation.createForAspectRatio(ratios[ri],fitMode));
@@ -1657,7 +1657,9 @@ private final Runnable progressTick=new Runnable(){public void run(){
   boolean known=s==Transformer.PROGRESS_STATE_AVAILABLE;
   progress.setIndeterminate(!known);
   if(known)progress.setProgress(p.progress);
-  String line=(known?TrimBar.ar(String.valueOf(p.progress))+"٪ · ":"")+exportElapsed()+" منقضي";
+  /* Two lines, each starting with an Arabic word: a line that begins with digits and symbols gets its parts
+     reordered by the text direction, and "منقضي" ended up in front of the percentage on screen. */
+  String line=(known?"النسبة "+TrimBar.ar(String.valueOf(p.progress))+"٪\n":"")+"منقضي "+exportElapsed();
   if(progressLabel!=null)progressLabel.setText(line);
   status.setText("جاري التصدير…");
   handler.postDelayed(this,400);}};
