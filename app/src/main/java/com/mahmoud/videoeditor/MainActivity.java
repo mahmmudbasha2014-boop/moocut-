@@ -40,7 +40,12 @@ public class MainActivity extends Activity {
  private Thread asrThread;
  private String[] fontFiles,fontLabels;
  private boolean combining; private Uri source; private long duration; long totalDurationMs(){return duration;} String statusText(){return status.getText().toString();} boolean isCombining(){return combining;} private Transformer transformer; private File output;
- private boolean exporting=false,previewing=false,saving=false; private boolean keyTitleDemo=false; private long exportExpectedMs=0; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
+ private boolean exporting=false,previewing=false,saving=false; private boolean keyTitleDemo=false; private long exportExpectedMs=0;
+ /** True while the export runs on segments that a speed pre-pass already sped up. */
+ private boolean speedPrepassDone=false;
+ /** The sped-up segments the final export composes, and the temp files behind them. */
+ private java.util.ArrayList<Clips.Seg> prepassSegs=null;
+ private final java.util.ArrayList<File> prepassTemps=new java.util.ArrayList<>(); private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
  ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private int fitPos=0; private Spinner fitSpin; private int transitionPos=0; private int transitionMs=500; private Spinner transitionSpin; private TextView transitionLabel; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
  private static final char[] AR_DIGITS={'\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'};
  static String arDigits(String s){if(s==null)return null;StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c>='0'&&c<='9')b.append(AR_DIGITS[c-'0']);else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
@@ -1152,7 +1157,7 @@ public class MainActivity extends Activity {
   if(!heading.isEmpty()){try{titleRange=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(r.endMs-r.startMs):titleEnd.getText().toString(),r.endMs-r.startMs);}catch(Exception e){status.setText("راجع توقيت العنوان: من صفر لحد مدة الجزء المقصوص، والنهاية بعد البداية.");return;}}
   video.pause();previewing=false;discardOutput();
   output=new File(getCacheDir(),"export-"+System.currentTimeMillis()+".mp4");
-   float[] speeds={0.5f,1f,1.5f,2f};final float userSp=speeds[speedSpin.getSelectedItemPosition()];
+   float[] speeds={0.5f,1f,1.5f,2f};final float userSp=speedPrepassDone?1f:speeds[speedSpin.getSelectedItemPosition()];
    // media3's speed effect stalls the encoder (muxer error 7002) whenever an overlay shares the export. So a caption or title with a speed change is exported in two passes: pass 1 draws everything at 1x, pass 2 only changes the speed of that finished file.
    final boolean twoPass=userSp!=1f&&(!cues.isEmpty()||titleRange!=null);
    final float sp=twoPass?1f:userSp;pass2Speed=twoPass?userSp:0f;pass1Out=null;
@@ -1165,7 +1170,7 @@ public class MainActivity extends Activity {
    if(twoPass)wanted=12000000;
    if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).build()).build());}catch(Exception ignored){}}
    transformer=tb.addListener(new Transformer.Listener(){
-    @Override public void onCompleted(Composition c,ExportResult result){if(pass2Speed>0){float s2=pass2Speed;pass2Speed=0;startSpeedPass(s2,this);return;}if(pass1Out!=null){pass1Out.delete();pass1Out=null;}cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();
+    @Override public void onCompleted(Composition c,ExportResult result){if(pass2Speed>0){float s2=pass2Speed;pass2Speed=0;startSpeedPass(s2,this);return;}if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();
      /* The export must be the length of the part that was selected. A file that comes out shorter
         is wrong, and a wrong file must never reach the save step. */
      if(!twoPass){long[] laneEnds=new long[lanes.size()];
@@ -1179,7 +1184,7 @@ public class MainActivity extends Activity {
         +" r="+r.startMs+".."+r.endMs+" srcDuration="+duration+" bytes="+output.length()+" lanes="+lanes.size()+" cues="+cues.size()+" music="+(music!=null)+" sp="+sp);
       if(!ExportGate.lengthOk(d,expect)){lastExportError="length "+d+" expected "+expect;output.delete();output=null;save.setVisibility(View.GONE);status.setText("الملف المصدَّر مدته "+seconds(d)+" ثانية والمطلوب "+seconds(expect)+" ثانية. اترفض ومش هيتحفظ — جرّب تاني.");return;}}
      dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
-    @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}lastExportError="onError "+ex.errorCode+" "+ex.getMessage();android.util.Log.e("MOOCUTEXPORT","code="+ex.errorCode+" msg="+ex.getMessage(),ex.getCause()!=null?ex.getCause():ex);cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
+    @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;lastExportError="onError "+ex.errorCode+" "+ex.getMessage();android.util.Log.e("MOOCUTEXPORT","code="+ex.errorCode+" msg="+ex.getMessage(),ex.getCause()!=null?ex.getCause():ex);cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
    }).build();
    lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);status.setText("جاري تجهيز الفيديو… سيب الشاشة مفتوحة لحد ما يخلص.");
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
@@ -1200,6 +1205,12 @@ public class MainActivity extends Activity {
    }
    // Pass 1 always renders at 30 fps when two passes are used: the speed effect in pass 2 needs a steady frame rate, and a 15 fps source stalls the pipeline the same way.
    if(twoPass)exportFps=30;
+   /* A composition-wide speed effect stops the encoder (7002) once the timeline is long: the same 60 s
+      cut exported at 40 s with no speed, and failed at 2x (run 51039269392 / 51039269343). A per-item
+      speed effect fails the same way, which is why it was dropped on 6 Dec. So the speed is applied
+      BEFORE the composition: every segment is exported on its own at the chosen speed, checked, and
+      only then composed, with no speed effect left in the final timeline. */
+   if(!speedPrepassDone&&userSp!=1f&&!twoPass){startSpeedPrepass(userSp);return;}
    androidx.media3.common.audio.SpeedProvider prov=null;
    if(sp!=1f){
     prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
@@ -1222,7 +1233,7 @@ public class MainActivity extends Activity {
    if(opacityPct<100){float opa=Math.max(0,opacityPct)/100f;effects.add(new androidx.media3.effect.RgbAdjustment.Builder().setRedScale(opa).setGreenScale(opa).setBlueScale(opa).build());}
    if(bgSwitch!=null&&bgSwitch.isChecked()){float[][] bgKeys={{0.129f,0.722f,0.2f},{0.1f,0.35f,0.85f},{0.95f,0.95f,0.95f},{0.03f,0.03f,0.03f}};int bk=Math.max(0,Math.min(3,bgColorSpin==null?0:bgColorSpin.getSelectedItemPosition()));float btol=Math.max(2,bgTolBar==null?35:bgTolBar.getProgress())/100f;effects.add(new ChromaKeyEffect(bgKeys[bk],btol));}
    android.graphics.Typeface face=android.graphics.Typeface.DEFAULT;int f=fontPicker.getSelectedItemPosition();if(f>0)face=android.graphics.Typeface.createFromAsset(getAssets(),"fonts/"+fontFiles[f-1]);CaptionStyles.Preset capStyle=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];android.graphics.Typeface capFace=f>0?face:faceFor(capStyle.font);
-   final java.util.List<Clips.Seg> segs=projectSegs();
+   final java.util.List<Clips.Seg> segs=speedPrepassDone&&prepassSegs!=null?prepassSegs:projectSegs();
    java.util.List<androidx.media3.effect.TextureOverlay> overlays=new java.util.ArrayList<>();
    if(cutout!=null)overlays.add(cutout);
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<Clips.Seg> sgs=projectSegs();for(int q=0;q<sgs.size();q++){cum+=(long)(sgs.get(q).lengthMs()*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
@@ -1506,6 +1517,79 @@ public class MainActivity extends Activity {
   return out;
  }
 
+ /** Speed, applied one segment at a time to a temp file, then composed with no speed effect left.
+  *  Each temp file is checked for its length before it is used, and deleted as soon as the final export
+  *  finishes or fails: the phone's cache is small and a long project makes several of them. */
+ private void startSpeedPrepass(final float sp){
+  final java.util.List<Clips.Seg> segs=projectSegs();
+  if(segs.isEmpty()){cancelExport();status.setText("مفيش حاجة تتصدّر.");return;}
+  clearPrepassTemps();
+  speedPrepassDone=false;prepassSegs=null;
+  exporting=true;setReady(true);progress.setIndeterminate(false);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);
+  status.setText("المرحلة الأولى: تجهيز السرعة للمقاطع… سيب الشاشة مفتوحة.");
+  final int[] at={0};
+  final java.util.ArrayList<Clips.Seg> done=new java.util.ArrayList<>();
+  final Runnable next=new Runnable(){public void run(){
+   if(at[0]>=segs.size()){
+    prepassSegs=done;speedPrepassDone=true;
+    android.util.Log.i("MOOCUTSPEED","prepass done segs="+done.size()+" temps="+prepassTemps.size());
+    status.setText("المرحلة التانية: تجميع الفيديو… سيب الشاشة مفتوحة.");
+    exportNow();
+    return;
+   }
+   final Clips.Seg sg=segs.get(at[0]);
+   final File out=new File(getCacheDir(),"speed-"+System.currentTimeMillis()+"-"+at[0]+".mp4");
+   final long want=Math.max(1,Math.round(sg.lengthMs()/sp));
+   try{
+    androidx.media3.common.audio.SpeedProvider prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
+    android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);
+    java.util.List<androidx.media3.common.audio.AudioProcessor> ca=new java.util.ArrayList<>();ca.add(cpr.first);
+    java.util.List<androidx.media3.common.Effect> ce=new java.util.ArrayList<>();ce.add(cpr.second);
+    int[] hs={480,720,1080};
+    java.util.List<androidx.media3.common.Effect> ie=new java.util.ArrayList<>();
+    ie.add(androidx.media3.effect.Presentation.createForHeight(hs[Math.max(0,Math.min(2,qualSpin.getSelectedItemPosition()))]));
+    MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
+    EditedMediaItem em=new EditedMediaItem.Builder(mi).setRemoveAudio(false).setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),ie)).build();
+    java.util.List<androidx.media3.transformer.EditedMediaItemSequence> sq=new java.util.ArrayList<>();
+    sq.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(em).build());
+    Transformer.Builder tb=new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC);
+    try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(12000000).build()).build());}catch(Exception ignored){}
+    tb.addListener(new Transformer.Listener(){
+     @Override public void onCompleted(Composition c,ExportResult r){
+      long got=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(out.getAbsolutePath());got=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
+      long tol=Math.max(300,want/20);
+      android.util.Log.i("MOOCUTSPEED","seg "+at[0]+" want="+want+" got="+got+" bytes="+out.length());
+      if(got<=0||Math.abs(got-want)>tol){
+       out.delete();speedPrepassFail("مقطع "+TrimBar.ar(String.valueOf(at[0]+1))+" طلع "+seconds(got)+" ثانية بدل "+seconds(want)+" بعد السرعة. وقفت التصدير بدل ما أجمّع ملف غلط.");
+       return;
+      }
+      prepassTemps.add(out);done.add(new Clips.Seg(Uri.fromFile(out),0,got,sg.vol));
+      progress.setProgress((int)(100L*(at[0]+1)/segs.size()));at[0]++;handler.post(next);
+     }
+     @Override public void onError(Composition c,ExportResult r,ExportException ex){
+      out.delete();speedPrepassFail(ExportHints.message(ex.errorCode)+" (مقطع "+TrimBar.ar(String.valueOf(at[0]+1))+")");
+     }
+    });
+    transformer=tb.build();
+    transformer.start(new Composition.Builder(sq).setEffects(new Effects(ca,withFrameDrop(ce))).build(),out.getAbsolutePath());
+    handler.post(progressTick);
+   }catch(Exception e){lastExportError="prepass "+e;speedPrepassFail("تعذر تجهيز السرعة.");}
+  }};
+  next.run();
+ }
+
+ private void speedPrepassFail(String why){
+  android.util.Log.e("MOOCUTSPEED","prepass failed: "+why);
+  clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;
+  cancelExport();status.setText("التصدير وقف: "+why);
+ }
+
+ /** Temp files go as soon as they are not needed: a long project makes one per segment. */
+ private void clearPrepassTemps(){
+  for(File f:prepassTemps)if(f!=null&&f.exists())f.delete();
+  prepassTemps.clear();
+ }
+
  /** Second pass: only the speed change, applied to the finished pass-1 file. */
  private void startSpeedPass(final float s,Transformer.Listener l){
   try{
@@ -1531,7 +1615,7 @@ public class MainActivity extends Activity {
  }
  private final Runnable progressTick=new Runnable(){public void run(){if(!exporting||transformer==null)return;ProgressHolder p=new ProgressHolder();int s=transformer.getProgress(p);progress.setIndeterminate(s!=Transformer.PROGRESS_STATE_AVAILABLE);if(s==Transformer.PROGRESS_STATE_AVAILABLE)progress.setProgress(p.progress);handler.postDelayed(this,400);}};
  private void discardOutput(){if(save.getVisibility()!=View.GONE)save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}
- private void cancelExport(){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}boolean wasCombining=combining;combining=false;if(transformer!=null)transformer.cancel();transformer=null;exporting=false;handler.removeCallbacks(progressTick);discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(source!=null);status.setText(wasCombining?"تم إلغاء فتح المقاطع. مفيش مشروع جديد اتفتح.":"تم إلغاء التصدير. الفيديو الأصلي زي ما هو.");}
+ private void cancelExport(){clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}boolean wasCombining=combining;combining=false;if(transformer!=null)transformer.cancel();transformer=null;exporting=false;handler.removeCallbacks(progressTick);discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(source!=null);status.setText(wasCombining?"تم إلغاء فتح المقاطع. مفيش مشروع جديد اتفتح.":"تم إلغاء التصدير. الفيديو الأصلي زي ما هو.");}
  private void showLicenses(){
   try{String[] files=getAssets().list("licenses");java.util.Arrays.sort(files);new AlertDialog.Builder(this).setTitle("تراخيص الخطوط والمكتبات").setItems(files,(dialog,which)->{try(InputStream in=getAssets().open("licenses/"+files[which])){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);TextView t=new TextView(this);t.setPadding(dp(16),dp(16),dp(16),dp(16));t.setText(new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));t.setTextIsSelectable(true);ScrollView sc=new ScrollView(this);sc.addView(t);new AlertDialog.Builder(this).setTitle(files[which]).setView(sc).setPositiveButton("إغلاق",null).show();}catch(Exception e){status.setText("تعذر فتح الترخيص.");}}).setNegativeButton("إغلاق",null).show();}catch(Exception ignored){}
  }
