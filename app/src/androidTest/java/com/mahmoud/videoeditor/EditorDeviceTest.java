@@ -400,13 +400,35 @@ public class EditorDeviceTest {
   }
  }
 
+ /** The long clip is pushed to the phone's Downloads by the CI script. The app cannot read that path
+  *  directly on Android 13, so it is found through MediaStore and copied into the app's own cache. */
+ private File longFixture(android.content.Context ctx) throws Exception {
+  final File out=new File(ctx.getCacheDir(),"long_project.mp4");
+  if(out.length()>1000000) return out;
+  android.net.Uri found=null;
+  try(android.database.Cursor c=ctx.getContentResolver().query(
+      android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+      new String[]{android.provider.MediaStore.Video.Media._ID,android.provider.MediaStore.Video.Media.DISPLAY_NAME},
+      null,null,null)){
+   while(c!=null&&c.moveToNext()){
+    String name=c.getString(1);
+    if(name!=null&&name.startsWith("long_project")){found=android.content.ContentUris.withAppendedId(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,c.getLong(0));break;}
+   }
+  }
+  if(found==null) return out;
+  try(java.io.InputStream is=ctx.getContentResolver().openInputStream(found);java.io.OutputStream os=new java.io.FileOutputStream(out)){
+   byte[] buf=new byte[1<<16];int n;while((n=is.read(buf))>0)os.write(buf,0,n);
+  }
+  return out;
+ }
+
  /** A real length, not a fixture: five minutes and forty seconds, cut, a hole deleted, and 2x speed.
   *  The short fixtures cannot show a relative error that grows with length, and that is what a person
   *  with a real video feels. The long source is pushed into the app's own cache by the CI script. */
  @Test public void longProjectCutDeleteAndSpeedKeepsItsLength() throws Exception {
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  final File in=new File(ctx.getCacheDir(),"long_project.mp4");
-  Assert.assertTrue("the long fixture is missing from the app cache ("+in.length()+" bytes)",in.length()>1000000);
+  final File in=longFixture(ctx);
+  Assert.assertTrue("the long fixture is missing ("+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
