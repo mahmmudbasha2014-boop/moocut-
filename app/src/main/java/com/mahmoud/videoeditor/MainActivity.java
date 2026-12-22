@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
  private Thread asrThread;
  private String[] fontFiles,fontLabels;
  private boolean combining; private Uri source; private long duration; long totalDurationMs(){return duration;} String statusText(){return status.getText().toString();} boolean isCombining(){return combining;} private Transformer transformer; private File output;
- private boolean exporting=false,previewing=false,saving=false; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
+ private boolean exporting=false,previewing=false,saving=false; private boolean keyTitleDemo=false; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
  ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private int fitPos=0; private Spinner fitSpin; private int transitionPos=0; private int transitionMs=500; private Spinner transitionSpin; private TextView transitionLabel; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
  private static final char[] AR_DIGITS={'\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'};
  static String arDigits(String s){if(s==null)return null;StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c>='0'&&c<='9')b.append(AR_DIGITS[c-'0']);else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
@@ -763,6 +763,7 @@ public class MainActivity extends Activity {
     laneSel=0;syncLanes();updateOverlayInfo();
     status.setText(refused?VideoLanes.fullText()+" — شيل واحد الأول.":"المسارات: "+TrimBar.ar(String.valueOf(lanes.size()))+".");
     android.util.Log.i("MOOCUTLANE","demo lanes="+lanes.size()+" refused="+refused);},8000);
+  if(it.getStringExtra("mt_key_title")!=null&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)keyTitleDemo=true;
   final int demoOverlay=it.getIntExtra("mt_demo_overlay",-1);
   if(demoOverlay>0&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||source==null)return;lanes.clear();lanes.add(new VideoLanes.Lane(source.toString(),0,demoOverlay,(long)(duration*0.6)));laneSel=0;syncLanes();android.util.Log.i("MOOCUTLANE","overlay set "+demoOverlay+"ms");},8000);
   final int demoSplit=it.getIntExtra("mt_demo_split",-1);
@@ -1226,7 +1227,17 @@ public class MainActivity extends Activity {
    if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(),capFace,capStyle));
    if(titleRange!=null){int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0,-0.76f};
     CaptionOverlay.Style style=new CaptionOverlay.Style(sizes[titleSize.getSelectedItemPosition()],colors[titleColor.getSelectedItemPosition()],titleBackground.isChecked(),places[titlePosition.getSelectedItemPosition()]);
-    overlays.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(titleRange.startMs,titleRange.endMs,heading)),face,style));
+    if(keyTitleDemo){
+     long span=Math.max(1,titleRange.endMs-titleRange.startMs);
+     java.util.List<Keyframes.Key> yk=new java.util.ArrayList<>(),sk=new java.util.ArrayList<>(),ak=new java.util.ArrayList<>();
+     Keyframes.add(yk,0,0.60f);Keyframes.add(yk,span,-0.30f);
+     Keyframes.add(sk,0,0.65f);Keyframes.add(sk,span,1.35f);
+     Keyframes.add(ak,0,0f);Keyframes.add(ak,span*35/100,1f);Keyframes.add(ak,span,0.25f);
+     overlays.add(new KeyTitleOverlay(heading,face,style,titleRange.startMs,titleRange.endMs,yk,sk,ak));
+     android.util.Log.i("MOOCUTKEYS","title keyframes on: y 0.60->-0.30 scale 0.65->1.35 alpha 0->1->0.25 over "+span+"ms");
+    }else{
+     overlays.add(new CaptionOverlay(java.util.Collections.singletonList(new CaptionOverlay.Cue(titleRange.startMs,titleRange.endMs,heading)),face,style));
+    }
    }
    if(!overlays.isEmpty())effects.add(new androidx.media3.effect.OverlayEffect(overlays));
     boolean anyHoles=false,reord=false;
