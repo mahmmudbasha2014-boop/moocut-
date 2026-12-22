@@ -401,7 +401,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   // Edge-to-edge insets on Android 15.
   root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);root.addView(outer,new FrameLayout.LayoutParams(-1,-1));
-  status=text("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(5),dp(16),dp(5));status.setBackgroundColor(0xff0F151D);status.setMaxLines(2);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
+  status=text("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(12),dp(16),dp(6));status.setBackgroundColor(0xff0F151D);status.setMaxLines(2);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
   FrameLayout content=new FrameLayout(this);contentBox=content;outer.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout box;
   // ===== home =====
@@ -725,6 +725,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  box=panels[4];
   preview=button("معاينة الجزء المحدد",box);export=button("تصدير الفيديو",box);styleBtn(export,true);
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setVisibility(View.GONE);box.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
+  /* The number goes next to the bar, not only in the banner: the eye waits on the bar, and the banner can be
+     clipped by the status bar (it was, in the 20:00 screenshot). */
+  progressLabel=text("",14,0xff67e8f9);progressLabel.setVisibility(View.GONE);progressLabel.setTag("export-progress");box.addView(progressLabel);
   save=button("حفظ نسخة MP4",box);styleBtn(save,true);save.setVisibility(View.GONE);cancel=button("إلغاء التصدير",box);cancel.setVisibility(View.GONE);
   box.addView(text("البداية دي لفيديو واحد. الماسك وإزالة الخلفية والدمج لسه مش موجودين. الكابشن والفلتر محتاجين اختبار فعلي.",13,0xff94a3b8));
   preview.setOnClickListener(v->preview());export.setOnClickListener(v->export());
@@ -1185,7 +1188,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    if(twoPass)wanted=12000000;
    if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).build()).build());}catch(Exception ignored){}}
    transformer=tb.addListener(new Transformer.Listener(){
-    @Override public void onCompleted(Composition c,ExportResult result){if(pass2Speed>0){float s2=pass2Speed;pass2Speed=0;startSpeedPass(s2,this);return;}if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();
+    @Override public void onCompleted(Composition c,ExportResult result){if(pass2Speed>0){float s2=pass2Speed;pass2Speed=0;startSpeedPass(s2,this);return;}if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);if(progressLabel!=null)progressLabel.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();
      /* The export must be the length of the part that was selected. A file that comes out shorter
         is wrong, and a wrong file must never reach the save step. */
      if(!twoPass){long[] laneEnds=new long[lanes.size()];
@@ -1201,7 +1204,8 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
     @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;lastExportError="onError "+ex.errorCode+" "+ex.getMessage();android.util.Log.e("MOOCUTEXPORT","code="+ex.errorCode+" msg="+ex.getMessage(),ex.getCause()!=null?ex.getCause():ex);cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
    }).build();
-   lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);exportStartedMs=System.currentTimeMillis();status.setText("جاري تجهيز الفيديو… بدأ من ٠:٠٠");
+   lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);exportStartedMs=System.currentTimeMillis();status.setText("جاري التصدير…");
+   if(progressLabel!=null){progressLabel.setVisibility(View.VISIBLE);progressLabel.setText("٠:٠٠ منقضي");}
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
    int rot=rotSpin.getSelectedItemPosition();if(rot>0)effects.add(new androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees(rot*90f).build());
    float[] ratios={0,9f/16f,1f,16f/9f};int ri=ratioSpin.getSelectedItemPosition();int fitMode=fitPos==1?androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT:androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP;if(ri>0)effects.add(androidx.media3.effect.Presentation.createForAspectRatio(ratios[ri],fitMode));
@@ -1640,7 +1644,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    transformer.start(new Composition.Builder(sq).setEffects(new Effects(ca,withFrameDrop(ce))).build(),out2.getAbsolutePath());handler.post(progressTick);
   }catch(Exception e){lastExportError="pass2 "+e;cancelExport();status.setText("تعذر تطبيق السرعة. جرّب من غير كابشن.");}
  }
- private long exportStartedMs=0;
+ private long exportStartedMs=0; private TextView progressLabel;
 /** Elapsed export time as m:ss, in the digits the app uses everywhere else. */
 private String exportElapsed(){long e=Math.max(0,System.currentTimeMillis()-exportStartedMs);return TrimBar.ar((e/60000)+":"+String.format(java.util.Locale.US,"%02d",(e/1000)%60));}
 /* The person watching an export needs a number that moves: the percentage when the transformer reports one,
@@ -1652,8 +1656,10 @@ private final Runnable progressTick=new Runnable(){public void run(){
   int s=transformer.getProgress(p);
   boolean known=s==Transformer.PROGRESS_STATE_AVAILABLE;
   progress.setIndeterminate(!known);
-  if(known){progress.setProgress(p.progress);status.setText("جاري تجهيز الفيديو… "+TrimBar.ar(String.valueOf(p.progress))+"٪ · "+exportElapsed());}
-  else status.setText("جاري تجهيز الفيديو… بدأ من "+exportElapsed());
+  if(known)progress.setProgress(p.progress);
+  String line=(known?TrimBar.ar(String.valueOf(p.progress))+"٪ · ":"")+exportElapsed()+" منقضي";
+  if(progressLabel!=null)progressLabel.setText(line);
+  status.setText("جاري التصدير…");
   handler.postDelayed(this,400);}};
  private void discardOutput(){if(save.getVisibility()!=View.GONE)save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}
  private void cancelExport(){clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}boolean wasCombining=combining;combining=false;if(transformer!=null)transformer.cancel();transformer=null;exporting=false;handler.removeCallbacks(progressTick);discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(source!=null);status.setText(wasCombining?"تم إلغاء فتح المقاطع. مفيش مشروع جديد اتفتح.":"تم إلغاء التصدير. الفيديو الأصلي زي ما هو.");}
