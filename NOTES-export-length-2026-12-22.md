@@ -79,3 +79,15 @@ Two numbers that were wrong before and are worth keeping:
 
 The length gate stays at its flat 120 ms; the frame-aware tolerance that was tried for one run was reverted
 once the split snapped, so a real loss still fails.
+
+## Length at 1080p, and what the emulator cannot do (22 Dec, evening)
+
+- 1080p, 60 s source, a 10..50 s cut: exported `duration=40.000000` against 40.000 requested, 0.000% off
+  (run 51109111367). The file the app handed back measured the same 40.000.
+- 8 minutes, 320x240: **not verified**. The test waited 16 minutes (the wait now follows the project length)
+  and the export had still not finished (run 51106810616); no file was produced, so no length number exists.
+  On the emulator (software encoding) an 8 minute timeline takes longer than 2x its own length. That is the
+  emulator's ceiling, not a phone measurement.
+
+The wait in the device tests now scales with the project (`exportWaitTicks`: four 500 ms ticks per second of
+timeline, minimum 100 s), because a fixed 100 s wait called a working export unfinished.
