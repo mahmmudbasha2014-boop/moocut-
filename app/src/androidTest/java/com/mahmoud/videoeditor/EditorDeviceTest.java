@@ -447,7 +447,10 @@ public class EditorDeviceTest {
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(3000);
    // cut the first ten seconds and the last ten
-   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText("330");});
+   MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
+   long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
+   final long endSec=Math.max(20,(srcMs-10000)/1000);
+   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
    // move the playhead into the clip, split, and delete the middle part
    final int[] geo=new int[4];
