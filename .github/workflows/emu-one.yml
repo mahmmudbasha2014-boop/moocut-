@@ -59,16 +59,7 @@ jobs:
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"
             # leave the app installed: connectedAndroidTest uninstalls it at the end, and the exported
             # file goes with it. Without this the pull finds an empty cache ("total 0").
-            # The test runs in the background and the screen is photographed while it runs: a status line that
-            # says "42%" proves nothing about whether the number moves, and only a picture of two moments does.
-            ./gradlew -Pci connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.mahmoud.videoeditor.EditorDeviceTest#${{ inputs.method }} --no-daemon > /tmp/one.log 2>&1 || echo "TEST RUN FAILED" &
-            GPID=$!
-            mkdir -p /tmp/pulled
-            for i in 1 2 3 4 5 6 7 8; do
-              sleep 12
-              adb exec-out screencap -p > /tmp/pulled/screen-$i.png 2>/dev/null || true
-            done
-            wait $GPID || true
+            ./gradlew -Pci connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.mahmoud.videoeditor.EditorDeviceTest#${{ inputs.method }} --no-daemon > /tmp/one.log 2>&1 || echo "TEST RUN FAILED"
             tail -40 /tmp/one.log
             # The evidence is pulled before the exit check: a failing test is exactly the run whose
             # exported file has to be measured, and exiting first left every failure without its file.
