@@ -1392,7 +1392,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      exportPieces=Math.max(1,segs.size());
      android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size()
        +" segTotal="+segTotal+" sp="+sp+" expect="+exportExpectedMs);
-     transformer.start(new Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
+     /* A timeline with no audio track at all still needs one in the composition: with nothing to mux the
+        encoder stops and the export ends in 7002 (run 51311084652: the same window that finishes when the
+        source carries a silent track). This asks media3 for a silent track instead of a missing one. */
+     androidx.media3.transformer.Composition.Builder cb=new androidx.media3.transformer.Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects)));
+     if(!anyAudio){try{cb.experimentalSetForceAudioTrack(true);}catch(Exception ignored){}}
+     transformer.start(cb.build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
     exportExpectedMs=Math.max(1,r.endMs-r.startMs);
     exportPieces=1;
