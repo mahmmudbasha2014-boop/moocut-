@@ -1563,14 +1563,22 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   *  (measured: the same ten second window at 2x failed on a fixture with no audio track and finished
   *  once the fixture carried a silent one, runs 51298246234 and 51300958151). */
  private boolean hasAudioTrack(Uri u){
-  try(android.media.MediaExtractor ex=new android.media.MediaExtractor()){
-   ex.setDataSource(this,u);
+  android.media.MediaExtractor ex=new android.media.MediaExtractor();
+  try(android.content.res.AssetFileDescriptor afd=getContentResolver().openAssetFileDescriptor(u,"r")){
+   if(afd==null){android.util.Log.i("MOOCUTSPEED","audio unknown (no fd) "+u);return true;}
+   ex.setDataSource(afd.getFileDescriptor(),afd.getStartOffset(),afd.getLength());
    for(int t=0;t<ex.getTrackCount();t++){
     String m=ex.getTrackFormat(t).getString(android.media.MediaFormat.KEY_MIME);
     if(m!=null&&m.startsWith("audio/"))return true;
    }
-  }catch(Exception ignored){}
-  return false;
+   return false;
+  }catch(Exception e){
+   /* When the file cannot be read here, keep the old behaviour and assume it has audio: a wrong "no
+      audio" would drop the speed change from the audio and leave the sound out of step with the picture,
+      which is worse than the export stopping with a message. */
+   android.util.Log.i("MOOCUTSPEED","audio unknown "+e+" "+u);
+   return true;
+  }finally{ex.release();}
  }
  /** One line under the lane buttons: where the second clip starts and stops on the timeline. */
  private void updateOverlayInfo(){
