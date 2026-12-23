@@ -1383,7 +1383,15 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      exportPieces=Math.max(1,segs.size());
      android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size()
        +" segTotal="+segTotal+" sp="+sp+" expect="+exportExpectedMs);
-     transformer.start(new Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
+     /* A timeline with no audio track at all still needs one in the composition: the export stops with
+        7002 when the muxer has no audio to write (the same window finishes as soon as the source carries
+        a silent track, run 51300958151). The item keeps its audio request - removing it was tried and
+        did not help (run 51311084652) - and the composition is asked to supply a silent track instead. */
+     boolean anyAudio=false;for(Clips.Seg sg0:segs)if(hasAudioTrack(sg0.uri)){anyAudio=true;break;}
+     androidx.media3.transformer.Composition.Builder cb=new androidx.media3.transformer.Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects)));
+     if(!anyAudio)cb.experimentalSetForceAudioTrack(true);
+     android.util.Log.i("MOOCUTSPEED","timeline audio="+anyAudio+" forceSilent="+(!anyAudio));
+     transformer.start(cb.build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
     exportExpectedMs=Math.max(1,r.endMs-r.startMs);
     exportPieces=1;
@@ -1552,6 +1560,20 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   }
   android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" tail="+tail+" composition="+compositionMs+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());
   return items;
+ }
+ /** Whether this file carries an audio track at all. */
+ private boolean hasAudioTrack(Uri u){
+  android.media.MediaExtractor ex=new android.media.MediaExtractor();
+  try(android.content.res.AssetFileDescriptor afd=getContentResolver().openAssetFileDescriptor(u,"r")){
+   if(afd==null)return true;
+   ex.setDataSource(afd.getFileDescriptor(),afd.getStartOffset(),afd.getLength());
+   for(int t=0;t<ex.getTrackCount();t++){
+    String m=ex.getTrackFormat(t).getString(android.media.MediaFormat.KEY_MIME);
+    if(m!=null&&m.startsWith("audio/"))return true;
+   }
+   return false;
+  }catch(Exception e){android.util.Log.i("MOOCUTSPEED","audio unknown "+e);return true;}
+  finally{ex.release();}
  }
  /** One line under the lane buttons: where the second clip starts and stops on the timeline. */
  private void updateOverlayInfo(){
