@@ -1287,7 +1287,10 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     boolean anyHoles=false,reord=false;
     for(Clips.Clip cc:clips){if(!cc.holes.isEmpty())anyHoles=true;if(cc.reordered())reord=true;}
     if(segs.isEmpty()){cancelExport();status.setText("مفيش حاجة تتصدّر: المقاطع متشالة أو مقصوصة لصفر. رجّع مقطع أو وسّع القص.");return;}
-    if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f){
+    /* A project with video lanes must take the composition path even when the base clip is untouched: the
+       lane sequences are only built there, so a plain clip with a lane exported the clip alone and dropped
+       the lane (run 51269641404: the lane clip never appears in the file). */
+    if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f||!lanes.isEmpty()){
      java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
      java.util.List<androidx.media3.effect.TextureOverlay> compOverlays=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.Effect> itemEffects=new java.util.ArrayList<>(effects);
