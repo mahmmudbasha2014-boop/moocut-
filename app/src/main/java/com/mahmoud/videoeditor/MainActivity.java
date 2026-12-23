@@ -1296,12 +1296,6 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
        the lane (run 51269641404: the lane clip never appears in the file). */
     if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f||!lanes.isEmpty()){
      java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
-     /* Whether anything in this timeline has an audio track at all. A source with none (a screen
-        recording, a camera with the mic off) makes the export stop with 7002 when the item still asks
-        for its audio: leaving the audio half of the speed change out was not enough on its own (run
-        51308585352 logged "speed audio=false" and still failed), so the item drops audio as well. */
-     boolean anyAudio=false;for(Clips.Seg sg0:segs)if(hasAudioTrack(sg0.uri)){anyAudio=true;break;}
-     android.util.Log.i("MOOCUTSPEED","timeline audio="+anyAudio+" segs="+segs.size());
      java.util.List<androidx.media3.effect.TextureOverlay> compOverlays=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.Effect> itemEffects=new java.util.ArrayList<>(effects);
      if(!overlays.isEmpty())itemEffects.remove(itemEffects.size()-1);
@@ -1314,7 +1308,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       if(gain!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(gain));au.add(mx);}
       if(fadeAudio&&segs.size()>1){int idx=segs.indexOf(sg);boolean in=idx>0||(fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2);boolean out=idx<segs.size()-1||(fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2);au.add(new FadeAudio((long)(sg.lengthMs()/sp),Math.max(1,transitionMs),in,out));}
       MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
-      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(!anyAudio).setEffects(new Effects(au,itemEffects)).build());
+      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(false).setEffects(new Effects(au,itemEffects)).build());
      }
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
      java.util.List<androidx.media3.common.Effect> compEffects=new java.util.ArrayList<>();
@@ -1326,10 +1320,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      // The overlay goes first and the speed change last: drawn in source time the captions land in the right
      // place, and a composition overlay placed after the speed effect makes the muxer fail (7002).
      if(!compOverlays.isEmpty())compEffects.add(new androidx.media3.effect.OverlayEffect(compOverlays));
-     if(prov!=null){android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);
-      android.util.Log.i("MOOCUTSPEED","speed audio="+anyAudio+" segs="+segs.size());
-      if(anyAudio)compAudio.add(cpr.first);
-      compEffects.add(cpr.second);}
+     if(prov!=null){android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);compAudio.add(cpr.first);compEffects.add(cpr.second);}
      java.util.List<androidx.media3.transformer.EditedMediaItemSequence> seqs=new java.util.ArrayList<>();
      /* The first sequence of a Composition is the one drawn on top (measured in the single-clip path,
         probe 50787063730: base first, nothing in the corner, quadrant diff 4.85; base last, box visible,
@@ -1392,12 +1383,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      exportPieces=Math.max(1,segs.size());
      android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size()
        +" segTotal="+segTotal+" sp="+sp+" expect="+exportExpectedMs);
-     /* A timeline with no audio track at all still needs one in the composition: with nothing to mux the
-        encoder stops and the export ends in 7002 (run 51311084652: the same window that finishes when the
-        source carries a silent track). This asks media3 for a silent track instead of a missing one. */
-     androidx.media3.transformer.Composition.Builder cb=new androidx.media3.transformer.Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects)));
-     if(!anyAudio){try{cb.experimentalSetForceAudioTrack(true);}catch(Exception ignored){}}
-     transformer.start(cb.build(),output.getAbsolutePath());handler.post(progressTick);
+     transformer.start(new Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects))).build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
     exportExpectedMs=Math.max(1,r.endMs-r.startMs);
     exportPieces=1;
@@ -1567,29 +1553,6 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" tail="+tail+" composition="+compositionMs+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());
   return items;
  }
- /** Whether this file carries an audio track at all. A recording of the screen, a camera with the mic
-  *  off and a GIF turned into a video all arrive with no audio track, and the speed change has to know:
-  *  its audio half asks the muxer for audio frames that do not exist, and the export stops with 7002
-  *  (measured: the same ten second window at 2x failed on a fixture with no audio track and finished
-  *  once the fixture carried a silent one, runs 51298246234 and 51300958151). */
- private boolean hasAudioTrack(Uri u){
-  android.media.MediaExtractor ex=new android.media.MediaExtractor();
-  try(android.content.res.AssetFileDescriptor afd=getContentResolver().openAssetFileDescriptor(u,"r")){
-   if(afd==null){android.util.Log.i("MOOCUTSPEED","audio unknown (no fd) "+u);return true;}
-   ex.setDataSource(afd.getFileDescriptor(),afd.getStartOffset(),afd.getLength());
-   for(int t=0;t<ex.getTrackCount();t++){
-    String m=ex.getTrackFormat(t).getString(android.media.MediaFormat.KEY_MIME);
-    if(m!=null&&m.startsWith("audio/"))return true;
-   }
-   return false;
-  }catch(Exception e){
-   /* When the file cannot be read here, keep the old behaviour and assume it has audio: a wrong "no
-      audio" would drop the speed change from the audio and leave the sound out of step with the picture,
-      which is worse than the export stopping with a message. */
-   android.util.Log.i("MOOCUTSPEED","audio unknown "+e+" "+u);
-   return true;
-  }finally{ex.release();}
- }
  /** One line under the lane buttons: where the second clip starts and stops on the timeline. */
  private void updateOverlayInfo(){
   if(overlayInfo==null)return;
@@ -1650,8 +1613,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    try{
     androidx.media3.common.audio.SpeedProvider prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return sp;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
     android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);
-    java.util.List<androidx.media3.common.audio.AudioProcessor> ca=new java.util.ArrayList<>();
-    if(hasAudioTrack(sg.uri))ca.add(cpr.first);
+    java.util.List<androidx.media3.common.audio.AudioProcessor> ca=new java.util.ArrayList<>();ca.add(cpr.first);
     java.util.List<androidx.media3.common.Effect> ce=new java.util.ArrayList<>();ce.add(cpr.second);
     int[] hs={480,720,1080};
     java.util.List<androidx.media3.common.Effect> ie=new java.util.ArrayList<>();
@@ -1705,8 +1667,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    File in=output;File out2=new File(getCacheDir(),"export2-"+System.currentTimeMillis()+".mp4");
    androidx.media3.common.audio.SpeedProvider prov=new androidx.media3.common.audio.SpeedProvider(){public float getSpeed(long t){return s;}public long getNextSpeedChangeTimeUs(long t){return androidx.media3.common.C.TIME_UNSET;}};
    android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);
-   java.util.List<androidx.media3.common.audio.AudioProcessor> ca=new java.util.ArrayList<>();
-   if(hasAudioTrack(Uri.fromFile(in)))ca.add(cpr.first);
+   java.util.List<androidx.media3.common.audio.AudioProcessor> ca=new java.util.ArrayList<>();ca.add(cpr.first);
    java.util.List<androidx.media3.common.Effect> ce=new java.util.ArrayList<>();ce.add(cpr.second);
    // The speed effect needs a sized GL output (Presentation) in the pipeline; without it the video
    // pipeline stalls after one frame and the muxer fails (7002). This mirrors the normal speed export.

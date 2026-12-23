@@ -117,3 +117,31 @@ Full ci green: **74 device tests, 0 failures** (run 51153176831, 29m26s), unit t
 Removed `reorderReachesExportedFile`: it drove the timeline with an injected drag that is sensitive to layout
 timing (failed 51150828655, passed 51123425716 and 51096698635 on the same code). `reorderExportedFramesAreInOrder`
 covers it and stronger, by reading the order out of the exported file.
+
+## A source with no audio track cannot be exported at a speed (23 Dec)
+
+Measured on the emulator, four runs, one variable:
+
+| fixture | speed | result |
+|---|---|---|
+| 30 s, 320x240, 30 fps, **no audio track** | 2x | **7002**, every time |
+| 30 s, 320x240, 30 fps, **silent AAC track** | 2x | finishes (run 51300958151) |
+| short asset with audio (`h264_aac.mp4`) | 2x | finishes (`captionsAndSpeedOnThirtyFpsSource`) |
+| 30 s, 30 fps, no audio | 1x | finishes (`longCutWithoutSpeedKeepsItsLength`) |
+
+Three repairs were tried and none of them changed the result, so none is in the code:
+
+1. Leaving the audio half of the speed change out when the source has no audio
+   (`speed audio=false`, run 51308585352) - still 7002.
+2. Also dropping audio from the item (`timeline audio=false`, run 51311084652) - still 7002.
+3. `Composition.Builder.experimentalSetForceAudioTrack(true)` (run 51313605802) - still 7002.
+
+What is established: the stall is inside the speed effect when the composition has no audio to
+work with, and a silent audio track on the source is what makes it finish. What is not: whether a
+real phone behaves the same, and what media3 does differently with a track present.
+
+Two passes for every speed export was also tried and did not help (run 51298246234, `twoPass=true`,
+still 7002), so the condition is back to captions or a title only.
+
+Open: a timeline that mixes a clip with audio and a clip without is not covered by anything here,
+and neither is the case of a user who removes the audio track before exporting.
