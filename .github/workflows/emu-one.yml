@@ -59,11 +59,9 @@ jobs:
             # An audio track as well: a phone video has one, and the speed path is the one place where a
             # silent source is not the same thing (7002 "the muxer got no usable frames" is what a missing
             # audio track looks like when the export expects audio frames from it).
-            if [ "${{ inputs.audio }}" = "none" ]; then
-              ffmpeg -v error -y -f lavfi -i testsrc2=duration=${{ inputs.seconds }}:size=${{ inputs.size }}:rate=${{ inputs.rate }} -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v ${{ inputs.bitrate }} /tmp/long_project.mp4
-            else
-              ffmpeg -v error -y -f lavfi -i testsrc2=duration=${{ inputs.seconds }}:size=${{ inputs.size }}:rate=${{ inputs.rate }} -f lavfi -i anullsrc=r=44100:cl=stereo -shortest -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v ${{ inputs.bitrate }} -c:a aac -b:a 96k /tmp/long_project.mp4
-            fi
+            # One line: the emulator runner feeds the script to the shell line by line, so a multi-line
+            # if/fi ends with "Syntax error: end of file unexpected" (run 51303558249).
+            if [ "${{ inputs.audio }}" = "none" ]; then ffmpeg -v error -y -f lavfi -i testsrc2=duration=${{ inputs.seconds }}:size=${{ inputs.size }}:rate=${{ inputs.rate }} -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v ${{ inputs.bitrate }} /tmp/long_project.mp4; else ffmpeg -v error -y -f lavfi -i testsrc2=duration=${{ inputs.seconds }}:size=${{ inputs.size }}:rate=${{ inputs.rate }} -f lavfi -i anullsrc=r=44100:cl=stereo -shortest -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v ${{ inputs.bitrate }} -c:a aac -b:a 96k /tmp/long_project.mp4; fi
             ls -l /tmp/long_project.mp4
             ./gradlew -Pci installDebug --no-daemon > /tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
             adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO || true
