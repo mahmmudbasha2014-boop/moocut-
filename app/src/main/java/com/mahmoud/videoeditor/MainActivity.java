@@ -1487,12 +1487,16 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private EditedMediaItemSequence overlayLane(VideoLanes.Lane lane,long baseInMs){
   return new EditedMediaItemSequence.Builder(laneItems(lane,baseInMs,baseInMs+compositionMs)).build();
  }
+ /** Two frames at 15 fps: what a lane sequence loses at every item join. Measured on run 51281335520:
+  *  with a 1000 ms pad the lane appeared at 0.867, 134 ms early. Each item's end carries this much extra
+  *  and the tail pad is shortened by it, so the joins land on the frames the timeline asks for. */
+ static final long JOIN_FILL_MS=134;
  /** The lane's items: the empty space in front of a late clip, then the clip itself. */
  private java.util.List<EditedMediaItem> laneItems(VideoLanes.Lane lane,long baseInMs,long compositionMs){
   long[] sp=lane.span(duration);
   long ovIn=lane.inMs,ovLen=Math.max(1,Math.min(lane.lenMs,sp[1]-sp[0]));
   long pad=LaneGap.padMs(sp[0]);
-  MediaItem om=new MediaItem.Builder().setUri(Uri.parse(lane.uri)).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(ovIn).setEndPositionMs(ovIn+ovLen).build()).build();
+  MediaItem om=new MediaItem.Builder().setUri(Uri.parse(lane.uri)).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(ovIn).setEndPositionMs(ovIn+ovLen+JOIN_FILL_MS).build()).build();
   java.util.ArrayList<EditedMediaItem> items=new java.util.ArrayList<>();
   if(pad>0){
     /* The padding is the base clip itself, made transparent: same kind of item as the lane clip, so the
@@ -1501,7 +1505,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     java.util.ArrayList<androidx.media3.common.Effect> pe=new java.util.ArrayList<>();
     pe.add(new androidx.media3.effect.AlphaScale(0f));
     MediaItem pm=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
-      .setStartPositionMs(baseInMs).setEndPositionMs(Math.min(baseInMs+pad,duration)).build()).build();
+      .setStartPositionMs(baseInMs).setEndPositionMs(Math.min(baseInMs+pad+JOIN_FILL_MS,duration)).build()).build();
     items.add(new EditedMediaItem.Builder(pm).setRemoveAudio(true)
       .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),pe)).build());
   }
@@ -1522,11 +1526,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      lanes can sit on top. So every lane sequence is padded at the tail to the whole composition: a
      lane that stops at 2 s in a 6 s project must still be 6 s long, or the export comes out 2 s
      (measured: exportMs=1917 against compositionMs=6000, run 50804666316). */
-  /* No tail pad any more: the composition starts with a transparent copy of the base clip as one
-     continuous item (see the composition path), so the file's length and its frame timeline come from
-     a sequence with no joins. Every join in a lane sequence loses the incoming item's first frames
-     (run 51279037793: 59 frames, one 133 ms hole at 2.201), and a pad there only moved the hole. */
-  long tail=0;
+  /* The tail pad is still needed: without it the lane sequence ended at 2 s and its last frame held to
+     the end of the file (run 51281335520: green at 2.2 and at 3.5, where the base should be). */
+  long tail=Math.max(0,LaneGap.tailPadMs(sp[1],compositionMs)-JOIN_FILL_MS);
   if(tail>0){
     java.util.ArrayList<androidx.media3.common.Effect> te=new java.util.ArrayList<>();
     te.add(new androidx.media3.effect.AlphaScale(0f));
