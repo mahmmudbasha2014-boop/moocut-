@@ -1496,7 +1496,11 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   long[] sp=lane.span(duration);
   long ovIn=lane.inMs,ovLen=Math.max(1,Math.min(lane.lenMs,sp[1]-sp[0]));
   long pad=LaneGap.padMs(sp[0]);
-  MediaItem om=new MediaItem.Builder().setUri(Uri.parse(lane.uri)).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(ovIn).setEndPositionMs(ovIn+ovLen+JOIN_FILL_MS).build()).build();
+  /* The clip's own content stops one join short of its end: the next item's first 134 ms show the frame
+     before it, so the lane covers its window exactly (measured: with the full content the lane ran to
+     2.267 where the timeline says 2.000). */
+  long contentMs=Math.max(1,ovLen-JOIN_FILL_MS);
+  MediaItem om=new MediaItem.Builder().setUri(Uri.parse(lane.uri)).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(ovIn).setEndPositionMs(ovIn+contentMs).build()).build();
   java.util.ArrayList<EditedMediaItem> items=new java.util.ArrayList<>();
   if(pad>0){
     /* The padding is the base clip itself, made transparent: same kind of item as the lane clip, so the
@@ -1505,7 +1509,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     java.util.ArrayList<androidx.media3.common.Effect> pe=new java.util.ArrayList<>();
     pe.add(new androidx.media3.effect.AlphaScale(0f));
     MediaItem pm=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
-      .setStartPositionMs(baseInMs).setEndPositionMs(Math.min(baseInMs+pad+JOIN_FILL_MS,duration)).build()).build();
+      .setStartPositionMs(baseInMs).setEndPositionMs(Math.min(baseInMs+pad,duration)).build()).build();
     items.add(new EditedMediaItem.Builder(pm).setRemoveAudio(true)
       .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),pe)).build());
   }
@@ -1528,7 +1532,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      (measured: exportMs=1917 against compositionMs=6000, run 50804666316). */
   /* The tail pad is still needed: without it the lane sequence ended at 2 s and its last frame held to
      the end of the file (run 51281335520: green at 2.2 and at 3.5, where the base should be). */
-  long tail=Math.max(0,LaneGap.tailPadMs(sp[1],compositionMs)-JOIN_FILL_MS);
+  long tail=LaneGap.tailPadMs(sp[1],compositionMs);
   if(tail>0){
     java.util.ArrayList<androidx.media3.common.Effect> te=new java.util.ArrayList<>();
     te.add(new androidx.media3.effect.AlphaScale(0f));
