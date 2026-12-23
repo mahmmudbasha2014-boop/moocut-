@@ -180,3 +180,16 @@ frame is 67 ms on this material. That is the source's own resolution, not a tuni
 The test that measures this reads a corner pixel with OPTION_CLOSEST: the fixture is a green field
 with a red square in the middle, so a centre sample could never tell the lane from the base, and
 OPTION_CLOSEST_SYNC answered 1.5 s with the 2.5 s frame.
+
+## Close of 23 Dec
+
+Full suite on HEAD 67260eb: 76 device tests, 0 skipped, 0 failed (run 51335570840, 29m 43s). Before
+this morning the same suite was 74 tests with four of them skipping themselves through Assume.
+
+A timeline that mixes a clip with audio and a clip without exports at 2x and lands exactly on the
+length: `timeline audio=true forceSilent=false`, exportMs=17000 compositionMs=17000 for a 34 s
+project (run 51348706396). The silent-track repair therefore covers the mixture as well as the
+all-silent case.
+
+Still not measured: a project of five to eight minutes. The attempt at eight minutes ends on the
+emulator's job timeout, which is a limit of the machine, not a result about the app.
