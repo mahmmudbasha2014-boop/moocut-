@@ -1669,7 +1669,7 @@ public class EditorDeviceTest {
   }
  }
 
- @Test public void timelineShowsPlayheadTimeAndSelection() throws Exception {
+ @Test public void timelineShowsPlayheadTime() throws Exception {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
