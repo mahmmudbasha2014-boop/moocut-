@@ -1175,14 +1175,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   video.pause();previewing=false;discardOutput();
   output=new File(getCacheDir(),"export-"+System.currentTimeMillis()+".mp4");
    float[] speeds={0.5f,1f,1.5f,2f};final float userSp=speedPrepassDone?1f:speeds[speedSpin.getSelectedItemPosition()];
-   /* media3's speed effect stalls the encoder (muxer error 7002) whatever shares the export, and the
-      composition-wide speed effect stalls it on any length (run 51292900217: a three second window at 2x
-      failed the same way as ten seconds). Every speed export is two passes: pass 1 draws everything at
-      1x, pass 2 applies the speed to a file with no overlay and no composition speed effect left. The
-      old condition only did this when a caption or a title was set, so the most common speed export -
-      plain clip, no overlay - took the path the code itself documents as broken. A slower export that
-      produces a file beats a fast one that fails. */
-   final boolean twoPass=userSp!=1f;
+   // media3's speed effect stalls the encoder (muxer error 7002) whenever an overlay shares the export. So a caption or title with a speed change is exported in two passes: pass 1 draws everything at 1x, pass 2 only changes the speed of that finished file.
+   /* Two passes for every speed export was tried and did not help: with twoPass forced on, the same
+      ten second window at 2x still ended in 7002 (run 51298246234, log "twoPass=true"), so the stall is
+      inside the speed effect itself and not in what shares the composition. Until a speed route is found
+      that finishes on this device, the two-pass cost is not paid for every speed export. */
+   final boolean twoPass=userSp!=1f&&(!cues.isEmpty()||titleRange!=null);
    final float sp=twoPass?1f:userSp;pass2Speed=twoPass?userSp:0f;pass1Out=null;
   try{
    MediaItem item=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(r.startMs).setEndPositionMs(r.endMs).build()).build();
