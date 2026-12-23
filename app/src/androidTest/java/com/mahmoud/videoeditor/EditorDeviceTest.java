@@ -469,17 +469,23 @@ public class EditorDeviceTest {
    Assert.assertEquals("the lane was not added",1,laneCount[0]);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
-   android.graphics.Bitmap before=r.getFrameAtTime(400000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-   android.graphics.Bitmap during=r.getFrameAtTime(1500000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   /* OPTION_CLOSEST, not CLOSEST_SYNC: this fixture is 15 fps with sparse key frames, and the sync
+      option answered a request for 1.5 s with the 2.5 s frame (measured 33,60,206 - the base clip's
+      blue half - on a file whose 1.5 s frame is red). */
+   android.graphics.Bitmap before=r.getFrameAtTime(400000,MediaMetadataRetriever.OPTION_CLOSEST);
+   android.graphics.Bitmap during=r.getFrameAtTime(1500000,MediaMetadataRetriever.OPTION_CLOSEST);
    r.release();
    Assert.assertNotNull("no frame before the lane",before);
    Assert.assertNotNull("no frame during the lane",during);
-   int pb=before.getPixel(before.getWidth()/2,before.getHeight()/2);before.recycle();
-   int pd=during.getPixel(during.getWidth()/2,during.getHeight()/2);during.recycle();
+   /* Sample away from the centre: green_bg.mp4 is a green field with a red square in the middle, so the
+      centre pixel is red in the lane clip too and the lane could never be told from the base there. */
+   int sx=Math.max(1,before.getWidth()/8),sy=Math.max(1,before.getHeight()/8);
+   int pb=before.getPixel(sx,sy);before.recycle();
+   int pd=during.getPixel(sx,sy);during.recycle();
    int rb=(pb>>16)&255,gb=(pb>>8)&255,bb=pb&255;
    int rd=(pd>>16)&255,gd=(pd>>8)&255,bd=pd&255;
-   Assert.assertTrue("before the lane the frame should be the base clip, got "+rb+","+gb+","+bb,gb<rb&&gb<bb);
-   Assert.assertTrue("during the lane the frame should be the lane clip, got "+rd+","+gd+","+bd,gd>rd+40&&gd>bd+40);
+   Assert.assertTrue("before the lane the frame should be the base clip's red, got "+rb+","+gb+","+bb,rb>120&&gb<90&&bb<90);
+   Assert.assertTrue("during the lane the frame should be the lane clip's green, got "+rd+","+gd+","+bd,gd>120&&rd<90);
   }
  }
 

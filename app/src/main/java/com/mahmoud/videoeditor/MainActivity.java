@@ -1317,7 +1317,14 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      // place, and a composition overlay placed after the speed effect makes the muxer fail (7002).
      if(!compOverlays.isEmpty())compEffects.add(new androidx.media3.effect.OverlayEffect(compOverlays));
      if(prov!=null){android.util.Pair<androidx.media3.common.audio.AudioProcessor,androidx.media3.common.Effect> cpr=Effects.createExperimentalSpeedChangingEffect(prov);compAudio.add(cpr.first);compEffects.add(cpr.second);}
-     java.util.List<androidx.media3.transformer.EditedMediaItemSequence> seqs=new java.util.ArrayList<>();seqs.add(seq);
+     java.util.List<androidx.media3.transformer.EditedMediaItemSequence> seqs=new java.util.ArrayList<>();
+     /* The first sequence of a Composition is the one drawn on top (measured in the single-clip path,
+        probe 50787063730: base first, nothing in the corner, quadrant diff 4.85; base last, box visible,
+        diff 39.23). So the lanes are added BEFORE the base clip here as well. With the base first the
+        lane sequences were built and logged and the file still came out as the base alone (run
+        51271475362: seqs=2, lane start=1000 end=2000, and no lane pixel anywhere in the export). */
+     for(int li:VideoLanes.composeOrder(lanes))seqs.add(overlayLane(lanes.get(li),r.startMs));
+     seqs.add(seq);
      if(music!=null){long totalMs=0;for(Clips.Seg sg0:segs)totalMs+=sg0.lengthMs();long md=totalMs;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
       long outMs=Math.max(200,(long)(totalMs/sp));
       /* The music block sits where the person put it. A sequence has no gap at the head, so the space
@@ -1353,7 +1360,6 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       }
       android.util.Log.i("MOOCUTAUDIO","music start="+mStart+" len="+musicLen+" md="+md+" filled="+filled+" totalMs="+totalMs+" items="+mitems.size());
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(mitems).build());}
-     for(int li:VideoLanes.exportOrder(lanes)){seqs.add(overlayLane(lanes.get(li),r.startMs));}
      long segTotal=0;for(Clips.Seg sg0:segs)segTotal+=sg0.lengthMs();
      exportExpectedMs=Math.max(1,Math.round(segTotal/sp));
      exportPieces=Math.max(1,segs.size());
