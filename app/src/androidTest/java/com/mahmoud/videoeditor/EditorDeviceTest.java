@@ -450,6 +450,42 @@ public class EditorDeviceTest {
   }
  }
 
+
+ /** A video lane has to reach the exported file, at its own time. The model and the strip are tested, the
+  *  export path is wired - but nothing yet proves a lane is in the finished video where it says it is. */
+ @Test public void aVideoLaneAppearsInTheExportedFileAtItsTime() throws Exception {
+  final File base=stage("red_blue.mp4"),lane=stage("green_bg.mp4");
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(ctx.getCacheDir(),"lane_export.mp4");out.delete();
+  final android.content.Intent it=new android.content.Intent(ctx,MainActivity.class);
+  // debug hook: one lane, green_bg from 1000 ms for 1000 ms
+  it.putExtra("mt_demo_lanes",Uri.fromFile(lane)+"@1000,1000");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(it)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(base)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   // the demo hook applies the lanes eight seconds after launch
+   final int[] laneCount={0};
+   for(int i=0;i<30&&laneCount[0]==0;i++){Thread.sleep(1000);s.onActivity((MainActivity a)->{laneCount[0]=a.lanes.size();});}
+   Assert.assertEquals("the lane was not added",1,laneCount[0]);
+   exportTo(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap before=r.getFrameAtTime(400000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   android.graphics.Bitmap during=r.getFrameAtTime(1500000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   r.release();
+   Assert.assertNotNull("no frame before the lane",before);
+   Assert.assertNotNull("no frame during the lane",during);
+   int pb=before.getPixel(before.getWidth()/2,before.getHeight()/2);before.recycle();
+   int pd=during.getPixel(during.getWidth()/2,during.getHeight()/2);during.recycle();
+   int rb=(pb>>16)&255,gb=(pb>>8)&255,bb=pb&255;
+   int rd=(pd>>16)&255,gd=(pd>>8)&255,bd=pd&255;
+   Assert.assertTrue("before the lane the frame should be the base clip, got "+rb+","+gb+","+bb,gb<rb&&gb<bb);
+   Assert.assertTrue("during the lane the frame should be the lane clip, got "+rd+","+gd+","+bd,gd>rd+40&&gd>bd+40);
+  }
+ }
+
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
