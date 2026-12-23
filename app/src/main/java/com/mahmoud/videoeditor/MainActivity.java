@@ -1181,7 +1181,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       1x, pass 2 applies the speed to a file with no overlay and no composition speed effect left. The
       old condition only did this when a caption or a title was set, so the most common speed export -
       plain clip, no overlay - took the path the code itself documents as broken. A slower export that
-      produces a file beats a fast one that fails. */2 only changes the speed of that finished file.
+      produces a file beats a fast one that fails. */
    final boolean twoPass=userSp!=1f;
    final float sp=twoPass?1f:userSp;pass2Speed=twoPass?userSp:0f;pass1Out=null;
   try{
