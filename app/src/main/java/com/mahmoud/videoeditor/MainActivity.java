@@ -1491,6 +1491,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   *  with a 1000 ms pad the lane appeared at 0.867, 134 ms early. Each item's end carries this much extra
   *  and the tail pad is shortened by it, so the joins land on the frames the timeline asks for. */
  static final long JOIN_FILL_MS=134;
+ /** One frame at 15 fps. Measured (run 51285901829): with the pad ending exactly at the lane's start the
+  *  lane showed from 0.933, one frame early, so the pad carries one frame and the clip its full content. */
+ static final long ONE_FRAME_MS=67;
  /** The lane's items: the empty space in front of a late clip, then the clip itself. */
  private java.util.List<EditedMediaItem> laneItems(VideoLanes.Lane lane,long baseInMs,long compositionMs){
   long[] sp=lane.span(duration);
@@ -1499,7 +1502,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   /* The clip's own content stops one join short of its end: the next item's first 134 ms show the frame
      before it, so the lane covers its window exactly (measured: with the full content the lane ran to
      2.267 where the timeline says 2.000). */
-  long contentMs=Math.max(1,ovLen-JOIN_FILL_MS);
+  long contentMs=Math.max(1,ovLen);
   MediaItem om=new MediaItem.Builder().setUri(Uri.parse(lane.uri)).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(ovIn).setEndPositionMs(ovIn+contentMs).build()).build();
   java.util.ArrayList<EditedMediaItem> items=new java.util.ArrayList<>();
   if(pad>0){
@@ -1509,7 +1512,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     java.util.ArrayList<androidx.media3.common.Effect> pe=new java.util.ArrayList<>();
     pe.add(new androidx.media3.effect.AlphaScale(0f));
     MediaItem pm=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
-      .setStartPositionMs(baseInMs).setEndPositionMs(Math.min(baseInMs+pad,duration)).build()).build();
+      .setStartPositionMs(baseInMs).setEndPositionMs(Math.min(baseInMs+pad+ONE_FRAME_MS,duration)).build()).build();
     items.add(new EditedMediaItem.Builder(pm).setRemoveAudio(true)
       .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),pe)).build());
   }
