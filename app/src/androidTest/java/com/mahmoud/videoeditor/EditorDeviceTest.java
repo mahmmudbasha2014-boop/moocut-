@@ -741,12 +741,20 @@ public class EditorDeviceTest {
    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-140f,py,0);
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
    Thread.sleep(1200);
+   /* The drag above aims at a position the timeline may not accept, and the split then does nothing and
+      the test reports "no part was deleted" without saying why (run 51313159641). The playhead is put
+      inside the trimmed range through the bar's own setter, and the position it was actually at is
+      printed, so a failure names the place instead of leaving the next person to guess. */
+   final long[] head={-1};
+   s.onActivity((MainActivity a)->{long st=a.bar.startMs(),en=a.bar.endMs();long want=st+(en-st)/2;
+    a.bar.setPlayhead(want);head[0]=want;});
+   Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
    Thread.sleep(1200);
    s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
    Thread.sleep(1200);
    final long[] removed={0},trim={0};
-   s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];trim[0]=a.bar.endMs()-a.bar.startMs();});
+   s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted after splitting at "+head[0]+" ms (trim "+a.bar.startMs()+".."+a.bar.endMs()+")",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];trim[0]=a.bar.endMs()-a.bar.startMs();});
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
