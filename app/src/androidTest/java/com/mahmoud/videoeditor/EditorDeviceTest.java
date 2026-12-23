@@ -746,8 +746,13 @@ public class EditorDeviceTest {
       inside the trimmed range through the bar's own setter, and the position it was actually at is
       printed, so a failure names the place instead of leaving the next person to guess. */
    final long[] head={-1};
+   /* splitHere() reads MainActivity.lastHeadMs, not the bar's own playhead: moving the bar alone left
+      the split looking at the old position and the test reported "no part was deleted after splitting
+      at 15000 ms" (run 51324359743). Both are set, the way a touch sets both. */
    s.onActivity((MainActivity a)->{long st=a.bar.startMs(),en=a.bar.endMs();long want=st+(en-st)/2;
-    a.bar.setPlayhead(want);head[0]=want;});
+    a.bar.setPlayhead(want);head[0]=want;
+    try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,want);}
+    catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
    Thread.sleep(1200);
