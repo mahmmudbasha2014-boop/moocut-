@@ -826,6 +826,32 @@ public class EditorDeviceTest {
   }
  }
 
+ /** The same speed change on a three second window of the same clip. longCutAndSpeedKeepsItsLength stops
+  *  with 7002 on a ten second window; this one says whether the speed path fails on the frame rate of the
+  *  source or on how much of it the effect has to run through. Nothing about the app changes for it. */
+ @Test public void speedOnAShortWindowOfTheLongClip() throws Exception {
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File in=longFixture(ctx);
+  Assert.assertTrue("no long fixture in this run (got "+in.length()+" bytes)",in.length()>1000000);
+  final File out=new File(ctx.getCacheDir(),"short_speed.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(3000);
+   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText("13");});
+   Thread.sleep(1200);
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   Thread.sleep(1000);
+   exportTo(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   Assert.assertTrue("3 s at 2x should be about 1500 ms, got "+got+" ms",Math.abs(got-1500)<=500);
+  }
+ }
+
  /** The same long cut at 1.5x. Together with the 2x test it says whether the stop follows the output
   *  length or how long the speed effect runs. */
  @Test public void longCutAt15xKeepsItsLength() throws Exception {
