@@ -193,3 +193,12 @@ all-silent case.
 
 Still not measured: a project of five to eight minutes. The attempt at eight minutes ends on the
 emulator's job timeout, which is a limit of the machine, not a result about the app.
+
+## 77/77 (23 Dec, run 51362523395)
+
+Finished 77 tests, 0 skipped, 0 failed, BUILD SUCCESSFUL in 29m 41s.
+
+The forced silent track had to be narrowed first: forcing one onto a composition whose sequences do
+not line up broke the lane export with 1001 (run 51351187365, the lane test passed alone and failed
+in the suite). It now applies only when the composition is a single sequence, which is the case it
+was written for.
