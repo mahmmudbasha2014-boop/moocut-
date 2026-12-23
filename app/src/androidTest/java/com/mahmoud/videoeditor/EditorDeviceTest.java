@@ -465,7 +465,7 @@ public class EditorDeviceTest {
    Assert.assertNotNull("editor did not open",exp[0]);
    // one lane: green_bg from 1000 ms for 1000 ms, through the app's own lane list
    final int[] laneCount={0};
-   s.onActivity((MainActivity a)->{a.currentLanes().clear();a.currentLanes().add(new VideoLanes.Lane(Uri.fromFile(lane),1000,1000,0));laneCount[0]=a.currentLanes().size();});
+   s.onActivity((MainActivity a)->{a.currentLanes().clear();a.currentLanes().add(new VideoLanes.Lane(Uri.fromFile(lane).toString(),1000,1000,0));laneCount[0]=a.currentLanes().size();});
    Assert.assertEquals("the lane was not added",1,laneCount[0]);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
