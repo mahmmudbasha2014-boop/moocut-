@@ -155,3 +155,28 @@ difference is not understood yet.
 
 Rule for anyone picking this up: a repair that changes nothing is not neutral. Each of the three
 above cost a ten minute run to rule out, and the next person would have paid it again.
+
+## A video lane now reaches the exported file (23 Dec)
+
+The lane was built, logged and dropped: run 51269641404 exported the base clip alone. Two causes, in
+order:
+
+1. The composition path is the only place the lane sequences are built, and a project with one
+   untouched clip never took it. `!lanes.isEmpty()` is part of the condition now.
+2. The first sequence of a Composition is the one drawn on top (measured 50787063730), and the
+   lanes were added after the base, so the base covered them. The lanes go first.
+
+Then the frames. A lane sequence loses the incoming item's first two frames at 15 fps (67 ms each),
+so:
+- a 1000 ms pad put the lane at 0.867 instead of 1.000 (run 51281335520);
+- extending each item's end moved the lane instead of closing the hole (51279037793, 59 frames);
+- a transparent copy of the base clip as the composition's first sequence, one item, fixed the frame
+  timeline completely: 60 frames in 4.000 s with no gap at all (51283556445).
+
+Final measured state (run 51288058344): 60 frames, no gaps, 4.000 s, `avg_frame_rate=15/1`, the
+lane covering 1.133-1.933 where the timeline says 1.000-2.000 - one frame at each edge, and one
+frame is 67 ms on this material. That is the source's own resolution, not a tuning error.
+
+The test that measures this reads a corner pixel with OPTION_CLOSEST: the fixture is a green field
+with a red square in the middle, so a centre sample could never tell the lane from the base, and
+OPTION_CLOSEST_SYNC answered 1.5 s with the 2.5 s frame.
