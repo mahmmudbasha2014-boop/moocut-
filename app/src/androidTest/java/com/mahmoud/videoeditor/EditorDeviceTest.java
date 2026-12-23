@@ -457,18 +457,15 @@ public class EditorDeviceTest {
   final File base=stage("red_blue.mp4"),lane=stage("green_bg.mp4");
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(ctx.getCacheDir(),"lane_export.mp4");out.delete();
-  final android.content.Intent it=new android.content.Intent(ctx,MainActivity.class);
-  // debug hook: one lane, green_bg from 1000 ms for 1000 ms
-  it.putExtra("mt_demo_lanes",Uri.fromFile(lane)+"@1000,1000");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(it)){
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(base)));});
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   // the demo hook applies the lanes eight seconds after launch
+   // one lane: green_bg from 1000 ms for 1000 ms, through the app's own lane list
    final int[] laneCount={0};
-   for(int i=0;i<30&&laneCount[0]==0;i++){Thread.sleep(1000);s.onActivity((MainActivity a)->{laneCount[0]=a.lanes.size();});}
+   s.onActivity((MainActivity a)->{a.currentLanes().clear();a.currentLanes().add(new VideoLanes.Lane(Uri.fromFile(lane),1000,1000,0));laneCount[0]=a.currentLanes().size();});
    Assert.assertEquals("the lane was not added",1,laneCount[0]);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
