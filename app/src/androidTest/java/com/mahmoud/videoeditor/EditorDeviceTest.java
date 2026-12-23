@@ -708,9 +708,10 @@ public class EditorDeviceTest {
  @Test public void longProjectCutDeleteAndSpeedKeepsItsLength() throws Exception {
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File in=longFixture(ctx);
-  // The long clip is pushed only by the emu-one workflow. In the full suite there is none, and a test
-  // that cannot run must say so instead of failing as if the app were broken.
-  org.junit.Assume.assumeTrue("no long fixture in this run",in.length()>1000000);
+  // The long clip is pushed by the workflow before the tests. It used to be optional here, skipped with
+  // Assume when it was missing: the run then reported green with four tests that never ran (run
+  // 51153176831: "74/74 completed (4 skipped)"). A test that cannot run must fail and say why.
+  Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
@@ -763,9 +764,10 @@ public class EditorDeviceTest {
  @Test public void longCutAndSpeedKeepsItsLength() throws Exception {
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File in=longFixture(ctx);
-  // The long clip is pushed only by the emu-one workflow. In the full suite there is none, and a test
-  // that cannot run must say so instead of failing as if the app were broken.
-  org.junit.Assume.assumeTrue("no long fixture in this run",in.length()>1000000);
+  // The long clip is pushed by the workflow before the tests. It used to be optional here, skipped with
+  // Assume when it was missing: the run then reported green with four tests that never ran (run
+  // 51153176831: "74/74 completed (4 skipped)"). A test that cannot run must fail and say why.
+  Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut_nosplit.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
@@ -798,9 +800,10 @@ public class EditorDeviceTest {
  @Test public void longCutWithoutSpeedKeepsItsLength() throws Exception {
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File in=longFixture(ctx);
-  // The long clip is pushed only by the emu-one workflow. In the full suite there is none, and a test
-  // that cannot run must say so instead of failing as if the app were broken.
-  org.junit.Assume.assumeTrue("no long fixture in this run",in.length()>1000000);
+  // The long clip is pushed by the workflow before the tests. It used to be optional here, skipped with
+  // Assume when it was missing: the run then reported green with four tests that never ran (run
+  // 51153176831: "74/74 completed (4 skipped)"). A test that cannot run must fail and say why.
+  Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut_1x.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
@@ -828,9 +831,10 @@ public class EditorDeviceTest {
  @Test public void longCutAt15xKeepsItsLength() throws Exception {
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File in=longFixture(ctx);
-  // The long clip is pushed only by the emu-one workflow. In the full suite there is none, and a test
-  // that cannot run must say so instead of failing as if the app were broken.
-  org.junit.Assume.assumeTrue("no long fixture in this run",in.length()>1000000);
+  // The long clip is pushed by the workflow before the tests. It used to be optional here, skipped with
+  // Assume when it was missing: the run then reported green with four tests that never ran (run
+  // 51153176831: "74/74 completed (4 skipped)"). A test that cannot run must fail and say why.
+  Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut_15x.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);

@@ -54,6 +54,17 @@ jobs:
           disk-size: 3072M
           ram-size: 3072M
           script: |
+            # A long fixture the length tests need. It used to exist only in the one-test workflow, so the
+            # four long tests skipped themselves with Assume and the suite still reported green. 40 s keeps
+            # the export inside this job's time budget and the tests scale their cut window to the length.
+            command -v ffprobe >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg; }
+            ffmpeg -v error -y -f lavfi -i testsrc2=duration=40:size=320x240:rate=30 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v 600k /tmp/long_project.mp4
+            ls -l /tmp/long_project.mp4
+            adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO || true
+            adb push /tmp/long_project.mp4 /sdcard/Download/long_project.mp4
+            adb shell content call --uri content://media/external --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+            sleep 5
+            adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"
             ./gradlew -Pci connectedDebugAndroidTest --no-daemon || echo FAILED > /tmp/inst_failed
             adb logcat -d -t 20000 | grep -i SilenceCutsNumbers | tail -2 > silence_numbers.txt 2>&1; cat silence_numbers.txt
             adb shell wm size >> /tmp/device.txt 2>&1; adb shell wm density >> /tmp/device.txt 2>&1; cat /tmp/device.txt
