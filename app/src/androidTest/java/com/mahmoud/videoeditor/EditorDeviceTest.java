@@ -839,6 +839,32 @@ public class EditorDeviceTest {
   }
  }
 
+ /** A project that mixes a clip with audio and a clip without. The speed export is the one place the
+  *  two are not the same: a timeline with no audio at all stops with 7002, and a timeline that has some
+  *  audio is the case that has not been measured. The fixture the workflow pushes decides which clip is
+  *  silent, so this test says something about the mixture either way. */
+ @Test public void speedOnATimelineWithOneSilentClip() throws Exception {
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File talk=stage("h264_aac.mp4"),other=longFixture(ctx);
+  Assert.assertTrue("no long fixture in this run (got "+other.length()+" bytes)",other.length()>1000000);
+  final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(talk));uris.add(Uri.fromFile(other));
+  final File out=new File(ctx.getCacheDir(),"mixed_speed.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   pickClips(s,uris);
+   final long[] total={0};
+   s.onActivity((MainActivity a)->{total[0]=a.projectMs();});
+   Assert.assertTrue("the project should hold both clips, got "+total[0]+" ms",total[0]>30000);
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   Thread.sleep(1000);
+   exportTo(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
+   long expect=total[0]/2;
+   long tolerance=Math.max(700,expect/50);
+   Assert.assertTrue("a "+total[0]+" ms project at 2x should be about "+expect+" ms, got "+got+" ms",Math.abs(got-expect)<=tolerance);
+  }
+ }
+
  /** The same speed change on a three second window of the same clip. longCutAndSpeedKeepsItsLength stops
   *  with 7002 on a ten second window; this one says whether the speed path fails on the frame rate of the
   *  source or on how much of it the effect has to run through. Nothing about the app changes for it. */
