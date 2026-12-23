@@ -1480,47 +1480,47 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   long pad=LaneGap.padMs(sp[0]);
   MediaItem om=new MediaItem.Builder().setUri(Uri.parse(lane.uri)).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(ovIn).setEndPositionMs(ovIn+ovLen).build()).build();
   java.util.ArrayList<EditedMediaItem> items=new java.util.ArrayList<>();
-  if(pad>0){
-    /* The padding is the base clip itself, made transparent: same kind of item as the lane clip, so the
-       join has no decoder flush (a still image left a two-frame flash of the base), and if the alpha
-       ever stopped working it would draw exactly what the base already shows, so it stays invisible. */
-    java.util.ArrayList<androidx.media3.common.Effect> pe=new java.util.ArrayList<>();
-    pe.add(new androidx.media3.effect.AlphaScale(0f));
-    MediaItem pm=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
-      .setStartPositionMs(baseInMs).setEndPositionMs(Math.min(baseInMs+pad,duration)).build()).build();
-    items.add(new EditedMediaItem.Builder(pm).setRemoveAudio(true)
-      .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),pe)).build());
-  }
   /* Fit the clip to the project canvas before it is composited: cover, centred, so a lane fills the
      frame instead of sitting in black bars. Same place the clip is drawn, not a later pass. */
   java.util.ArrayList<androidx.media3.common.Effect> fit=new java.util.ArrayList<>();
   fit.add(androidx.media3.effect.Presentation.createForAspectRatio(canvasAspect(),LaneFit.layoutFor(LaneFit.COVER)));
-  EditedMediaItem laneItem=new EditedMediaItem.Builder(om).setRemoveAudio(true)
-    .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),fit)).build();
+  /* The empty space in front of a late clip and behind an early one is filled with the lane clip's own
+     file, made transparent, not with the base clip. Measured on run 51274052870: with the base as the
+     padding, every pad->clip join switched decoders and the export lost three frames (200 ms) at each
+     edge of the lane - frames at 0.800 then 1.000, and 1.800 then 2.000, 56 frames where 4 s at 15 fps
+     is 60. One file per lane sequence keeps one decoder and leaves no hole. */
+  java.util.List<EditedMediaItem> head=transparentFill(lane.uri,ovIn,ovLen,pad,fit);
+  long tail=LaneGap.tailPadMs(sp[1],compositionMs);
+  java.util.List<EditedMediaItem> after=transparentFill(lane.uri,ovIn,ovLen,tail,fit);
+  java.util.ArrayList<androidx.media3.common.Effect> visible=fit;
   if(getIntent().getBooleanExtra("mt_demo_pip",false)){
     /* inverted colours: if this ever shows up in the file, nobody can call it the base footage */
-    fit.add(androidx.media3.effect.RgbFilter.createInvertedFilter());
-    laneItem=new EditedMediaItem.Builder(om).setRemoveAudio(true)
-      .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),fit)).build();
+    visible=new java.util.ArrayList<>(fit);
+    visible.add(androidx.media3.effect.RgbFilter.createInvertedFilter());
   }
-  items.add(laneItem);
-  /* The file's length is the FIRST sequence's length, and the base clip is now the last sequence so the
-     lanes can sit on top. So every lane sequence is padded at the tail to the whole composition: a
-     lane that stops at 2 s in a 6 s project must still be 6 s long, or the export comes out 2 s
-     (measured: exportMs=1917 against compositionMs=6000, run 50804666316). */
-  long tail=LaneGap.tailPadMs(sp[1],compositionMs);
-  if(tail>0){
-    java.util.ArrayList<androidx.media3.common.Effect> te=new java.util.ArrayList<>();
-    te.add(new androidx.media3.effect.AlphaScale(0f));
-    long tStart=Math.max(0,Math.min(baseInMs+compositionMs-tail,duration-1));
-    long tEnd=Math.max(tStart+1,Math.min(baseInMs+compositionMs,duration));
-    MediaItem tm=new MediaItem.Builder().setUri(source).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
-      .setStartPositionMs(tStart).setEndPositionMs(tEnd).build()).build();
-    items.add(new EditedMediaItem.Builder(tm).setRemoveAudio(true)
-      .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),te)).build());
-  }
+  items.addAll(head);
+  items.add(new EditedMediaItem.Builder(om).setRemoveAudio(true)
+    .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),visible)).build());
+  items.addAll(after);
   android.util.Log.i("MOOCUTLANE","lane start="+sp[0]+" end="+sp[1]+" pad="+pad+" tail="+tail+" composition="+compositionMs+" srcIn="+ovIn+" len="+ovLen+" items="+items.size());
   return items;
+ }
+ /** `lenMs` of the lane's own file from `fromMs`, drawn fully transparent, as whole items. */
+ private java.util.List<EditedMediaItem> transparentFill(String uri,long fromMs,long spanMs,long lenMs,java.util.List<androidx.media3.common.Effect> fit){
+  java.util.ArrayList<EditedMediaItem> out=new java.util.ArrayList<>();
+  if(lenMs<=0)return out;
+  long left=lenMs,guard=0;
+  while(left>0&&guard<32){
+   long take=Math.min(left,Math.max(1,spanMs));
+   java.util.ArrayList<androidx.media3.common.Effect> fx=new java.util.ArrayList<>(fit);
+   fx.add(new androidx.media3.effect.AlphaScale(0f));
+   MediaItem pm=new MediaItem.Builder().setUri(Uri.parse(uri)).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+     .setStartPositionMs(fromMs).setEndPositionMs(fromMs+take).build()).build();
+   out.add(new EditedMediaItem.Builder(pm).setRemoveAudio(true)
+     .setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),fx)).build());
+   left-=take;guard++;
+  }
+  return out;
  }
  /** One line under the lane buttons: where the second clip starts and stops on the timeline. */
  private void updateOverlayInfo(){
