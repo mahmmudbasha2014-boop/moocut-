@@ -1389,7 +1389,11 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
         did not help (run 51311084652) - and the composition is asked to supply a silent track instead. */
      boolean anyAudio=false;for(Clips.Seg sg0:segs)if(hasAudioTrack(sg0.uri)){anyAudio=true;break;}
      androidx.media3.transformer.Composition.Builder cb=new androidx.media3.transformer.Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects)));
-     if(!anyAudio)cb.experimentalSetForceAudioTrack(true);
+     /* Only when the composition is a single sequence: a lane is its own sequence with no audio at
+        all, and forcing an audio track onto a composition whose sequences do not line up is 1001
+        ("the audio and music tracks do not match this video", run 51351187365: the lane test passed
+        alone and failed in the full suite after this line was added). */
+     if(!anyAudio&&seqs.size()==1)cb.experimentalSetForceAudioTrack(true);
      android.util.Log.i("MOOCUTSPEED","timeline audio="+anyAudio+" forceSilent="+(!anyAudio));
      transformer.start(cb.build(),output.getAbsolutePath());handler.post(progressTick);
     }else{
