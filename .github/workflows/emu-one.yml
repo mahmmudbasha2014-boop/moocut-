@@ -17,6 +17,10 @@ on:
         description: 'fixture bitrate'
         required: false
         default: '400k' 
+      rate:
+        description: 'fixture frame rate'
+        required: false
+        default: '30' 
 permissions:
   contents: read
 jobs:
@@ -48,7 +52,7 @@ jobs:
             adb logcat -c
             # a real length: five and a half minutes of 320x240 video, generated here, pushed into the
             # app's own cache so the test can open it without any storage permission
-            ffmpeg -v error -y -f lavfi -i testsrc2=duration=${{ inputs.seconds }}:size=${{ inputs.size }}:rate=30 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v ${{ inputs.bitrate }} /tmp/long_project.mp4
+            ffmpeg -v error -y -f lavfi -i testsrc2=duration=${{ inputs.seconds }}:size=${{ inputs.size }}:rate=${{ inputs.rate }} -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v ${{ inputs.bitrate }} /tmp/long_project.mp4
             ls -l /tmp/long_project.mp4
             ./gradlew -Pci installDebug --no-daemon > /tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
             adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO || true
