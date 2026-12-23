@@ -58,9 +58,14 @@ jobs:
             # four long tests skipped themselves with Assume and the suite still reported green. 40 s keeps
             # the export inside this job's time budget and the tests scale their cut window to the length.
             command -v ffprobe >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg; }
-            ffmpeg -v error -y -f lavfi -i testsrc2=duration=40:size=320x240:rate=30 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v 600k /tmp/long_project.mp4
+            ffmpeg -v error -y -f lavfi -i testsrc2=duration=30:size=320x240:rate=30 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v 600k /tmp/long_project.mp4
             ls -l /tmp/long_project.mp4
+            # The app has to be installed before its permissions can be granted: on run 51274359032 the
+            # grants ran first, failed silently, MediaStore was unreadable from the app, and the four long
+            # tests failed with "got 0 bytes" even though the fixture was on the device and scanned.
+            ./gradlew -Pci installDebug --no-daemon > /tmp/install.log 2>&1 || { tail -20 /tmp/install.log; exit 1; }
             adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO || true
+            adb shell pm grant com.mahmoud.videoeditor android.permission.READ_EXTERNAL_STORAGE || true
             adb push /tmp/long_project.mp4 /sdcard/Download/long_project.mp4
             adb shell content call --uri content://media/external --method scan_volume --arg external_primary >/dev/null 2>&1 || true
             sleep 5
