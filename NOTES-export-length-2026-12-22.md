@@ -145,3 +145,13 @@ still 7002), so the condition is back to captions or a title only.
 
 Open: a timeline that mixes a clip with audio and a clip without is not covered by anything here,
 and neither is the case of a user who removes the audio track before exporting.
+
+Candidate repair, not a proven one: build a silent audio track into the composition before any
+export that carries a speed change, so the speed effect always has audio to work with. It is the
+only mechanism the four runs above point at - a source with a silent track finishes and one without
+does not - but it has not been tried, and the third attempt above (asking media3 for a forced
+silent track on the composition) did not fix it, so the two are not the same thing and the
+difference is not understood yet.
+
+Rule for anyone picking this up: a repair that changes nothing is not neutral. Each of the three
+above cost a ten minute run to rule out, and the next person would have paid it again.
