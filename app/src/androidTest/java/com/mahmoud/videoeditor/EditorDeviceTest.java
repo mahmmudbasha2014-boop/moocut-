@@ -99,7 +99,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    openTool(s,"ماسك");
    Thread.sleep(900);
    s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
@@ -157,7 +157,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    openTool(s,"ماسك");
    Thread.sleep(900);
    s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
@@ -213,7 +213,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    openTool(s,"نص");
    s.onActivity((MainActivity a)->a.setTitleForTest("عنوان","0",""));
    Thread.sleep(400);
@@ -258,7 +258,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    s.onActivity((MainActivity a)->{a.setBackgroundForTest(true,2,70);a.setAudioChoiceForTest(0,2);});
    Thread.sleep(400);
    s.onActivity((MainActivity a)->a.saveProject());
@@ -294,7 +294,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
    Thread.sleep(500);
    setHead(s,500);
@@ -371,7 +371,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    for(int c=0;c<3;c++){
     final int col=settings[c][0],tol=settings[c][1];
     s.onActivity((MainActivity a)->a.setBackgroundForTest(true,col,tol));
@@ -437,7 +437,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    s.onActivity((MainActivity a)->a.setBackgroundForTest(true,0,2));
    setHead(s,500);
    s.onActivity((MainActivity a)->a.addChromaKey());
@@ -486,7 +486,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    for(int res=0;res<3;res++){
     final int r=res;
     final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"res"+r+".mp4");out.delete();
@@ -533,7 +533,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(3000);
+   waitForClip(s);
    // The trim fields are checked against the clip's own length, and the length is only known once the video
    // is loaded: setting them too early is refused with "راجع الوقت" and the export never starts.
    final long[] loaded={0};
@@ -581,7 +581,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(3000);
+   waitForClip(s);
    final long[] loaded={0};
    for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{loaded[0]=a.totalDurationMs();});}
    Assert.assertTrue("the app never got a length for the clip, so the trim was refused: the fixture did not open (duration stayed "+loaded[0]+")",loaded[0]>5000);
@@ -638,7 +638,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    openTool(s,"ماسك");
    Thread.sleep(900);
    s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
@@ -1135,7 +1135,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    s.onActivity((MainActivity a)->a.setExportForTest(res,fps,level));
    Thread.sleep(400);
    final String[] got={""};s.onActivity((MainActivity a)->{got[0]=a.exportSettingsForTest();});
@@ -1314,6 +1314,20 @@ public class EditorDeviceTest {
   throw new IllegalStateException("the long fixture is not usable after 5 copies: the last copy was "+lastSize+" bytes and it does not play (the media scanner may still have been writing it)");
  }
 
+ /** Waits until the app has the clip's own length. The editor is not ready to be driven before that, and a
+  *  fixed sleep is a guess: three seconds was enough on an idle emulator and not on a loaded one, which is
+  *  how a trim was set on a clip the app had not opened yet. */
+ private static long waitForClip(ActivityScenario<MainActivity> s) throws Exception {
+  final long[] ms={0};
+  for(int i=0;i<240;i++){
+   s.onActivity((MainActivity a)->{ms[0]=a.totalDurationMs();});
+   if(ms[0]>0) return ms[0];
+   Thread.sleep(250);
+  }
+  Assert.fail("the app never got a length for the clip in 60 s, so nothing that follows could be measured");
+  return 0;
+ }
+
  /** Whether the fixture can actually be opened as a video with a length: the only proof that the copy is
   *  whole. The length is not assumed: the full suite pushes a 30 s fixture and the single-test workflow
   *  pushes a 330 s one, and a check that demands a length fails a copy that is perfectly good. */
@@ -1353,7 +1367,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(3000);
+   waitForClip(s);
    // cut the first ten seconds and the last ten
    MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
    long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
@@ -1422,7 +1436,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(3000);
+   waitForClip(s);
    MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
    long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
    // Same clamp as above: a 14 s fixture cannot give a 20 s window, and a refused window says nothing
@@ -1458,7 +1472,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(3000);
+   waitForClip(s);
    MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
    long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
    final long endSec=Math.max(20,(srcMs-10000)/1000);
@@ -1513,7 +1527,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(3000);
+   waitForClip(s);
    s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText("13");});
    Thread.sleep(1200);
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
@@ -1541,7 +1555,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(3000);
+   waitForClip(s);
    MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
    long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
    final long endSec=Math.max(20,(srcMs-10000)/1000);
@@ -1784,7 +1798,7 @@ public class EditorDeviceTest {
    android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    s.onActivity((MainActivity a)->{a.saveProject();android.view.View b=findDesc(a.getWindow().getDecorView(),"رجوع");Assert.assertNotNull("back",b);b.performClick();});
    boolean thumb=false;
    for(int i=0;i<20&&!thumb;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"project-card");if(c!=null){android.widget.ImageView iv=firstImage(c);v[0]=iv!=null&&iv.getDrawable()!=null;}});thumb=v[0];}
@@ -2344,7 +2358,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    final String[] b={""};
    s.onActivity((MainActivity a)->{b[0]=a.bar.bubbleText();});
    Assert.assertEquals("playhead bubble at the start","0:00",b[0]);
@@ -2723,7 +2737,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    openTool(s,"شفافية");
    Thread.sleep(900);
    s.onActivity((MainActivity a)->{
@@ -2759,7 +2773,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    s.onActivity((MainActivity a)->{
     android.view.View lbl=findText(a.getWindow().getDecorView(),"البداية بالثواني");
     Assert.assertNotNull("start field label",lbl);
@@ -2806,7 +2820,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    openTool(s,"فلاتر");
    Thread.sleep(900);
    s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"أبيض وأسود");Assert.assertNotNull("black-and-white chip",c);c.performClick();});
@@ -2908,7 +2922,7 @@ public class EditorDeviceTest {
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
-   Thread.sleep(2000);
+   waitForClip(s);
    openTool(s,"فلاتر");
    Thread.sleep(1200);
    // real swipe gestures inside the sheet, bottom-up, like a finger would
