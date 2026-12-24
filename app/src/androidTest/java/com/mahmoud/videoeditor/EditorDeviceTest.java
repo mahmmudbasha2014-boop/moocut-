@@ -131,6 +131,8 @@ public class EditorDeviceTest {
    int mid=0;
    for(int x=0;x<w;x++){double l=luma(b,x,h/2);if(l>lo&&l<hi)mid++;}
    b.recycle();
+   android.util.Log.i("MOOCUTMEASURE","mask feather: corner="+corner+" centre="+centre+" fade px="+mid);
+   Assert.assertTrue("the mask made no difference: corner "+corner+" and centre "+centre,centre>corner*3+20);
    Assert.assertTrue("edge is still a hard step: only "+mid+" gradual pixels across the boundary",mid>=8);
   }
  }
@@ -199,6 +201,7 @@ public class EditorDeviceTest {
    Assert.assertTrue("the mask is not on at 3.2s (corner "+lateCorner+")",lateCorner<20);
    Assert.assertTrue("nothing is visible through the small shape ("+small+" px): the measurement found no picture",small>0);
    android.util.Log.i("MOOCUTMEASURE","mask size keys: visible px 0.8s="+small+" 3.2s="+big+" corners="+earlyCorner+"/"+lateCorner);
+   Assert.assertTrue("the shape shows no picture at all ("+small+" px): a dark frame passes the corner checks",small>20);
    Assert.assertTrue("the mask keys did not change the file: "+small+" px visible at 0.8s and "+big+" px at 3.2s",big>=small*2);
   }
  }
@@ -1787,7 +1790,10 @@ public class EditorDeviceTest {
    android.graphics.Bitmap inside=r.getFrameAtTime(3000000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
    Assert.assertNotNull(early);Assert.assertNotNull(inside);
    int be=brightCount(early),bi=brightCount(inside);
-   Assert.assertTrue("caption must be absent at 1s (bright "+be+") and present at 3s (bright "+bi+")",bi>be+60);
+   android.util.Log.i("MOOCUTMEASURE","caption timing: bright outside="+be+" inside="+bi);
+   // The frame outside the cue is the control: a bright frame everywhere would pass a margin of 60 and say
+   // nothing about the caption.
+   Assert.assertTrue("the caption did not change the frame by a margin: "+be+" outside, "+bi+" inside",bi>be+60&&bi>be*2);
   }
  }
 
@@ -2350,6 +2356,7 @@ public class EditorDeviceTest {
    android.graphics.Bitmap withCap=frameAt(out,750000),without=frameAt(plain,750000);
    Assert.assertNotNull(withCap);Assert.assertNotNull(without);
    int bc=brightCount(withCap),bn=brightCount(without);
+   android.util.Log.i("MOOCUTMEASURE","captions with speed: bright with="+bc+" without="+bn);
    Assert.assertTrue("the caption must change the frame at 0.75 s (with "+bc+", without "+bn+")",Math.abs(bc-bn)>40);
   }
  }
