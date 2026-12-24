@@ -280,11 +280,12 @@ public class EditorDeviceTest {
    Assert.assertEquals("the audio choices came back different: "+audio[0],"0,2",audio[0]);
   }
  }
- /** The soft edge must follow its keys too: hard at the first key, very soft at the second. Measured as the
-  *  number of pixels that are neither the picture nor the black, across the middle row of the exported frame
-  *  - a hard edge steps in one pixel, a soft one fades through many. */
+ /** The soft edge must follow its keys too: hard at the first key, very soft at the second. Measured where
+  *  the mask's edge actually is - walking in from the black at the left of the middle row until the picture
+  *  reaches full brightness - on a clip whose background is one flat colour, so the pixels counted are the
+  *  fade and not the content of the video. */
  @Test public void maskFeatherKeysReachExportedFile() throws Exception {
-  final File in=stage("h264_aac.mp4");
+  final File in=stage("green_bg.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"maskfeatherkeys.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
@@ -299,7 +300,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{a.applyMaskScale(100);a.applyMaskFeather(0);a.addMaskKey();});
    Thread.sleep(400);
    s.onActivity((MainActivity a)->a.applyMaskFeather(90));
-   setHead(s,3000);
+   setHead(s,2000);
    s.onActivity((MainActivity a)->a.addMaskKey());
    Thread.sleep(500);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
@@ -314,15 +315,32 @@ public class EditorDeviceTest {
    Thread.sleep(1200);
    Assert.assertTrue("saved file is empty",out.length()>2000);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
-   Bitmap early=r.getFrameAtTime(800000,MediaMetadataRetriever.OPTION_CLOSEST);
-   Bitmap late=r.getFrameAtTime(3200000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
+   Bitmap early=r.getFrameAtTime(700000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   Bitmap late=r.getFrameAtTime(2500000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   if(early==null)early=r.getFrameAtTime(700000,MediaMetadataRetriever.OPTION_CLOSEST);
+   if(late==null)late=r.getFrameAtTime(2500000,MediaMetadataRetriever.OPTION_CLOSEST);
+   r.release();
    Assert.assertNotNull("no early frame in the export",early);
    Assert.assertNotNull("no late frame in the export",late);
-   int hard=fadeWidth(early),soft=fadeWidth(late);
+   int hard=edgeFade(early),soft=edgeFade(late);
    early.recycle();late.recycle();
    Assert.assertTrue("the hard edge is already soft ("+hard+" px), so the keys prove nothing",hard<=12);
-   Assert.assertTrue("the soft edge did not follow its key: "+hard+" px of fade at 0.8s and "+soft+" px at 3.2s",soft>=hard*3&&soft>=30);
+   Assert.assertTrue("the soft edge did not follow its key: "+hard+" px of fade at 0.7s and "+soft+" px at 2.5s",soft>=hard*3&&soft>=30);
   }
+ }
+ /** The width of the fade at the mask's left edge: from the last black pixel walking right, how many pixels
+  *  it takes to reach the full brightness of the picture inside the shape. */
+ private static int edgeFade(Bitmap b){
+  int y=b.getHeight()/2,w=b.getWidth();
+  int peak=0;
+  for(int x=0;x<w;x++)peak=Math.max(peak,(int)luma(b,x,y));
+  if(peak<=0)return 0;
+  double full=peak*0.85;
+  int x=0;
+  while(x<w&&luma(b,x,y)<=12)x++;
+  int start=x;
+  while(x<w&&luma(b,x,y)<full)x++;
+  return x-start;
  }
  /** How many pixels across the middle row are neither the picture nor the black: the width of the fade. */
  private static int fadeWidth(Bitmap b){
