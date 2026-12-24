@@ -1956,14 +1956,18 @@ private final Runnable progressTick=new Runnable(){public void run(){
  }
  private void transcribe(){
   TrimRange r=range();if(r==null||source==null)return;
-  if(!holes.isEmpty()||reordered()){status.setText("الكابشن مش شغال مع الحذف من الوسط لسه. رجّع الحذف أو ولّد الكابشن من غيره.");return;}
-  if(r.endMs-r.startMs>LocalAsr.MAX_MS){status.setText("أطول جزء للكابشن "+arabicNumber((int)(LocalAsr.MAX_MS/60000))+" دقايق. قصّ الجزء أو اعمله على أكتر من مرة.");return;}
+  // The parts that survived the cuts are the parts the recogniser hears, so a cut clip can be captioned.
+  final java.util.List<long[]> kept=Segments.keep(r.startMs,r.endMs,holes);
+  long keptMs=Segments.total(kept);
+  if(keptMs>LocalAsr.MAX_MS){status.setText("أطول جزء للكابشن "+arabicNumber((int)(LocalAsr.MAX_MS/60000))+" دقايق. قصّ الجزء أو اعمله على أكتر من مرة.");return;}
   discardOutput();Uri input=source;transcribing=true;setReady(true);video.pause();previewing=false;status.setText("جاري توليد الكابشن على الموبايل… ممكن ياخد وقت. سيب الشاشة مفتوحة.");
   asrThread=new Thread(()->{try{
-   File model=LocalAsr.model(this);float[] audio=LocalAsr.decode(this,input,r.startMs,r.endMs);String raw=LocalAsr.transcribeLong(model,audio);
+   File model=LocalAsr.model(this);
+   java.util.List<String> heard=new java.util.ArrayList<>();
+   for(long[] part:kept){float[] audio=LocalAsr.decode(this,input,part[0],part[1]);heard.add(LocalAsr.transcribeLong(model,audio));}
    /* With the recogniser's own token times the caption is built from when each word was said; without them
       it falls back to the old even split of the sentence, which is what it was before. */
-   java.util.List<CaptionOverlay.Cue> result=CaptionWords.hasTokens(raw)?CaptionWords.cues(CaptionWords.words(raw)):CaptionCues.tidy(CaptionOverlay.parse(raw));
+   java.util.List<CaptionOverlay.Cue> result=AsrRanges.cues(kept,heard);
    runOnUiThread(()->{transcribing=false;if(isDestroyed())return;setReady(true);cues=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:result)cues.add(new CaptionOverlay.Cue(r.startMs+c.startMs,r.startMs+c.endMs,c.text));captionStart=r.startMs;captionEnd=r.endMs;StringBuilder t=new StringBuilder();for(CaptionOverlay.Cue c:cues){if(t.length()>0)t.append('\n');t.append(c.text);}captionReview.setText(t.toString());status.setText(cues.isEmpty()?"ملقيتش كلام واضح في الجزء ده.":"راجع الكابشن وصحّح الكلام قبل التصدير. نفس عدد السطور للحفاظ على التوقيت.");});
   }catch(Throwable ex){runOnUiThread(()->{transcribing=false;if(isDestroyed())return;setReady(true);status.setText("توليد الكابشن ماكملش. جرّب جزء أقصر وتأكد إن فيه صوت واضح.");});}},"offline-asr");asrThread.start();
  }
