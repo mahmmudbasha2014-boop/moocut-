@@ -559,6 +559,45 @@ public class EditorDeviceTest {
    Assert.assertTrue("the export lost length: "+dur+" ms for a 60 s cut",dur!=null&&Math.abs(Long.parseLong(dur)-60000)<1500);
   }
  }
+ /** The question the person's phone asks: a five-minute video at 1080p. The one-minute run says 1.10x on the
+  *  emulator, and this checks the number holds when the clip is five times longer instead of assuming it. */
+ @Test public void exportSpeedAt1080pOnFiveMinutes() throws Exception {
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File in=longFixture(ctx);
+  Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
+  final File out=new File(ctx.getCacheDir(),"speed1080long.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(3000);
+   s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText("300");a.commitTrim();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
+   final long started=System.currentTimeMillis();
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
+   boolean ready=false;
+   for(int i=0;i<2000&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   final long exportMs=System.currentTimeMillis()-started;
+   assertExportFinished(s,ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+60000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Assert.assertTrue("the five-minute 1080p export wrote no file",out.length()>2000);
+   MediaMetadataRetriever m=new MediaMetadataRetriever();m.setDataSource(out.getAbsolutePath());
+   String dur=m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+   Bitmap f=m.getFrameAtTime(60000000,MediaMetadataRetriever.OPTION_CLOSEST);m.release();
+   Assert.assertNotNull("no frame in the five-minute export",f);
+   int w=f.getWidth(),h=f.getHeight();f.recycle();
+   android.util.Log.i("MOOCUTMEASURE","1080p five minutes: file="+w+"x"+h+" dur="+dur+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/300000.0)+"x realtime on the emulator");
+   Assert.assertEquals("the five-minute export is not 1080p",1080,h);
+   Assert.assertTrue("the five-minute export lost length: "+dur, dur!=null&&Math.abs(Long.parseLong(dur)-300000)<3000);
+  }
+ }
  @Test public void maskReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();
