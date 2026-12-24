@@ -473,6 +473,49 @@ public class EditorDeviceTest {
    Assert.assertTrue("the strength did not follow its keys: "+keptEarly+" of the frame survived at 0.7s and "+keptLate+" at 2.8s",keptLate<=0.02);
   }
  }
+ /** The resolution on the export sheet must be the resolution of the file. The option for 1080p has been
+  *  in the sheet while nothing checked that the file came out 1080p, so a user could pick it and get the
+  *  same 720p file with a different label. Each of the three is exported and measured on the frame. */
+ @Test public void exportWritesTheResolutionTheSheetSays() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final int[] heights={480,720,1080};
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   for(int res=0;res<3;res++){
+    final int r=res;
+    final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"res"+r+".mp4");out.delete();
+    s.onActivity((MainActivity a)->a.setExportForTest(r,0,0));
+    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+    Thread.sleep(600);
+    s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
+    boolean ready=false;
+    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+    assertExportFinished(s,ready);
+    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+    long deadline=System.currentTimeMillis()+30000;
+    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+    Thread.sleep(1200);
+    Assert.assertTrue("the "+heights[r]+"p export wrote no file",out.length()>2000);
+    MediaMetadataRetriever m=new MediaMetadataRetriever();m.setDataSource(out.getAbsolutePath());
+    Bitmap f=m.getFrameAtTime(500000,MediaMetadataRetriever.OPTION_CLOSEST);
+    if(f==null)f=m.getFrameAtTime(0);
+    String dur=m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+    m.release();
+    Assert.assertNotNull("no frame in the "+heights[r]+"p export",f);
+    int w=f.getWidth(),h=f.getHeight();
+    f.recycle();
+    android.util.Log.i("MOOCUTMEASURE","export res="+heights[r]+"p file="+w+"x"+h+" dur="+dur);
+    Assert.assertEquals("the sheet said "+heights[r]+"p and the file is "+h+"p",heights[r],h);
+    int expected=Math.round(heights[r]*16f/9f);
+    Assert.assertTrue("the "+heights[r]+"p file has an unexpected width: "+w+"x"+h+" (expected about "+expected+" wide)",Math.abs(w-expected)<=8);
+   }
+  }
+ }
  @Test public void maskReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();

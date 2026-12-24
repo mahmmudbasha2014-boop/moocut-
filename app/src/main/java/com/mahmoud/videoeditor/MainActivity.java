@@ -847,7 +847,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     tplApply=new Runnable(){public void run(){}}; }
   hideChipStrip(tplChips);buildTemplateCoverRow(box);
   for(int n=0;n<TEMPLATES.length;n++){final int tn=n;tplChips[n].setBackground(roundBg(0xff334155));tplChips[n].setOnClickListener(v->applyTemplate(tn));}
-  box.addView(text("الفلتر بيظهر في المعاينة تقريبًا، وبيتطبّق بدقة في الملف المُصدَّر (720p).",13,0xff94a3b8));
+  box.addView(text("الفلتر بيظهر في المعاينة تقريبًا، وبيتطبّق بدقة في الملف المُصدَّر بالدقة اللي تختارها في إعدادات التصدير.",13,0xff94a3b8));
   box.addView(text("تعديل الصورة (بيتطبّق في الملف المُصدَّر)",14,0xffcbd5e1));
   adjBLabel=text("السطوع: ٠",13,0xffcbd5e1);box.addView(adjBLabel);
   adjBBar=new android.widget.SeekBar(this);adjBBar.setMax(200);adjBBar.setProgress(100);box.addView(adjBBar,new LinearLayout.LayoutParams(-1,dp(34)));
