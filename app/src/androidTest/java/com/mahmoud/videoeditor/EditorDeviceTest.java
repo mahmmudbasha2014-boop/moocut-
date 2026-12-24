@@ -316,8 +316,8 @@ public class EditorDeviceTest {
    Thread.sleep(1200);
    Assert.assertTrue("saved file is empty",out.length()>2000);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
-   Bitmap early=r.getFrameAtTime(700000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-   Bitmap late=r.getFrameAtTime(2500000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   Bitmap early=r.getFrameAtTime(700000,MediaMetadataRetriever.OPTION_CLOSEST);
+   Bitmap late=r.getFrameAtTime(2500000,MediaMetadataRetriever.OPTION_CLOSEST);
    if(early==null)early=r.getFrameAtTime(700000,MediaMetadataRetriever.OPTION_CLOSEST);
    if(late==null)late=r.getFrameAtTime(2500000,MediaMetadataRetriever.OPTION_CLOSEST);
    r.release();
@@ -395,7 +395,7 @@ public class EditorDeviceTest {
     Thread.sleep(1200);
     Assert.assertTrue("saved file is empty in case "+names[c],out.length()>2000);
     MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
-    Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+    Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);
     if(f==null)f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);
     r.release();
     Assert.assertNotNull("no frame in the exported file in case "+names[c],f);
