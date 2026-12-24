@@ -1793,7 +1793,7 @@ public class EditorDeviceTest {
    android.util.Log.i("MOOCUTMEASURE","caption timing: bright outside="+be+" inside="+bi);
    // The frame outside the cue is the control: a bright frame everywhere would pass a margin of 60 and say
    // nothing about the caption.
-   Assert.assertTrue("the caption did not change the frame by a margin: "+be+" outside, "+bi+" inside",bi>100000);
+   Assert.assertTrue("the caption did not change the frame by a margin: "+be+" outside, "+bi+" inside",bi>be+60&&bi>be*2);
   }
  }
 
@@ -2357,7 +2357,7 @@ public class EditorDeviceTest {
    Assert.assertNotNull(withCap);Assert.assertNotNull(without);
    int bc=brightCount(withCap),bn=brightCount(without);
    android.util.Log.i("MOOCUTMEASURE","captions with speed: bright with="+bc+" without="+bn);
-   Assert.assertTrue("the caption must change the frame at 0.75 s (with "+bc+", without "+bn+")",Math.abs(bc-bn)>40);
+   Assert.assertTrue("the caption must change the frame at 0.75 s (with "+bc+", without "+bn+")",Math.abs(bc-bn)>100000);
   }
  }
 
