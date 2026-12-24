@@ -541,6 +541,59 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Two keys set in the panel, and the exported file has to move the title between them. This is the
+  *  whole point of the control: what the person sets on screen is what the file draws, read by the same
+  *  arithmetic. The base clip is red, so a bright pixel in the export is the title and nothing else. */
+ @Test public void titleKeysSetInThePanelMoveTheTitleInTheFile() throws Exception {
+  final File in=stage("red_blue.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"keytitle.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("كي فريم");});
+   Thread.sleep(300);
+   /* Key one at 0.5 s with the title at the top, key two at 3.5 s with it at the bottom. */
+   final int[] keys={0};
+   s.onActivity((MainActivity a)->{a.titlePosition.setSelection(0);a.titleSize.setSelection(1);});
+   s.onActivity((MainActivity a)->{a.bar.setPlayhead(500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,500);}catch(Exception e){throw new RuntimeException(e);}a.addTitleKey();});
+   Thread.sleep(300);
+   s.onActivity((MainActivity a)->{a.titlePosition.setSelection(2);});
+   s.onActivity((MainActivity a)->{a.bar.setPlayhead(3500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,3500);}catch(Exception e){throw new RuntimeException(e);}a.addTitleKey();});
+   Thread.sleep(300);
+   s.onActivity((MainActivity a)->{keys[0]=a.titleKeys.size();});
+   Assert.assertEquals("two keys must be stored",2,keys[0]);
+   s.onActivity((MainActivity a)->{a.bar.setPlayhead(0);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,0);}catch(Exception e){throw new RuntimeException(e);}});
+   Thread.sleep(400);
+   exportTo(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   android.graphics.Bitmap early=r.getFrameAtTime(700000,MediaMetadataRetriever.OPTION_CLOSEST);
+   android.graphics.Bitmap late=r.getFrameAtTime(3300000,MediaMetadataRetriever.OPTION_CLOSEST);
+   r.release();
+   Assert.assertNotNull("no frame at 0.7 s",early);Assert.assertNotNull("no frame at 3.3 s",late);
+   float ce=titleCentreY(early),cl=titleCentreY(late);
+   early.recycle();late.recycle();
+   Assert.assertTrue("the title must be drawn at 0.7 s (centre "+ce+")",ce>=0f);
+   Assert.assertTrue("the title must be drawn at 3.3 s (centre "+cl+")",cl>=0f);
+   Assert.assertTrue("the title must move down between the keys: 0.7 s centre "+ce+", 3.3 s centre "+cl,cl>ce+0.15f);
+  }
+ }
+
+ /** Where the title's bright pixels sit vertically, 0 at the top of the frame and 1 at the bottom, or -1
+  *  when the frame holds no bright pixels at all. */
+ private static float titleCentreY(android.graphics.Bitmap f){
+  int w=f.getWidth(),h=f.getHeight();long sum=0,n=0;
+  for(int y=0;y<h;y+=2)for(int x=0;x<w;x+=2){int p=f.getPixel(x,y);
+   int r=(p>>16)&255,g=(p>>8)&255,b=p&255;
+   if(r>200&&g>200&&b>200){sum+=y;n++;}}
+  return n<30?-1f:(float)sum/(float)n/(float)h;
+ }
+
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.

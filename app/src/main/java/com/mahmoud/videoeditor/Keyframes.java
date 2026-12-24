@@ -49,7 +49,8 @@ public final class Keyframes {
     if(at>=0)keys.remove(at);
   }
 
-  private static int indexOf(List<Key> keys,long tMs){
+ /** Where the key at this millisecond sits in the list, or -1 when there is none. */
+  public static int indexOf(List<Key> keys,long tMs){
     for(int i=0;i<keys.size();i++)if(keys.get(i).tMs==tMs)return i;
     return -1;
   }

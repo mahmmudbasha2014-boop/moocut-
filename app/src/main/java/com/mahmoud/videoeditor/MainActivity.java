@@ -98,6 +98,7 @@ public class MainActivity extends Activity {
  android.graphics.Bitmap previewFrame; java.util.ArrayList<View> filterCards=new java.util.ArrayList<>(); java.util.ArrayList<ImageView> filterCardIms=new java.util.ArrayList<>(); CaptionPreview capView,titleView;
  /* The title's animation, three lists of keys read at the same moments: place, size and opacity. Empty
     means no animation, and the title draws as it always did. */
+ TextView keyLabel;
  final java.util.List<Keyframes.Key> titleKeys=new java.util.ArrayList<>(),titleScaleKeys=new java.util.ArrayList<>(),titleAlphaKeys=new java.util.ArrayList<>(); final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
  static final Object[][] FILTERS={{"بدون",1f,1f,1f,0f,0f,0f,0,0},{"أبيض وأسود",1f,1f,1f,0f,0f,0f,1,0},{"دافئ",1.1f,1f,0.88f,0f,0f,0f,0,0},{"بارد",0.9f,1f,1.12f,0f,0f,0f,0,0},{"زاهي",1f,1f,1f,45f,0.1f,0f,0,0},{"ريترو",1.08f,1f,0.85f,-30f,-0.05f,0f,0,0},{"سينمائي",1.05f,1f,0.95f,-10f,0.25f,0f,0,0},{"مشرق",1f,1f,1f,10f,0f,0.12f,0,0},{"درامي",1f,1f,1f,-15f,0.35f,-0.08f,0,0},{"معكوس",1f,1f,1f,0f,0f,0f,0,1}};
  /** Cover art index per template, so the picture matches the template name. */
@@ -134,25 +135,63 @@ public class MainActivity extends Activity {
   try{if(!txt.isEmpty())tr=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(Math.max(0,compositionMs>0?compositionMs:(bar==null?0:bar.endMs()-bar.startMs()))):titleEnd.getText().toString(),Math.max(0,bar==null?0:bar.endMs()-bar.startMs()));}catch(Exception ignored){}
   if(txt.isEmpty()||tr==null||lastHeadMs<tr.startMs||lastHeadMs>=tr.endMs){titleView.setTransformed("",0,0,titlePreset(),android.graphics.Typeface.DEFAULT,0f,1f,0f);return;}
   android.graphics.Typeface tf=android.graphics.Typeface.DEFAULT;int f=fontPicker==null?0:fontPicker.getSelectedItemPosition();if(f>0)tf=faceFor(fontFiles[f-1]);
-  float shift=0f,scale=1f,alpha=1f;
+  float place=titlePlaceNow(),size=titleSizeNow(),alpha=1f;
   long rel=lastHeadMs-tr.startMs;
   if(!titleKeys.isEmpty()){
-   shift=Keyframes.valueAt(titleKeys,rel,Keyframes.Ease.IN_OUT)-0.60f;
-   scale=Keyframes.valueAt(titleScaleKeys,rel,Keyframes.Ease.IN_OUT);
+   /* With keys the place, the size and the opacity come from the keys, so the panel's own values are
+      only the starting point of the next key. */
+   place=Keyframes.valueAt(titleKeys,rel,Keyframes.Ease.IN_OUT);
+   size=Keyframes.valueAt(titleScaleKeys,rel,Keyframes.Ease.IN_OUT);
    alpha=Keyframes.valueAt(titleAlphaKeys,rel,Keyframes.Ease.IN_OUT);
-   scale=scale/1.2f;
   }
-  titleView.setTransformed(txt,video.videoW(),video.videoH(),titlePreset(),tf,shift,scale,alpha);
+  titleView.setTransformed(txt,video.videoW(),video.videoH(),titlePreset(place,size),tf,0f,1f,alpha);
  }
+ /** The place and the size on screen right now, as the keys store them: the place as a fraction of the
+  *  frame's height from its middle, the size as the multiplier the export uses. */
+ private float titlePlaceNow(){float[] places={0.76f,0f,-0.76f};return places[Math.max(0,Math.min(2,titlePosition.getSelectedItemPosition()))];}
+ private float titleSizeNow(){float[] sizes={0.8f,1.2f,1.7f};return sizes[Math.max(0,Math.min(2,titleSize.getSelectedItemPosition()))];}
+ /** A key at the playhead holding what the panel shows now. Outside the title's range there is nothing to
+  *  animate, so the button says so instead of storing a key that would never be read. */
+ void addTitleKey(){
+  TrimRange tr=titleRangeNow();
+  if(tr==null||lastHeadMs<tr.startMs||lastHeadMs>tr.endMs){status.setText("حطّ رأس التشغيل جوّه مدة العنوان الأول.");return;}
+  long rel=lastHeadMs-tr.startMs;
+  Keyframes.add(titleKeys,rel,titlePlaceNow());
+  Keyframes.add(titleScaleKeys,rel,titleSizeNow());
+  Keyframes.add(titleAlphaKeys,rel,1f);
+  updateKeyLabel();refreshTitlePreview();
+  status.setText("مفتاح عند "+exportElapsedText(rel)+" — المجموع "+arabicNumber(titleKeys.size())+".");
+  if(!exporting&&!saving)discardOutput();
+ }
+ /** Removes the key on the playhead, if there is one there. */
+ void removeTitleKey(){
+  TrimRange tr=titleRangeNow();
+  if(tr==null){status.setText("مفيش عنوان.");return;}
+  long rel=lastHeadMs-tr.startMs;
+  if(Keyframes.isEmpty(titleKeys)||Keyframes.indexOf(titleKeys,rel)<0){status.setText("مفيش مفتاح عند اللحظة دي.");return;}
+  Keyframes.remove(titleKeys,rel);Keyframes.remove(titleScaleKeys,rel);Keyframes.remove(titleAlphaKeys,rel);
+  updateKeyLabel();refreshTitlePreview();
+  status.setText("اتشال المفتاح — فاضل "+arabicNumber(titleKeys.size())+".");
+  if(!exporting&&!saving)discardOutput();
+ }
+ void updateKeyLabel(){if(keyLabel!=null)keyLabel.setText("مفاتيح: "+arabicNumber(titleKeys.size()));}
+ /** The title's range as the two fields describe it, or null when there is no title text. */
+ TrimRange titleRangeNow(){
+  if(titleText==null||titleStart==null||titleEnd==null)return null;
+  String txt=titleText.getText().toString().trim();
+  if(txt.isEmpty())return null;
+  long span=Math.max(0,bar==null?0:bar.endMs()-bar.startMs());
+  try{return TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(span):titleEnd.getText().toString(),span);}
+  catch(Exception e){return null;}
+ }
+ private String exportElapsedText(long ms){return (ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60);}
  /** The title's own style as a caption preset, so the preview and the export read one set of numbers. */
- CaptionStyles.Preset titlePreset(){
+ CaptionStyles.Preset titlePreset(){return titlePreset(titlePlaceNow(),titleSizeNow());}
+ CaptionStyles.Preset titlePreset(float place,float size){
   int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};
-  float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0f,-0.76f};
   int c=colors[Math.max(0,Math.min(2,titleColor.getSelectedItemPosition()))];
-  float sc=sizes[Math.max(0,Math.min(2,titleSize.getSelectedItemPosition()))];
-  float an=places[Math.max(0,Math.min(2,titlePosition.getSelectedItemPosition()))];
   int bg=titleBackground.isChecked()?0x99000000:0;
-  return new CaptionStyles.Preset("عنوان","",c,Color.WHITE,0f,bg,0,sc,an,0);
+  return new CaptionStyles.Preset("عنوان","",c,Color.WHITE,0f,bg,0,size,place,0);
  }
  /** The plain chip strip a spinner builds is hidden where a picture row replaces it. */
  private void hideChipStrip(TextView[] chips){if(chips==null||chips.length==0||chips[0]==null)return;android.view.ViewParent p=chips[0].getParent();if(p instanceof View)((View)p).setVisibility(View.GONE);}
@@ -758,6 +797,15 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   titlePosition=setting(box,"مكان",new String[]{"أعلى","الوسط","أسفل"});inlineSettings=false;
   titleBackground=new CheckBox(this);titleBackground.setText("خلفية داكنة للعنوان");titleBackground.setTextColor(Color.WHITE);titleBackground.setChecked(true);box.addView(titleBackground);
   titleBackground.setOnCheckedChangeListener((b,checked)->{if(!exporting&&!saving)discardOutput();});
+  /* The keys a person can actually set: put the playhead where the title should look a certain way, set
+     the place and the size, press the button. Two keys make a movement; one key is a title that does not
+     move, and no keys at all is the plain title. */
+  LinearLayout keyRow=new LinearLayout(this);keyRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(keyRow);
+  Button keyAdd=new Button(this);keyAdd.setAllCaps(false);styleBtn(keyAdd,false);keyAdd.setText("مفتاح هنا");keyRow.addView(keyAdd);
+  keyLabel=text("مفاتيح: ٠",13,0xff9A9A9A);keyLabel.setPadding(dp(8),0,dp(8),0);keyRow.addView(keyLabel);
+  Button keyDel=new Button(this);keyDel.setAllCaps(false);styleBtn(keyDel,false);keyDel.setText("امسح المفتاح");keyRow.addView(keyDel);
+  keyAdd.setOnClickListener(v->{addTitleKey();});
+  keyDel.setOnClickListener(v->{removeTitleKey();});
  box=panels[4];
   preview=button("معاينة الجزء المحدد",box);export=button("تصدير الفيديو",box);styleBtn(export,true);
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setVisibility(View.GONE);box.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
@@ -1311,7 +1359,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(),capFace,capStyle));
    if(titleRange!=null){int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0,-0.76f};
     CaptionOverlay.Style style=new CaptionOverlay.Style(sizes[titleSize.getSelectedItemPosition()],colors[titleColor.getSelectedItemPosition()],titleBackground.isChecked(),places[titlePosition.getSelectedItemPosition()]);
-    if(keyTitleDemo){
+    if(!titleKeys.isEmpty()){
+     /* The keys the person set in the panel, read at every frame of the export by the same arithmetic
+        the preview uses, so the movement seen on screen is the movement in the file. */
+     overlays.add(new KeyTitleOverlay(heading,face,style,titleRange.startMs,titleRange.endMs,titleKeys,titleScaleKeys,titleAlphaKeys));
+     android.util.Log.i("MOOCUTKEYS","title keys from panel="+titleKeys.size()+" span="+(titleRange.endMs-titleRange.startMs)+"ms");
+    }else if(keyTitleDemo){
      long span=Math.max(1,titleRange.endMs-titleRange.startMs);
      java.util.List<Keyframes.Key> yk=new java.util.ArrayList<>(),sk=new java.util.ArrayList<>(),ak=new java.util.ArrayList<>();
      Keyframes.add(yk,0,0.60f);Keyframes.add(yk,span,-0.30f);
