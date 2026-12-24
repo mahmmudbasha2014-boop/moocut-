@@ -2399,7 +2399,10 @@ public class EditorDeviceTest {
    // so at 2x it belongs at 500-1000 ms of the file. Walking the file says when it is really there instead
    // of assuming a moment: the frame before the cue is the second control, and it must stay clean.
    int earlyBand=-1;
-   for(long t=250;t<=2000;t+=250){
+   // The file is 1997 ms long at 2x, so asking for 2000 ms is past the end: the walk stops inside the file
+   // instead of relying on the last step landing short of it.
+   long fileMs=durationOf(out);
+   for(long t=250;t<fileMs;t+=250){
     android.graphics.Bitmap wa=frameAtMillis(out,t),na=frameAtMillis(plain,t);
     if(wa==null||na==null){android.util.Log.i("MOOCUTMEASURE","speed caption probe t="+t+" no frame");continue;}
     int bd=changedPixels(wa,na,true),od=changedPixels(wa,na,false);
