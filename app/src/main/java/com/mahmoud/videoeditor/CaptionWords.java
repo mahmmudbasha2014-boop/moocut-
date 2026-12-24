@@ -19,7 +19,8 @@ final class CaptionWords {
   static final class Word {
     final long startMs;
     long endMs;
-    final String text;
+    /** A word grows when the recogniser's next piece continues it, so this is not final. */
+    String text;
     Word(long startMs, long endMs, String text) {
       this.startMs = startMs;
       this.endMs = endMs;
