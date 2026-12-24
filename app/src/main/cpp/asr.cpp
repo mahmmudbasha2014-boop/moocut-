@@ -8,11 +8,22 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_mahmoud_videoeditor_LocalAsr_trans
  if(!ctx){env->ThrowNew(env->FindClass("java/lang/IllegalStateException"),"model load failed");return nullptr;}
  auto params=whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
  params.n_threads=2;params.translate=false;params.language="ar";params.print_progress=false;params.print_realtime=false;params.print_timestamps=false;params.no_context=true;
+ // Token timestamps: a caption built from a sentence's own length puts the highlight on the wrong word
+ // over a recitation, where the syllables are not evenly spaced. Each token carries its own start and end.
+ params.token_timestamps=true;
  jfloat *data=env->GetFloatArrayElements(audio,nullptr);
  int rc=whisper_full(ctx,params,data,env->GetArrayLength(audio));env->ReleaseFloatArrayElements(audio,data,JNI_ABORT);
  std::string result;
  if(rc==0){for(int i=0;i<whisper_full_n_segments(ctx);i++){
- result+=std::to_string(whisper_full_get_segment_t0(ctx,i)*10)+"\t"+std::to_string(whisper_full_get_segment_t1(ctx,i)*10)+"\t"+whisper_full_get_segment_text(ctx,i)+"\n";
+ // S = a whole segment, kept so an older reader still works. T = one token, with its own times.
+ result+="S\t"+std::to_string(whisper_full_get_segment_t0(ctx,i)*10)+"\t"+std::to_string(whisper_full_get_segment_t1(ctx,i)*10)+"\t"+whisper_full_get_segment_text(ctx,i)+"\n";
+ for(int j=0;j<whisper_full_n_tokens(ctx,i);j++){
+  const whisper_token_data td=whisper_full_get_token_data(ctx,i,j);
+  if(td.id>=whisper_token_eot(ctx))continue;
+  const char* text=whisper_full_get_token_text(ctx,i,j);
+  if(!text)continue;
+  result+="T\t"+std::to_string(td.t0*10)+"\t"+std::to_string(td.t1*10)+"\t"+std::string(text)+"\n";
+ }
  }}
  whisper_free(ctx);
  if(rc!=0){env->ThrowNew(env->FindClass("java/lang/IllegalStateException"),"transcription failed");return nullptr;}
