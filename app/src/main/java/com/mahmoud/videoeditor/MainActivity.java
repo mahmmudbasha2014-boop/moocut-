@@ -1989,9 +1989,13 @@ private final Runnable progressTick=new Runnable(){public void run(){
   status.setText("جاري نسخ الفيديو للتطبيق عشان نشتغل عليه…");
   final int id=++loadId;
   new Thread(()->{File f=new File(getCacheDir(),"work-"+System.currentTimeMillis()+".mp4");boolean ok=false;String err=null;
-   try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(f)){if(in==null)throw new IOException();byte[] b=new byte[1<<16];int n;long total=0;while((n=in.read(b))!=-1){out.write(b,0,n);total+=n;}ok=total>0;}
+   /* A file the camera or the scanner is still writing copies as a fragment, and a fragment that opens at
+      all looks like the app cut the video. VideoCopy takes it again while it is short and refuses it after
+      that, so the person is told the file is not ready instead of getting half a video. */
+   try{ok=VideoCopy.copy(this,uri,f)!=null;}
    catch(SecurityException e){err="مفيش صلاحية لقراءة الملف. اختاره تاني من «التنزيلات» أو «المعرض».";}
    catch(Exception e){err="النسخ فشل. اتأكد من المساحة الفاضية وجرّب تاني.";}
+   if(!ok&&err==null)err="الملف لسه بيتسجّل أو ناقص. استنى ثانية وجرّب تاني.";
    final boolean fok=ok;final String fe=err;final File ff=f;
    runOnUiThread(()->{if(isDestroyed()||id!=loadId){ff.delete();return;}
     if(!fok){ff.delete();status.setText(fe!=null?fe:"الملف فاضي.");return;}
