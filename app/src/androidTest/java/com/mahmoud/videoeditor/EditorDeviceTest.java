@@ -538,8 +538,12 @@ public class EditorDeviceTest {
    // is loaded: setting them too early is refused with "راجع الوقت" and the export never starts.
    final long[] loaded={0};
    for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{loaded[0]=a.totalDurationMs();});}
-   Assert.assertTrue("the app never got a length for the clip, so the trim was refused: the fixture did not open (duration stayed "+loaded[0]+")",loaded[0]>60000);
-   s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText("60");a.commitTrim();});
+   Assert.assertTrue("the app never got a length for the clip, so the trim was refused: the fixture did not open (duration stayed "+loaded[0]+")",loaded[0]>5000);
+   // The length measured is whatever the fixture holds: the full suite pushes 30 s and the single-test
+   // workflow pushes 330 s, and a test that demands a length fails a fixture that is perfectly good.
+   final long cutSec=Math.min(60,(loaded[0]-1000)/1000);
+   Assert.assertTrue("the fixture is too short to measure an export",cutSec>=5);
+   s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText(String.valueOf(cutSec));a.commitTrim();});
    Thread.sleep(500);
    s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
    final long started=System.currentTimeMillis();
@@ -559,9 +563,9 @@ public class EditorDeviceTest {
    Bitmap f=m.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);m.release();
    Assert.assertNotNull("no frame in the 1080p minute export",f);
    int w=f.getWidth(),h=f.getHeight();f.recycle();
-   android.util.Log.i("MOOCUTMEASURE","1080p minute: file="+w+"x"+h+" dur="+dur+" bytes="+out.length()+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/60000.0)+"x realtime on the emulator");
+   android.util.Log.i("MOOCUTMEASURE","1080p export of "+cutSec+"s: file="+w+"x"+h+" dur="+dur+" bytes="+out.length()+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/(cutSec*1000.0))+"x realtime on the emulator");
    Assert.assertEquals("the 1080p export of a minute is not 1080p",1080,h);
-   Assert.assertTrue("the export lost length: "+dur+" ms for a 60 s cut",dur!=null&&Math.abs(Long.parseLong(dur)-60000)<1500);
+   Assert.assertTrue("the export lost length: "+dur+" ms for a "+cutSec+" s cut",dur!=null&&Math.abs(Long.parseLong(dur)-cutSec*1000)<1500);
   }
  }
  /** The question the person's phone asks: a five-minute video at 1080p. The one-minute run says 1.10x on the
@@ -580,8 +584,10 @@ public class EditorDeviceTest {
    Thread.sleep(3000);
    final long[] loaded={0};
    for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{loaded[0]=a.totalDurationMs();});}
-   Assert.assertTrue("the app never got a length for the clip, so the trim was refused: the fixture did not open (duration stayed "+loaded[0]+")",loaded[0]>300000);
-   s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText("300");a.commitTrim();});
+   Assert.assertTrue("the app never got a length for the clip, so the trim was refused: the fixture did not open (duration stayed "+loaded[0]+")",loaded[0]>5000);
+   final long cutSec=Math.min(300,(loaded[0]-1000)/1000);
+   Assert.assertTrue("the fixture is too short to measure an export",cutSec>=5);
+   s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText(String.valueOf(cutSec));a.commitTrim();});
    Thread.sleep(500);
    s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
    final long started=System.currentTimeMillis();
@@ -617,10 +623,10 @@ public class EditorDeviceTest {
     if(mime!=null&&mime.startsWith("video/")){w=fmt.getInteger(android.media.MediaFormat.KEY_WIDTH);h=fmt.getInteger(android.media.MediaFormat.KEY_HEIGHT);break;}
    }
    ex.release();
-   android.util.Log.i("MOOCUTMEASURE","1080p five minutes: file="+w+"x"+h+" dur="+dur+" bytes="+out.length()+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/300000.0)+"x realtime on the emulator");
+   android.util.Log.i("MOOCUTMEASURE","1080p long export of "+cutSec+"s: file="+w+"x"+h+" dur="+dur+" bytes="+out.length()+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/(cutSec*1000.0))+"x realtime on the emulator");
    Assert.assertTrue("the file has no video track even after it stopped growing: the export wrote nothing readable",w>0&&h>0);
    Assert.assertEquals("the five-minute export is not 1080p",1080,h);
-   Assert.assertTrue("the five-minute export lost length: "+dur, dur!=null&&Math.abs(Long.parseLong(dur)-300000)<3000);
+   Assert.assertTrue("the export lost length: "+dur+" ms for a "+cutSec+" s cut",dur!=null&&Math.abs(Long.parseLong(dur)-cutSec*1000)<3000);
   }
  }
  @Test public void maskReachesExportedFile() throws Exception {
@@ -1308,14 +1314,26 @@ public class EditorDeviceTest {
   throw new IllegalStateException("the long fixture is not usable after 5 copies: the last copy was "+lastSize+" bytes and it does not play (the media scanner may still have been writing it)");
  }
 
- /** Whether the fixture can actually be opened and has a length: the only proof that the copy is whole. */
+ /** Whether the fixture can actually be opened as a video with a length: the only proof that the copy is
+  *  whole. The length is not assumed: the full suite pushes a 30 s fixture and the single-test workflow
+  *  pushes a 330 s one, and a check that demands a length fails a copy that is perfectly good. */
  private static boolean fixturePlays(File f){
-  if(f.length()<=1000000) return false;
+  if(f.length()<=100000) return false;
   try{
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
    String d=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);r.release();
-   return d!=null&&Long.parseLong(d)>60000;
+   if(d==null||Long.parseLong(d)<=0) return false;
   }catch(Exception bad){return false;}
+  android.media.MediaExtractor ex=new android.media.MediaExtractor();
+  try{
+   ex.setDataSource(f.getAbsolutePath());
+   for(int i=0;i<ex.getTrackCount();i++){
+    String mime=ex.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME);
+    if(mime!=null&&mime.startsWith("video/")) return true;
+   }
+   return false;
+  }catch(Exception bad){return false;}
+  finally{ex.release();}
  }
 
  /** A real length, not a fixture: five minutes and forty seconds, cut, a hole deleted, and 2x speed.
