@@ -13,8 +13,8 @@ Legend: `[x]` done and proven by a test · `[~]` partly there, with the exact li
 - [x] Split at playhead, delete a middle range, reorder the split segments, undo/redo for the trim range only.
 - [x] Speed 0.5/1/1.5/2 — `[~]` only when nothing else is used: blocked with split, middle delete, reorder, music, captions, title.
 - [x] 10 colour filters — `[~]` preview is approximate, export is the reference.
-- [x] Mask shapes (circle, rounded square, heart) with feather — `[~]` export only, no position/size control, no keyframes.
-- [x] Chroma key on a solid colour — `[~]` export only, no spill reduction, no preview.
+- [x] Mask shapes (circle, rounded square, heart) with a size slider, feather and keyframes — preview and export draw from the same renderer, and the keys are measured on the exported file (size 198→961 px of picture, feather 18→230 px of fade). No position control yet.
+- [x] Chroma key on a solid colour, visible on the playhead and animated with strength keys — `[~]` no spill reduction, and the removal is not shown during playback (the preview player cannot take the GL effect; the still frame is drawn by the same rule and measured against the file).
 - [x] Person cutout on device (ML Kit selfie segmentation) — `[~]` 192 px masks at 8 fps, export only, black background only, blocked with split/reorder/speed.
 - [x] Opacity over black, aspect ratio (original/9:16/1:1/16:9), rotation — `[~]` export only.
 - [x] One text heading with relative timing, font/size/colour/position.
@@ -57,10 +57,13 @@ Legend: `[x]` done and proven by a test · `[~]` partly there, with the exact li
 22. **[ ] G22 — Voice effects.**
 23. **[ ] G23 — Built-in sound effects.**
 24. **[ ] G24 — Text animation presets.**
-25. **[~] G25 — Keyframes** for mask, text and colour.
+25. **[x] G25 — Keyframes** for mask, text and colour.
     - Arithmetic: `Keyframes.java`, `Ease.LINEAR` and `Ease.IN_OUT` (smoothstep), 23 checks green by `ci/keyframes-test.sh`.
     - Text: done and proven on an exported file. `KeyTitleOverlay` reads place, size and opacity from the keys every frame; `ci/e2e-keyframes.sh` exports a title on black and measures its pixels at three moments (run 51007701803, 3/3 pass): absent at 0.2 s (0 px), present at 3.0 s (2457 px, centre 0.477 of the height, block 54 px, mean 175.5), and at 5.7 s lower, bigger and fainter (centre 0.581, block 71 px, mean 49.5).
-    - Not done: no keyframe control on screen yet (the proof is driven by the debug extra `mt_key_title`), and mask and colour keyframes are not wired.
+    - Keys on screen 24 Dec: «مفتاح هنا» / «امسح المفتاح» / «مفاتيح: N» in the text, mask and background-removal panels. The mask got a size slider with its own keys, and the colour removal keys its strength inside the same shader, read per frame from the presentation time.
+    - Measured on the exported files 24 Dec: mask size keys 198 px of picture at 0.2 s → 961 px at 3.2 s with black corners; mask feather keys 18 px of fade at 0.7 s → 230 px at 2.5 s; colour strength keys keep 0.122 of the picture at 0.7 s and 0.000 at 2.8 s.
+    - Keys are saved with the project (title place/size/opacity, mask feather/size, colour strength), proven by a device test that runs the app's own snap, save and restore.
+    - The preview's still frame and the file agree on the colour removal in three cases: preview black 0.88 / file 0.88 (mean pixel difference 0.35 levels), 0.0 / 0.0 (4.76), 1.0 / 1.0 (0.0).
 26. **[ ] G26 — Caption styling parity**: karaoke word-by-word, outline/box presets, per-word emphasis.
 27. **[ ] G27 — Export presets per platform** (TikTok/Shorts/Reels sizes and bitrates).
 28. **[ ] G28 — Cover/thumbnail pick.**
