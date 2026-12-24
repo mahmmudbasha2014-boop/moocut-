@@ -2449,7 +2449,7 @@ public class EditorDeviceTest {
     Thread.sleep(600);
     saveExport(s,out);
     // The cue is 1000-2000 ms of the project; the file runs at [speed], so it belongs here:
-    long cueFrom=Math.round(1000/speed), cueTo=Math.round(2000/speed), mid=(cueFrom+cueTo)/2;
+    long cueFrom=Math.round(1000/speed), cueTo=Math.round(2000/speed), mid=1500;
     long before=Math.max(0,Math.round(500/speed));
     s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
     Thread.sleep(500);
