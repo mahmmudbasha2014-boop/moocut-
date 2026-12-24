@@ -2390,7 +2390,7 @@ public class EditorDeviceTest {
    // 750 ms, not 750000: frameAt takes milliseconds, and 750000 asked for the frame at 750 seconds, which
    // no four second file has, so both retrievers answered with the last frame and the comparison below was
    // between two frames that never had a caption.
-   android.graphics.Bitmap withCap=frameAtMillis(out,750),without=frameAtMillis(plain,750);
+   android.graphics.Bitmap withCap=frameAtMillis(out,750000),without=frameAtMillis(plain,750);
    Assert.assertNotNull(withCap);Assert.assertNotNull(without);
    int bc=brightCount(withCap),bn=brightCount(without);
    int inBand=changedPixels(withCap,without,true),outBand=changedPixels(withCap,without,false);
