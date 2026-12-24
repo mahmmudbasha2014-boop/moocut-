@@ -2384,6 +2384,14 @@ public class EditorDeviceTest {
    int bc=brightCount(withCap),bn=brightCount(without);
    int inBand=changedPixels(withCap,without,true),outBand=changedPixels(withCap,without,false);
    android.util.Log.i("MOOCUTMEASURE","captions with speed: bright with="+bc+" without="+bn+" bandDiff="+inBand+" outsideDiff="+outBand);
+   // Where does the caption actually land after the speed change? The cue is 1000-2000 ms of the project,
+   // so at 2x it belongs at 500-1000 ms of the file. Walk the file and print the band difference at each
+   // moment: the moment it really appears says whether the cue was scaled with the picture or left behind.
+   for(long t=250;t<=2000;t+=250){
+    android.graphics.Bitmap wa=frameAt(out,t),na=frameAt(plain,t);
+    if(wa==null||na==null){android.util.Log.i("MOOCUTMEASURE","speed caption probe t="+t+" no frame");continue;}
+    android.util.Log.i("MOOCUTMEASURE","speed caption probe t="+t+" bandDiff="+changedPixels(wa,na,true)+" outsideDiff="+changedPixels(wa,na,false));
+   }
    Assert.assertTrue("the caption must change the frame at 0.75 s (with "+bc+", without "+bn+")",Math.abs(bc-bn)>40);
   }
  }
