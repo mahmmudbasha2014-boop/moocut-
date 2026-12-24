@@ -1275,30 +1275,37 @@ public class EditorDeviceTest {
  }
 
  /** The long clip is pushed to the phone's Downloads by the CI script. The app cannot read that path
-  *  directly on Android 13, so it is found through MediaStore and copied into the app's own cache. */
+  *  directly on Android 13, so it is found through MediaStore and copied into the app's own cache.
+  *
+  *  <p>The copy is not trusted until it plays: a copy taken while the media scanner is still working comes
+  *  out short, is bigger than a megabyte, and cannot be opened. Each attempt looks the row up again and
+  *  copies again, and a failure names that, not the symptom the tests hit afterwards. */
  private File longFixture(android.content.Context ctx) throws Exception {
   final File out=new File(ctx.getCacheDir(),"long_project.mp4");
-  // A copy that was cut short is bigger than a megabyte and still cannot be opened, so the size is not the
-  // test: the file has to play. A truncated copy made two tests report "the clip never loaded" in the full
-  // suite while passing alone, because alone they made the copy themselves.
   if(out.length()>1000000&&fixturePlays(out)) return out;
-  out.delete();
-  android.net.Uri found=null;
-  try(android.database.Cursor c=ctx.getContentResolver().query(
-      android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-      new String[]{android.provider.MediaStore.Video.Media._ID,android.provider.MediaStore.Video.Media.DISPLAY_NAME},
-      null,null,null)){
-   while(c!=null&&c.moveToNext()){
-    String name=c.getString(1);
-    if(name!=null&&name.startsWith("long_project")){found=android.content.ContentUris.withAppendedId(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,c.getLong(0));break;}
+  long lastSize=0;
+  for(int attempt=0;attempt<5;attempt++){
+   android.net.Uri found=null;
+   try(android.database.Cursor c=ctx.getContentResolver().query(
+       android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+       new String[]{android.provider.MediaStore.Video.Media._ID,android.provider.MediaStore.Video.Media.DISPLAY_NAME},
+       null,null,null)){
+    while(c!=null&&c.moveToNext()){
+     String name=c.getString(1);
+     if(name!=null&&name.startsWith("long_project")){found=android.content.ContentUris.withAppendedId(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,c.getLong(0));break;}
+    }
    }
+   if(found!=null){
+    out.delete();
+    try(java.io.InputStream is=ctx.getContentResolver().openInputStream(found);java.io.OutputStream os=new java.io.FileOutputStream(out)){
+     byte[] buf=new byte[1<<16];int n;while((n=is.read(buf))>0)os.write(buf,0,n);
+    }
+    lastSize=out.length();
+    if(fixturePlays(out)) return out;
+   }
+   Thread.sleep(2500);
   }
-  if(found==null) return out;
-  try(java.io.InputStream is=ctx.getContentResolver().openInputStream(found);java.io.OutputStream os=new java.io.FileOutputStream(out)){
-   byte[] buf=new byte[1<<16];int n;while((n=is.read(buf))>0)os.write(buf,0,n);
-  }
-  if(!fixturePlays(out)) throw new IllegalStateException("the long fixture copy is truncated: "+out.length()+" bytes and it does not play");
-  return out;
+  throw new IllegalStateException("the long fixture is not usable after 5 copies: the last copy was "+lastSize+" bytes and it does not play (the media scanner may still have been writing it)");
  }
 
  /** Whether the fixture can actually be opened and has a length: the only proof that the copy is whole. */
