@@ -2390,7 +2390,7 @@ public class EditorDeviceTest {
    // 750 ms, not 750000: frameAt takes milliseconds, and 750000 asked for the frame at 750 seconds, which
    // no four second file has, so both retrievers answered with the last frame and the comparison below was
    // between two frames that never had a caption.
-   android.graphics.Bitmap withCap=frameAtMillis(out,750000),without=frameAtMillis(plain,750);
+   android.graphics.Bitmap withCap=frameAtMillis(out,750),without=frameAtMillis(plain,750);
    Assert.assertNotNull(withCap);Assert.assertNotNull(without);
    int bc=brightCount(withCap),bn=brightCount(without);
    int inBand=changedPixels(withCap,without,true),outBand=changedPixels(withCap,without,false);
@@ -2413,6 +2413,58 @@ public class EditorDeviceTest {
      inBand>5*Math.max(1,outBand)+300);
    Assert.assertTrue("the frame before the cue already differs (band "+earlyBand+"): the comparison is not the caption",
      earlyBand>=0&&earlyBand*5<inBand);
+  }
+ }
+
+ /** The caption must keep its words on the picture at every speed, in both directions: 0.5x stretches the
+  *  cue to twice its project time, 1.5x shortens it to two thirds. The moment the caption shows is measured
+  *  against the same moment of the same project exported without cues, so the comparison is the caption and
+  *  not the picture moving. */
+ @Test public void captionTimingScalesWithSpeed() throws Exception {
+  float[] speeds={0.5f,1.5f};
+  int[] positions={0,2};
+  for(int k=0;k<speeds.length;k++){
+   final float speed=speeds[k];final int pos=positions[k];
+   final File in=stage("h264_aac.mp4");
+   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+   final File out=new File(app.getCacheDir(),"scaled_caption_"+pos+".mp4");out.delete();
+   final File plain=new File(app.getCacheDir(),"scaled_plain_"+pos+".mp4");plain.delete();
+   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+    Thread.sleep(1500);
+    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+    final android.view.View[] exp={null};
+    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+    Assert.assertNotNull("editor did not open at "+speed+"x",exp[0]);
+    Thread.sleep(2500);
+    s.onActivity((MainActivity a)->{try{
+     java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(a);
+     long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
+     java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
+     java.util.List<CaptionOverlay.Cue> l=new java.util.ArrayList<>();l.add(new CaptionOverlay.Cue(st+1000,st+2000,"اختبار الكابشن"));cf.set(a,l);
+     java.lang.reflect.Field f1=MainActivity.class.getDeclaredField("captionStart");f1.setAccessible(true);f1.setLong(a,st);
+     java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("captionEnd");f2.setAccessible(true);f2.setLong(a,en);
+     java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("captionReview");rf.setAccessible(true);((android.widget.EditText)rf.get(a)).setText("اختبار الكابشن");
+     java.lang.reflect.Field sf=MainActivity.class.getDeclaredField("speedSpin");sf.setAccessible(true);((android.widget.Spinner)sf.get(a)).setSelection(pos);
+    }catch(Exception e){throw new RuntimeException(e);}});
+    Thread.sleep(600);
+    saveExport(s,out);
+    // The cue is 1000-2000 ms of the project; the file runs at [speed], so it belongs here:
+    long cueFrom=Math.round(1000/speed), cueTo=Math.round(2000/speed), mid=(cueFrom+cueTo)/2;
+    long before=Math.max(0,Math.round(500/speed));
+    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+    Thread.sleep(500);
+    saveExport(s,plain);
+    android.graphics.Bitmap cueFrame=frameAtMillis(out,mid),plainCue=frameAtMillis(plain,mid);
+    android.graphics.Bitmap earlyFrame=frameAtMillis(out,before),plainEarly=frameAtMillis(plain,before);
+    Assert.assertNotNull("no frame at "+mid+" ms of the "+speed+"x file",cueFrame);
+    int inBand=changedPixels(cueFrame,plainCue,true),outBand=changedPixels(cueFrame,plainCue,false);
+    int earlyBand=changedPixels(earlyFrame,plainEarly,true);
+    android.util.Log.i("MOOCUTMEASURE","speed scale "+speed+"x: cue "+cueFrom+"-"+cueTo+" ms mid="+mid+" band="+inBand+" outside="+outBand+" before("+before+")="+earlyBand);
+    Assert.assertTrue("the caption is not where "+speed+"x puts it: cue "+cueFrom+"-"+cueTo+" ms, band "+inBand+" against outside "+outBand,
+      inBand>5*Math.max(1,outBand)+300);
+    Assert.assertTrue("the caption is already there before it starts ("+before+" ms): band "+earlyBand+" against "+inBand,
+      earlyBand*5<inBand);
+   }
   }
  }
 
