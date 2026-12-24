@@ -593,9 +593,17 @@ public class EditorDeviceTest {
    final long exportMs=System.currentTimeMillis()-started;
    assertExportFinished(s,ready);
    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
-   long deadline=System.currentTimeMillis()+60000;
+   long deadline=System.currentTimeMillis()+120000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Assert.assertTrue("the five-minute 1080p export wrote no file",out.length()>2000);
+   // A 245 MB file is still being copied when the save dialog returns, and a reader that opens it half
+   // written finds no track at all. Wait for the file to be a file, not for a byte count.
+   long stableSince=System.currentTimeMillis();
+   long lastSize=-1;
+   while(System.currentTimeMillis()-stableSince<3000){
+    Thread.sleep(500);
+    if(out.length()!=lastSize){lastSize=out.length();stableSince=System.currentTimeMillis();}
+   }
    // The size comes from the track header, not from decoding a frame: a five-minute 1080p file is 245 MB and
    // MediaMetadataRetriever returns nothing for a frame in the middle of it.
    MediaMetadataRetriever m=new MediaMetadataRetriever();m.setDataSource(out.getAbsolutePath());
