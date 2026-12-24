@@ -55,6 +55,37 @@ public final class Keyframes {
     return -1;
   }
 
+  /** The keys as one line, "500:0.5;3000:1.5", so a project file can carry them. Values are written in
+   *  plain ASCII digits whatever the phone's language is: a project saved on an Arabic phone must read back
+   *  on any phone, and a comma decimal separator would turn one key into two. */
+  public static String toText(List<Key> keys){
+    if(isEmpty(keys))return "";
+    StringBuilder sb=new StringBuilder();
+    for(Key k:keys){
+      if(sb.length()>0)sb.append(';');
+      sb.append(k.tMs).append(':').append(new java.math.BigDecimal(Float.toString(k.v)).stripTrailingZeros().toPlainString());
+    }
+    return sb.toString();
+  }
+
+  /** Reads what {@link #toText} wrote. A line it cannot read gives back the keys it could read, not an
+   *  exception: a project that opens with its text and most of its movement is better than one that
+   *  refuses to open. */
+  public static java.util.List<Key> fromText(String text){
+    java.util.List<Key> out=new java.util.ArrayList<>();
+    if(text==null||text.isEmpty())return out;
+    for(String part:text.split(";")){
+      int c=part.indexOf(':');
+      if(c<=0||c==part.length()-1)continue;
+      try{
+        long t=Long.parseLong(part.substring(0,c).trim());
+        float v=Float.parseFloat(part.substring(c+1).trim());
+        add(out,t,v);
+      }catch(NumberFormatException ignored){}
+    }
+    return out;
+  }
+
   /**
    * The value at a moment. Before the first key and after the last one the value is held, not
    * extrapolated: a lane that is invisible stays invisible until its next key says otherwise.

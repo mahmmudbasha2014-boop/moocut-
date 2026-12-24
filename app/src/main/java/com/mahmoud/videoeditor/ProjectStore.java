@@ -52,6 +52,11 @@ final class ProjectStore {
     String titleStart = "0";
     String titleEnd = "";
     boolean titleBg = true;
+    String titlePlaceKeys = "";
+    String titleScaleKeys = "";
+    String titleAlphaKeys = "";
+    String maskFeatherKeys = "";
+    String maskScaleKeys = "";
     String clipsJson = "";
     String stickersJson = "";
 
@@ -111,6 +116,11 @@ final class ProjectStore {
       o.put("titleStart", titleStart);
       o.put("titleEnd", titleEnd);
       o.put("titleBg", titleBg);
+      o.put("titlePlaceKeys", titlePlaceKeys);
+      o.put("titleScaleKeys", titleScaleKeys);
+      o.put("titleAlphaKeys", titleAlphaKeys);
+      o.put("maskFeatherKeys", maskFeatherKeys);
+      o.put("maskScaleKeys", maskScaleKeys);
       o.put("clips", clipsJson);
       o.put("stickers", stickersJson);
       return o;
@@ -192,6 +202,11 @@ final class ProjectStore {
       p.titleStart = o.optString("titleStart", "0");
       p.titleEnd = o.optString("titleEnd", "");
       p.titleBg = o.optBoolean("titleBg", true);
+      p.titlePlaceKeys = o.optString("titlePlaceKeys", "");
+      p.titleScaleKeys = o.optString("titleScaleKeys", "");
+      p.titleAlphaKeys = o.optString("titleAlphaKeys", "");
+      p.maskFeatherKeys = o.optString("maskFeatherKeys", "");
+      p.maskScaleKeys = o.optString("maskScaleKeys", "");
       p.clipsJson = o.optString("clips", "");
       p.stickersJson = o.optString("stickers", "");
       return p;

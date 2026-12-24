@@ -201,6 +201,51 @@ public class EditorDeviceTest {
    Assert.assertTrue("the mask keys did not change the file: "+small+" px visible at 0.8s and "+big+" px at 3.2s",big>=small*2);
   }
  }
+ /** A key the person set must still be there after the project is saved and opened again. The test runs
+  *  the app's own snap(), its own save to disk and its own restore, because a test that filled the panel's
+  *  lists itself would stay green while the file lost them. */
+ @Test public void keysSurviveSaveAndRestore() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   openTool(s,"نص");
+   s.onActivity((MainActivity a)->a.setTitleForTest("عنوان","0",""));
+   Thread.sleep(400);
+   setHead(s,500);
+   s.onActivity((MainActivity a)->{a.setTitlePlaceForTest(0);a.setTitleSizeForTest(1);a.addTitleKey();});
+   Thread.sleep(400);
+   setHead(s,3000);
+   s.onActivity((MainActivity a)->{a.setTitlePlaceForTest(2);a.setTitleSizeForTest(2);a.addTitleKey();});
+   Thread.sleep(400);
+   openTool(s,"ماسك");
+   Thread.sleep(700);
+   s.onActivity((MainActivity a)->{a.setMaskShapeForTest(1);a.applyMaskScale(60);});
+   setHead(s,1000);
+   s.onActivity((MainActivity a)->a.addMaskKey());
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->a.saveProject());
+   Thread.sleep(900);
+   final ProjectStore.Project[] saved={null};
+   s.onActivity((MainActivity a)->{java.util.ArrayList<ProjectStore.Project> all=ProjectStore.list(a);saved[0]=all.isEmpty()?null:all.get(0);});
+   Assert.assertNotNull("nothing was written to disk",saved[0]);
+   Assert.assertEquals("the title's place keys did not reach the file: \""+saved[0].titlePlaceKeys+"\"",2,saved[0].titlePlaceKeys.split(";").length);
+   Assert.assertEquals("the title's size keys did not reach the file: \""+saved[0].titleScaleKeys+"\"",2,saved[0].titleScaleKeys.split(";").length);
+   Assert.assertEquals("the mask's keys did not reach the file: \""+saved[0].maskFeatherKeys+"\"",1,saved[0].maskFeatherKeys.split(";").length);
+   s.onActivity((MainActivity a)->a.applyRestore(saved[0]));
+   Thread.sleep(600);
+   final int[] back={-1,-1};
+   s.onActivity((MainActivity a)->{back[0]=a.titleKeys.size();back[1]=a.maskFeatherKeys.size();});
+   Assert.assertEquals("the title keys did not come back",2,back[0]);
+   Assert.assertEquals("the mask keys did not come back",1,back[1]);
+   final String[] label={""};s.onActivity((MainActivity a)->{label[0]=a.statusText();});
+   Assert.assertTrue("the app did not say it opened the project (said: "+label[0]+")",label[0].contains("فتحت المشروع"));
+  }
+ }
  @Test public void maskReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();

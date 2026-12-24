@@ -177,6 +177,8 @@ public class MainActivity extends Activity {
  }
  /** Device-test hooks: the title's place and size are spinners, and their items are not views in the
   *  tree, so a test picks them the way the panel does. */
+ /** Device-test hook: the title's text and range are private views, so the test types them here. */
+ void setTitleForTest(String text,String start,String end){titleText.setText(text);titleStart.setText(start);titleEnd.setText(end);}
  void setTitlePlaceForTest(int i){if(titlePosition!=null)titlePosition.setSelection(i);}
  void setTitleSizeForTest(int i){if(titleSize!=null)titleSize.setSelection(i);}
  void updateKeyLabel(){if(keyLabel!=null)keyLabel.setText("مفاتيح: "+arabicNumber(titleKeys.size()));}
@@ -994,7 +996,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private void preview(){TrimRange r=range();if(r==null)return;playingRange=r;previewing=true;video.seekTo((int)r.startMs);video.start();handler.removeCallbacks(playTick);handler.post(playTick);handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);status.setText("معاينة الجزء المحدد. التصدير هو المرجع النهائي لتوقيت القص.");}
  private final Runnable previewTick=new Runnable(){public void run(){if(!previewing)return;bar.setPlayhead(video.getCurrentPosition());if(video.getCurrentPosition()>=playingRange.endMs){video.pause();previewing=false;}else handler.postDelayed(this,50);}};
  /** Current edit state as a project, or null when there is nothing worth saving yet. */
- private ProjectStore.Project snap(){
+ /** Package-private for the device test: a test that filled the panel's lists itself would stay green while
+  *  the file lost them, so the test has to run the app's own save. */
+ ProjectStore.Project snap(){
   if(source==null||duration<=0||pendingRestore!=null)return null;
   saveSelClip();
   ProjectStore.Project p=new ProjectStore.Project();
@@ -1013,6 +1017,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   p.ratioPos=ratioSpin.getSelectedItemPosition();p.rotPos=rotSpin.getSelectedItemPosition();p.qualPos=qualSpin.getSelectedItemPosition();p.fpsPos=fpsSpin==null?0:fpsSpin.getSelectedItemPosition();p.qualLevel=qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition();
   p.titleText=titleText.getText().toString();p.titleStart=titleStart.getText().toString();p.titleEnd=titleEnd.getText().toString();
   p.titleSize=titleSize.getSelectedItemPosition();p.titleColor=titleColor.getSelectedItemPosition();p.titlePos=titlePosition.getSelectedItemPosition();p.titleBg=titleBackground.isChecked();
+  p.titlePlaceKeys=Keyframes.toText(titleKeys);p.titleScaleKeys=Keyframes.toText(titleScaleKeys);p.titleAlphaKeys=Keyframes.toText(titleAlphaKeys);p.maskFeatherKeys=Keyframes.toText(maskFeatherKeys);p.maskScaleKeys=Keyframes.toText(maskScaleKeys);
   return p;
  }
  /** Put one of the drawn stickers on the selected part of the timeline. */
@@ -1233,7 +1238,8 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   }catch(Exception e){return "";}
  }
  /** Puts the saved edits back after the video is loaded. */
- private void applyRestore(ProjectStore.Project p){
+ /** Package-private for the same reason: the restore the test runs is the restore a person gets. */
+ void applyRestore(ProjectStore.Project p){
   try{
    splits.clear();splits.addAll(p.splits);order.clear();order.addAll(p.order);holes.clear();holes.addAll(p.holes);
    opacityPct=Math.max(0,Math.min(100,p.opacityPct));
@@ -1242,6 +1248,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;fitPos=p.fitPos;if(fitSpin!=null)fitSpin.setSelection(fitPos);transitionPos=p.transitionPos;transitionMs=p.transitionMs;if(transitionSpin!=null)transitionSpin.setSelection(transitionPos);restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);applyMaskScale(p.maskScalePct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
    ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
+   /* The keys come back with the text: a movement the person built is part of the project, not a thing
+      that lives only until the screen closes. */
+   titleKeys.clear();titleKeys.addAll(Keyframes.fromText(p.titlePlaceKeys));titleScaleKeys.clear();titleScaleKeys.addAll(Keyframes.fromText(p.titleScaleKeys));titleAlphaKeys.clear();titleAlphaKeys.addAll(Keyframes.fromText(p.titleAlphaKeys));maskFeatherKeys.clear();maskFeatherKeys.addAll(Keyframes.fromText(p.maskFeatherKeys));maskScaleKeys.clear();maskScaleKeys.addAll(Keyframes.fromText(p.maskScaleKeys));updateKeyLabel();updateMaskKeyLabel();refreshMask();refreshTitlePreview();
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
    cues.clear();for(int i=0;i<p.cues.size();i++)cues.add(new CaptionOverlay.Cue(p.cues.get(i)[0],p.cues.get(i)[1],p.cueText.get(i)));
    captionStart=0;captionEnd=bar.endMs();
