@@ -534,6 +534,11 @@ public class EditorDeviceTest {
    for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(3000);
+   // The trim fields are checked against the clip's own length, and the length is only known once the video
+   // is loaded: setting them too early is refused with "راجع الوقت" and the export never starts.
+   final long[] loaded={0};
+   for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{loaded[0]=a.totalDurationMs();});}
+   Assert.assertTrue("the clip never loaded, so the trim cannot be set",loaded[0]>60000);
    s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText("60");a.commitTrim();});
    Thread.sleep(500);
    s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
@@ -554,7 +559,7 @@ public class EditorDeviceTest {
    Bitmap f=m.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);m.release();
    Assert.assertNotNull("no frame in the 1080p minute export",f);
    int w=f.getWidth(),h=f.getHeight();f.recycle();
-   android.util.Log.i("MOOCUTMEASURE","1080p minute: file="+w+"x"+h+" dur="+dur+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/60000.0)+"x realtime on the emulator");
+   android.util.Log.i("MOOCUTMEASURE","1080p minute: file="+w+"x"+h+" dur="+dur+" bytes="+out.length()+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/60000.0)+"x realtime on the emulator");
    Assert.assertEquals("the 1080p export of a minute is not 1080p",1080,h);
    Assert.assertTrue("the export lost length: "+dur+" ms for a 60 s cut",dur!=null&&Math.abs(Long.parseLong(dur)-60000)<1500);
   }
@@ -573,6 +578,9 @@ public class EditorDeviceTest {
    for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(3000);
+   final long[] loaded={0};
+   for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{loaded[0]=a.totalDurationMs();});}
+   Assert.assertTrue("the clip never loaded, so the trim cannot be set",loaded[0]>300000);
    s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText("300");a.commitTrim();});
    Thread.sleep(500);
    s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
@@ -588,12 +596,21 @@ public class EditorDeviceTest {
    long deadline=System.currentTimeMillis()+60000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Assert.assertTrue("the five-minute 1080p export wrote no file",out.length()>2000);
+   // The size comes from the track header, not from decoding a frame: a five-minute 1080p file is 245 MB and
+   // MediaMetadataRetriever returns nothing for a frame in the middle of it.
    MediaMetadataRetriever m=new MediaMetadataRetriever();m.setDataSource(out.getAbsolutePath());
-   String dur=m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-   Bitmap f=m.getFrameAtTime(60000000,MediaMetadataRetriever.OPTION_CLOSEST);m.release();
-   Assert.assertNotNull("no frame in the five-minute export",f);
-   int w=f.getWidth(),h=f.getHeight();f.recycle();
-   android.util.Log.i("MOOCUTMEASURE","1080p five minutes: file="+w+"x"+h+" dur="+dur+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/300000.0)+"x realtime on the emulator");
+   String dur=m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);m.release();
+   int w=0,h=0;
+   android.media.MediaExtractor ex=new android.media.MediaExtractor();
+   ex.setDataSource(out.getAbsolutePath());
+   for(int i=0;i<ex.getTrackCount();i++){
+    android.media.MediaFormat fmt=ex.getTrackFormat(i);
+    String mime=fmt.getString(android.media.MediaFormat.KEY_MIME);
+    if(mime!=null&&mime.startsWith("video/")){w=fmt.getInteger(android.media.MediaFormat.KEY_WIDTH);h=fmt.getInteger(android.media.MediaFormat.KEY_HEIGHT);break;}
+   }
+   ex.release();
+   android.util.Log.i("MOOCUTMEASURE","1080p five minutes: file="+w+"x"+h+" dur="+dur+" bytes="+out.length()+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/300000.0)+"x realtime on the emulator");
+   Assert.assertTrue("the five-minute export has no video track",w>0&&h>0);
    Assert.assertEquals("the five-minute export is not 1080p",1080,h);
    Assert.assertTrue("the five-minute export lost length: "+dur, dur!=null&&Math.abs(Long.parseLong(dur)-300000)<3000);
   }

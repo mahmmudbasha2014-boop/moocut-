@@ -90,6 +90,7 @@ public class CaptionWordsTest {
   @Test public void aTranscriptWithoutTokensIsRecognisedAsSuch() {
     assertFalse(CaptionWords.hasTokens("0\t1000\tكلام\n"));
     assertTrue(CaptionWords.hasTokens(transcript("0", "300", " كلام")));
-    assertTrue("the segment reader must ignore the token lines", CaptionOverlay.parse(transcript("0", "300", " كلام")).size() == 1);
+    // The segment reader is checked in CaptionParseTest: CaptionOverlay carries Android types, so reading it
+    // needs the Android test runner, and a plain JVM test dies on the stub. That is what this line taught us.
   }
 }
