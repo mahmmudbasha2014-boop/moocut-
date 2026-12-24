@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
     means no animation, and the title draws as it always did. */
  TextView keyLabel;
  final java.util.List<Keyframes.Key> titleKeys=new java.util.ArrayList<>(),titleScaleKeys=new java.util.ArrayList<>(),titleAlphaKeys=new java.util.ArrayList<>();
- final java.util.List<Keyframes.Key> maskFeatherKeys=new java.util.ArrayList<>(),maskScaleKeys=new java.util.ArrayList<>(); final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
+ final java.util.List<Keyframes.Key> maskFeatherKeys=new java.util.ArrayList<>(),maskScaleKeys=new java.util.ArrayList<>(); final java.util.List<Keyframes.Key> chromaTolKeys=new java.util.ArrayList<>(); final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
  static final Object[][] FILTERS={{"بدون",1f,1f,1f,0f,0f,0f,0,0},{"أبيض وأسود",1f,1f,1f,0f,0f,0f,1,0},{"دافئ",1.1f,1f,0.88f,0f,0f,0f,0,0},{"بارد",0.9f,1f,1.12f,0f,0f,0f,0,0},{"زاهي",1f,1f,1f,45f,0.1f,0f,0,0},{"ريترو",1.08f,1f,0.85f,-30f,-0.05f,0f,0,0},{"سينمائي",1.05f,1f,0.95f,-10f,0.25f,0f,0,0},{"مشرق",1f,1f,1f,10f,0f,0.12f,0,0},{"درامي",1f,1f,1f,-15f,0.35f,-0.08f,0,0},{"معكوس",1f,1f,1f,0f,0f,0f,0,1}};
  /** Cover art index per template, so the picture matches the template name. */
  static final int[] TEMPLATE_COVER={1,2,6,5,4,3};
@@ -384,7 +384,30 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  /** The colour the removal takes out, how far from it still counts, and whether it is on: one place, read by
   *  the preview and by the export, so the two cannot disagree about the numbers. */
  float[] chromaKeyNow(){float[][] bgKeys={{0.129f,0.722f,0.2f},{0.1f,0.35f,0.85f},{0.95f,0.95f,0.95f},{0.03f,0.03f,0.03f}};int bk=Math.max(0,Math.min(3,bgColorSpin==null?0:bgColorSpin.getSelectedItemPosition()));return bgKeys[bk];}
- float chromaToleranceNow(){return Math.max(2,bgTolBar==null?35:bgTolBar.getProgress())/100f;}
+ float chromaToleranceNow(){
+  if(!chromaTolKeys.isEmpty())return Math.max(0.02f,Math.min(1f,Keyframes.valueAt(chromaTolKeys,lastHeadMs,Keyframes.Ease.IN_OUT)));
+  return Math.max(2,bgTolBar==null?35:bgTolBar.getProgress())/100f;
+ }
+ /** A strength key at the playhead, holding the slider's value. The removal covers the whole clip, so the
+  *  moment is the composition's own clock. */
+ void addChromaKey(){
+  if(!chromaOnNow()){status.setText("شغّل «شيل لون الخلفية» الأول، وبعدين حط المفتاح.");return;}
+  if(duration>0&&lastHeadMs>duration){status.setText("حطّ رأس التشغيل جوّه المقطع الأول.");return;}
+  long rel=Math.max(0,lastHeadMs);
+  Keyframes.add(chromaTolKeys,rel,Math.max(2,bgTolBar==null?35:bgTolBar.getProgress())/100f);
+  updateChromaKeyLabel();showFrameThrottled(lastHeadMs);
+  status.setText("مفتاح إزالة عند "+exportElapsedText(rel)+" — المجموع "+arabicNumber(chromaTolKeys.size())+".");
+  if(!exporting&&!saving)discardOutput();
+ }
+ void removeChromaKey(){
+  long rel=Math.max(0,lastHeadMs);
+  if(Keyframes.isEmpty(chromaTolKeys)||Keyframes.indexOf(chromaTolKeys,rel)<0){status.setText("مفيش مفتاح إزالة عند اللحظة دي.");return;}
+  Keyframes.remove(chromaTolKeys,rel);
+  updateChromaKeyLabel();showFrameThrottled(lastHeadMs);
+  status.setText("اتشال مفتاح الإزالة — فاضل "+arabicNumber(chromaTolKeys.size())+".");
+  if(!exporting&&!saving)discardOutput();
+ }
+ void updateChromaKeyLabel(){if(chromaKeyLabel!=null)chromaKeyLabel.setText("مفاتيح: "+arabicNumber(chromaTolKeys.size()));}
  boolean chromaOnNow(){return bgSwitch!=null&&bgSwitch.isChecked();}
  /** The mask size the panel shows now, as the multiplier the export uses: 1 is the size the mask always had. */
  float maskScaleNow(){return Math.max(0.3f,Math.min(1.5f,maskScalePct/100f));}
@@ -730,6 +753,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){if(bgTolLabel!=null)bgTolLabel.setText("قوة الإزالة: "+Math.max(2,v)+"٪");if(fromUser)discardOutput();}
    public void onStartTrackingTouch(android.widget.SeekBar sb){}
    public void onStopTrackingTouch(android.widget.SeekBar sb){}});
+  LinearLayout chromaKeyRow=new LinearLayout(this);chromaKeyRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(chromaKeyRow);
+  Button chromaKeyAdd=new Button(this);chromaKeyAdd.setAllCaps(false);styleBtn(chromaKeyAdd,false);chromaKeyAdd.setText("مفتاح هنا");chromaKeyRow.addView(chromaKeyAdd);
+  chromaKeyLabel=text("مفاتيح: ٠",13,0xff9A9A9A);chromaKeyLabel.setPadding(dp(8),0,dp(8),0);chromaKeyRow.addView(chromaKeyLabel);
+  Button chromaKeyDel=new Button(this);chromaKeyDel.setAllCaps(false);styleBtn(chromaKeyDel,false);chromaKeyDel.setText("امسح المفتاح");chromaKeyRow.addView(chromaKeyDel);
+  chromaKeyAdd.setOnClickListener(v->addChromaKey());
+  chromaKeyDel.setOnClickListener(v->removeChromaKey());
   bgInfo=text("",13,0xff94a3b8);box.addView(bgInfo);bgInfo();
  box=panels[11];
   box.addView(text("قوالب جاهزة، كلها من جوّه التطبيق ومجانية. القالب بيظبّط الفلتر ونمط الكابشن وأبعاد الفيديو على المقطع اللي فاتحه.",12,0xff94a3b8));
@@ -956,10 +985,10 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private SeekBar featherBar; private TextView featherLabel; private int featherPct=30;
  private SeekBar maskSizeBar; private TextView maskSizeLabel,maskKeyLabel; private int maskScalePct=100;
  private android.widget.Switch bgSwitch; private Spinner bgColorSpin; private SeekBar bgTolBar; private TextView bgTolLabel,bgInfo;
- private android.widget.Switch bgPerson; private CutoutOverlay cutout;
+ private android.widget.Switch bgPerson; private CutoutOverlay cutout; private TextView chromaKeyLabel;
  String lastExportError="";
  private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
- void bgInfo(){if(bgInfo==null)return;if(bgPerson!=null&&bgPerson.isChecked()){bgInfo.setText("بيحدد الشخص في الفيديو ويسيب الباقي أسود. بيشتغل على الموبايل من غير إنترنت ومن غير رفع. بيظهر في الملف المُصدَّر، ومش شغال مع تقسيم أو ترتيب أو تغيير سرعة لسه.");return;}boolean on=bgSwitch!=null&&bgSwitch.isChecked();bgInfo.setText(on?"الخلفية اللي بنفس اللون هتتحول لأسود في الملف المُصدَّر. لو اللون مش موحّد، زوّد «قوة الإزالة» شوية أو غيّر لون الخلفية. بتظهر على الصورة اللي واقف عليها في المعاينة، ومش أثناء التشغيل.":"فعّل الخلفية لو عايز تشيل لون واحد منها وتخلي مكانه أسود. بيشتغل على الخلفية الموحّدة زي شاشة خضراء أو حيطة بلون واحد. تحديد الشخص بالذكاء الاصطناعي لسه مش موجود.");}
+ void bgInfo(){if(bgInfo==null)return;if(bgPerson!=null&&bgPerson.isChecked()){bgInfo.setText("بيحدد الشخص في الفيديو ويسيب الباقي أسود. بيشتغل على الموبايل من غير إنترنت ومن غير رفع. بيظهر في الملف المُصدَّر، ومش شغال مع تقسيم أو ترتيب أو تغيير سرعة لسه.");return;}boolean on=bgSwitch!=null&&bgSwitch.isChecked();bgInfo.setText(on?"الخلفية اللي بنفس اللون هتتحول لأسود في الملف المُصدَّر. لو اللون مش موحّد، زوّد «قوة الإزالة» شوية أو غيّر لون الخلفية. بتظهر على الصورة اللي واقف عليها في المعاينة، ومش أثناء التشغيل. «مفتاح هنا» بيسجّل قوة الإزالة عند رأس التشغيل، ومفتاحين بيخلّوا الإزالة تقوى أو تضعف مع الوقت.":"فعّل الخلفية لو عايز تشيل لون واحد منها وتخلي مكانه أسود. بيشتغل على الخلفية الموحّدة زي شاشة خضراء أو حيطة بلون واحد. تحديد الشخص بالذكاء الاصطناعي لسه مش موجود.");}
  private Spinner setting(LinearLayout box,String label,String[] values){final boolean inl=inlineSettings;if(!inl)box.addView(text(label,14,0xffcbd5e1));final TextView[] chips=new TextView[values.length];
   final Spinner sp=new Spinner(this){@Override public void setSelection(int pos){super.setSelection(pos);for(int k=0;k<chips.length;k++)if(chips[k]!=null)styleChip(chips[k],k==pos);if(settingHook!=null)settingHook.run();}};
   sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,values));
@@ -1034,7 +1063,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   p.titleSize=titleSize.getSelectedItemPosition();p.titleColor=titleColor.getSelectedItemPosition();p.titlePos=titlePosition.getSelectedItemPosition();p.titleBg=titleBackground.isChecked();
   p.bgOn=bgSwitch!=null&&bgSwitch.isChecked();p.bgColorPos=bgColorSpin==null?0:bgColorSpin.getSelectedItemPosition();p.bgTolPct=bgTolBar==null?35:bgTolBar.getProgress();p.bgPersonOn=bgPerson!=null&&bgPerson.isChecked();
   p.musicVolPos=musicVol==null?1:musicVol.getSelectedItemPosition();p.fadePos=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();
-  p.titlePlaceKeys=Keyframes.toText(titleKeys);p.titleScaleKeys=Keyframes.toText(titleScaleKeys);p.titleAlphaKeys=Keyframes.toText(titleAlphaKeys);p.maskFeatherKeys=Keyframes.toText(maskFeatherKeys);p.maskScaleKeys=Keyframes.toText(maskScaleKeys);
+  p.titlePlaceKeys=Keyframes.toText(titleKeys);p.titleScaleKeys=Keyframes.toText(titleScaleKeys);p.titleAlphaKeys=Keyframes.toText(titleAlphaKeys);p.maskFeatherKeys=Keyframes.toText(maskFeatherKeys);p.maskScaleKeys=Keyframes.toText(maskScaleKeys);p.chromaTolKeys=Keyframes.toText(chromaTolKeys);
   return p;
  }
  /** Put one of the drawn stickers on the selected part of the timeline. */
@@ -1267,7 +1296,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    /* The keys come back with the text: a movement the person built is part of the project, not a thing
       that lives only until the screen closes. */
-   titleKeys.clear();titleKeys.addAll(Keyframes.fromText(p.titlePlaceKeys));titleScaleKeys.clear();titleScaleKeys.addAll(Keyframes.fromText(p.titleScaleKeys));titleAlphaKeys.clear();titleAlphaKeys.addAll(Keyframes.fromText(p.titleAlphaKeys));maskFeatherKeys.clear();maskFeatherKeys.addAll(Keyframes.fromText(p.maskFeatherKeys));maskScaleKeys.clear();maskScaleKeys.addAll(Keyframes.fromText(p.maskScaleKeys));updateKeyLabel();updateMaskKeyLabel();refreshMask();refreshTitlePreview();
+   titleKeys.clear();titleKeys.addAll(Keyframes.fromText(p.titlePlaceKeys));titleScaleKeys.clear();titleScaleKeys.addAll(Keyframes.fromText(p.titleScaleKeys));titleAlphaKeys.clear();titleAlphaKeys.addAll(Keyframes.fromText(p.titleAlphaKeys));maskFeatherKeys.clear();maskFeatherKeys.addAll(Keyframes.fromText(p.maskFeatherKeys));maskScaleKeys.clear();maskScaleKeys.addAll(Keyframes.fromText(p.maskScaleKeys));chromaTolKeys.clear();chromaTolKeys.addAll(Keyframes.fromText(p.chromaTolKeys));updateChromaKeyLabel();updateKeyLabel();updateMaskKeyLabel();refreshMask();refreshTitlePreview();
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
    /* The background removal and the audio choices go back with the rest: turning the colour removal on and
       finding it off after reopening means the export silently keeps the background the person removed. */
@@ -1439,7 +1468,10 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    android.util.Log.i("MOOCUTFILTER","effects after filter="+effects.size());
    if(!ColorAdjust.isNeutral(adjB,adjC,adjS))effects.add(new AdjustEffect(adjB,adjC,adjS));
    if(opacityPct<100){float opa=Math.max(0,opacityPct)/100f;effects.add(new androidx.media3.effect.RgbAdjustment.Builder().setRedScale(opa).setGreenScale(opa).setBlueScale(opa).build());}
-   if(chromaOnNow())effects.add(new ChromaKeyEffect(chromaKeyNow(),chromaToleranceNow()));
+   if(chromaOnNow()){
+    if(chromaTolKeys.isEmpty())effects.add(new ChromaKeyEffect(chromaKeyNow(),chromaToleranceNow()));
+    else{effects.add(new KeyChromaEffect(chromaKeyNow(),chromaTolKeys));android.util.Log.i("MOOCUTKEYS","chroma keys from panel="+chromaTolKeys.size()+" strength "+chromaTolKeys.get(0).v+"->"+chromaTolKeys.get(chromaTolKeys.size()-1).v);}
+   }
    android.graphics.Typeface face=android.graphics.Typeface.DEFAULT;int f=fontPicker.getSelectedItemPosition();if(f>0)face=android.graphics.Typeface.createFromAsset(getAssets(),"fonts/"+fontFiles[f-1]);CaptionStyles.Preset capStyle=CaptionStyles.ALL[Math.max(0,capPreset.getSelectedItemPosition())];android.graphics.Typeface capFace=f>0?face:faceFor(capStyle.font);
    final java.util.List<Clips.Seg> segs=speedPrepassDone&&prepassSegs!=null?prepassSegs:projectSegs();
    java.util.List<androidx.media3.effect.TextureOverlay> overlays=new java.util.ArrayList<>();

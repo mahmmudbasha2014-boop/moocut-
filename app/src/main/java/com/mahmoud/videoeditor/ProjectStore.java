@@ -63,6 +63,7 @@ final class ProjectStore {
     String titleAlphaKeys = "";
     String maskFeatherKeys = "";
     String maskScaleKeys = "";
+    String chromaTolKeys = "";
     String clipsJson = "";
     String stickersJson = "";
 
@@ -133,6 +134,7 @@ final class ProjectStore {
       o.put("titleAlphaKeys", titleAlphaKeys);
       o.put("maskFeatherKeys", maskFeatherKeys);
       o.put("maskScaleKeys", maskScaleKeys);
+      o.put("chromaTolKeys", chromaTolKeys);
       o.put("clips", clipsJson);
       o.put("stickers", stickersJson);
       return o;
@@ -225,6 +227,7 @@ final class ProjectStore {
       p.titleAlphaKeys = o.optString("titleAlphaKeys", "");
       p.maskFeatherKeys = o.optString("maskFeatherKeys", "");
       p.maskScaleKeys = o.optString("maskScaleKeys", "");
+      p.chromaTolKeys = o.optString("chromaTolKeys", "");
       p.clipsJson = o.optString("clips", "");
       p.stickersJson = o.optString("stickers", "");
       return p;

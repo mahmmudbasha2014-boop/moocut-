@@ -29,10 +29,22 @@ public final class ChromaKeyEffect implements GlEffect {
 
   @Override
   public GlShaderProgram toGlShaderProgram(Context context, boolean useHdr) {
-    return new Program(key, tolerance);
+    return new Program(key, new FixedTolerance(tolerance));
   }
 
-  private static final class Program extends BaseGlShaderProgram {
+  /** How wide the removal is at a given moment: one number for the slider, the keys for an animation.
+   *  The shader reads it per frame, so the file gets the strength that belongs to that moment. */
+  interface Tolerance {
+    float at(long presentationTimeUs);
+  }
+
+  static final class FixedTolerance implements Tolerance {
+    private final float v;
+    FixedTolerance(float v) { this.v = v; }
+    @Override public float at(long presentationTimeUs) { return v; }
+  }
+
+  static final class Program extends BaseGlShaderProgram {
     private static final String VERTEX =
         "attribute vec4 aFramePosition;\n"
             + "attribute vec2 aTexCoord;\n"
@@ -55,7 +67,7 @@ public final class ChromaKeyEffect implements GlEffect {
             + "}\n";
 
     private final float[] key;
-    private final float tolerance;
+    private final Tolerance tolerance;
     private final FloatBuffer quad;
     private int program;
     private int aFramePosition;
@@ -64,7 +76,7 @@ public final class ChromaKeyEffect implements GlEffect {
     private int uKey;
     private int uTolerance;
 
-    Program(float[] key, float tolerance) {
+    Program(float[] key, Tolerance tolerance) {
       super(false, 1);
       this.key = key;
       this.tolerance = tolerance;
@@ -132,7 +144,7 @@ public final class ChromaKeyEffect implements GlEffect {
       {
         GLES20.glUniform1i(uTexSampler, 0);
         GLES20.glUniform3f(uKey, key[0], key[1], key[2]);
-        GLES20.glUniform1f(uTolerance, tolerance);
+        GLES20.glUniform1f(uTolerance, tolerance.at(presentationTimeUs));
         quad.position(0);
         GLES20.glVertexAttribPointer(aFramePosition, 2, GLES20.GL_FLOAT, false, 16, quad);
         GLES20.glEnableVertexAttribArray(aFramePosition);

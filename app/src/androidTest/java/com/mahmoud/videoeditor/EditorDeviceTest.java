@@ -403,6 +403,54 @@ public class EditorDeviceTest {
   for(int y=0;y<h;y+=2)for(int x=0;x<w;x+=2){if(luma(b,x,y)<12)n++;}
   return n/(double)((h+1)/2*((w+1)/2));
  }
+ /** The removal's strength must follow its keys in the file: weak at the first key, so the object stays,
+  *  and so wide at the second that the object goes too. Measured as the share of the frame that is not
+  *  black - the picture that survived - at two moments of the same exported file. */
+ @Test public void colourToleranceKeysReachExportedFile() throws Exception {
+  final File in=stage("green_bg.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"chromaKeys.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->a.setBackgroundForTest(true,0,2));
+   setHead(s,500);
+   s.onActivity((MainActivity a)->a.addChromaKey());
+   Thread.sleep(400);
+   s.onActivity((MainActivity a)->{a.setBackgroundForTest(true,0,95);});
+   setHead(s,2500);
+   s.onActivity((MainActivity a)->a.addChromaKey());
+   Thread.sleep(500);
+   final String[] said={""};s.onActivity((MainActivity a)->{said[0]=a.statusText();});
+   Assert.assertTrue("the second strength key was not stored (app said: "+said[0]+")",said[0].contains("مفتاح إزالة")&&said[0].contains("٢"));
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   assertExportFinished(s,ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   Bitmap early=r.getFrameAtTime(700000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   Bitmap late=r.getFrameAtTime(2800000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   if(early==null)early=r.getFrameAtTime(700000,MediaMetadataRetriever.OPTION_CLOSEST);
+   if(late==null)late=r.getFrameAtTime(2800000,MediaMetadataRetriever.OPTION_CLOSEST);
+   r.release();
+   Assert.assertNotNull("no early frame in the export",early);
+   Assert.assertNotNull("no late frame in the export",late);
+   double keptEarly=1-blackShare(early),keptLate=1-blackShare(late);
+   early.recycle();late.recycle();
+   Assert.assertTrue("the object is gone at the weak key too ("+keptEarly+" of the frame survived), so the keys prove nothing",keptEarly>=0.06);
+   Assert.assertTrue("the strength did not follow its keys: "+keptEarly+" of the frame survived at 0.7s and "+keptLate+" at 2.8s",keptLate<=0.02);
+  }
+ }
  @Test public void maskReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();
