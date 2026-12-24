@@ -333,6 +333,61 @@ public class EditorDeviceTest {
   for(int x=0;x<w;x++){double l=luma(b,x,y);if(l>lo&&l<hi)n++;}
   return n;
  }
+ /** The colour removal must be visible in the preview, and what the preview shows must be what the file
+  *  gets. The clip is a green background, so the keyed picture is mostly black: the test measures the black
+  *  share of the frame on the playhead, then the black share of the exported frame at the same moment. */
+ @Test public void colourKeyPreviewMatchesTheFile() throws Exception {
+  final File in=stage("green_bg.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"chroma.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   // the same moment twice: with the removal off, then on
+   setHead(s,1000);
+   s.onActivity((MainActivity a)->a.showStillForTest(1000));
+   Thread.sleep(1500);
+   final Bitmap[] plain={null};s.onActivity((MainActivity a)->{plain[0]=a.previewBitmapForTest();});
+   Assert.assertNotNull("the preview has no still frame",plain[0]);
+   double before=blackShare(plain[0]);
+   s.onActivity((MainActivity a)->a.setBackgroundForTest(true,0,35));
+   s.onActivity((MainActivity a)->a.showStillForTest(1000));
+   Thread.sleep(1500);
+   final Bitmap[] keyed={null};s.onActivity((MainActivity a)->{keyed[0]=a.previewBitmapForTest();});
+   Assert.assertNotNull("the preview has no still frame after the removal",keyed[0]);
+   double preview=blackShare(keyed[0]);
+   plain[0].recycle();keyed[0].recycle();
+   Assert.assertTrue("the removal changed nothing in the preview ("+before+" black before, "+preview+" after)",preview-before>=0.4);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   assertExportFinished(s,ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+   if(f==null)f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);
+   r.release();
+   Assert.assertNotNull("no frame in the exported file",f);
+   double file=blackShare(f);f.recycle();
+   Assert.assertTrue("the file kept the background: only "+file+" of it is black",file>=0.5);
+   Assert.assertTrue("the preview and the file disagree: "+preview+" black in the preview and "+file+" in the file",Math.abs(preview-file)<=0.08);
+  }
+ }
+ /** How much of a frame is black: the share the colour removal took out. */
+ private static double blackShare(Bitmap b){
+  int w=b.getWidth(),h=b.getHeight(),n=0;
+  for(int y=0;y<h;y+=2)for(int x=0;x<w;x+=2){if(luma(b,x,y)<12)n++;}
+  return n/(double)((h+1)/2*((w+1)/2));
+ }
  @Test public void maskReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();
