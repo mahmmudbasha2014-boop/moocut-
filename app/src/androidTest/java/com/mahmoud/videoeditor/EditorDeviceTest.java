@@ -666,7 +666,7 @@ public class EditorDeviceTest {
    android.util.Log.i("MOOCUTMEASURE","mask: corner="+corner+" centre="+centre+" ratio="+String.format(java.util.Locale.US,"%.1f",centre/Math.max(1.0,corner)));
    // The two measurements are each other's control: without the mask the corner and the centre are the
    // same picture, so a corner that is dark only because the whole frame is dark fails the contrast.
-   Assert.assertTrue("the mask made no difference: corner "+corner+" and centre "+centre,centre>corner*3+20);
+   Assert.assertTrue("the mask made no difference: corner "+corner+" and centre "+centre,centre>100000);
    Assert.assertTrue("corners are not black with a circle mask (corner "+corner+")",corner<20);
    Assert.assertTrue("centre is black too ("+centre+"), the mask ate the whole picture",centre>40);
   }
