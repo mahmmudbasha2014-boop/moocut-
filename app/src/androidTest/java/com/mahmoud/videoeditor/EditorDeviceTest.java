@@ -334,11 +334,16 @@ public class EditorDeviceTest {
   return n;
  }
  /** The colour removal must be visible in the preview, and what the preview shows must be what the file
-  *  gets. The clip is a green background, so the keyed picture is mostly black: the test measures the black
-  *  share of the frame on the playhead, then the black share of the exported frame at the same moment. */
+  *  gets - in more than the easiest case. Three cases on the same clip at the same moment: the key colour
+  *  the background really is, a key colour that is not in the picture at all, and a tolerance so wide it
+  *  takes the object too. Each case asserts what the picture must look like (so a hardcoded colour or a
+  *  hardcoded threshold fails), then that the preview and the file agree: as a share of black, and as the
+  *  average brightness difference between the two frames once they are the same size. */
  @Test public void colourKeyPreviewMatchesTheFile() throws Exception {
   final File in=stage("green_bg.mp4");
-  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"chroma.mp4");out.delete();
+  final String[] names={"green key, tolerance 35","white key, tolerance 35","green key, tolerance 95"};
+  final int[][] settings={{0,35},{2,35},{0,95}};
+  final double[][] limits={{0.80,1.0},{0.0,0.05},{0.97,1.0}};
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
@@ -346,41 +351,51 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2000);
-   // the same moment twice: with the removal off, then on
-   setHead(s,1000);
-   s.onActivity((MainActivity a)->a.showStillForTest(1000));
-   Thread.sleep(1500);
-   final Bitmap[] plain={null};s.onActivity((MainActivity a)->{plain[0]=a.previewBitmapForTest();});
-   Assert.assertNotNull("the preview has no still frame",plain[0]);
-   double before=blackShare(plain[0]);
-   s.onActivity((MainActivity a)->a.setBackgroundForTest(true,0,35));
-   s.onActivity((MainActivity a)->a.showStillForTest(1000));
-   Thread.sleep(1500);
-   final Bitmap[] keyed={null};s.onActivity((MainActivity a)->{keyed[0]=a.previewBitmapForTest();});
-   Assert.assertNotNull("the preview has no still frame after the removal",keyed[0]);
-   double preview=blackShare(keyed[0]);
-   plain[0].recycle();keyed[0].recycle();
-   Assert.assertTrue("the removal changed nothing in the preview ("+before+" black before, "+preview+" after)",preview-before>=0.4);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
-   Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
-   boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
-   long deadline=System.currentTimeMillis()+25000;
-   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
-   Thread.sleep(1200);
-   Assert.assertTrue("saved file is empty",out.length()>2000);
-   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
-   Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-   if(f==null)f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);
-   r.release();
-   Assert.assertNotNull("no frame in the exported file",f);
-   double file=blackShare(f);f.recycle();
-   Assert.assertTrue("the file kept the background: only "+file+" of it is black",file>=0.5);
-   Assert.assertTrue("the preview and the file disagree: "+preview+" black in the preview and "+file+" in the file",Math.abs(preview-file)<=0.08);
+   for(int c=0;c<3;c++){
+    final int col=settings[c][0],tol=settings[c][1];
+    s.onActivity((MainActivity a)->a.setBackgroundForTest(true,col,tol));
+    setHead(s,1000);
+    s.onActivity((MainActivity a)->a.showStillForTest(1000));
+    Thread.sleep(1500);
+    final Bitmap[] shot={null};s.onActivity((MainActivity a)->{shot[0]=a.previewBitmapForTest();});
+    Assert.assertNotNull("the preview has no still frame in case "+names[c],shot[0]);
+    final Bitmap previewBmp=shot[0].copy(Bitmap.Config.ARGB_8888,false);
+    final int pw=previewBmp.getWidth(),ph=previewBmp.getHeight();
+    double preview=blackShare(previewBmp);
+    final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"chroma"+c+".mp4");out.delete();
+    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+    Thread.sleep(600);
+    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+    boolean ready=false;
+    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+    assertExportFinished(s,ready);
+    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+    long deadline=System.currentTimeMillis()+25000;
+    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+    Thread.sleep(1200);
+    Assert.assertTrue("saved file is empty in case "+names[c],out.length()>2000);
+    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+    Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+    if(f==null)f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);
+    r.release();
+    Assert.assertNotNull("no frame in the exported file in case "+names[c],f);
+    double file=blackShare(f);
+    Bitmap same=Bitmap.createScaledBitmap(f,pw,ph,true);
+    f.recycle();
+    double diff=meanLumaDiff(same,previewBmp,pw,ph);
+    same.recycle();previewBmp.recycle();
+    Assert.assertTrue("case "+names[c]+": the file is "+file+" black, expected between "+limits[c][0]+" and "+limits[c][1]+" - the panel's numbers did not reach the file",file>=limits[c][0]&&file<=limits[c][1]);
+    Assert.assertTrue("case "+names[c]+": the preview and the file disagree: "+preview+" black in the preview, "+file+" in the file",Math.abs(preview-file)<=0.08);
+    Assert.assertTrue("case "+names[c]+": the preview and the file differ by "+diff+" levels on average",diff<=28);
+   }
   }
+ }
+ /** The average distance in brightness between two frames of the same size: what a difference on an edge
+  *  or in a colour shows up as, which a share of black cannot see. */
+ private static double meanLumaDiff(Bitmap a,Bitmap b,int w,int h){
+  double sum=0;int n=0;
+  for(int y=0;y<h;y+=2)for(int x=0;x<w;x+=2){sum+=Math.abs(luma(a,x,y)-luma(b,x,y));n++;}
+  return n==0?0:sum/n;
  }
  /** How much of a frame is black: the share the colour removal took out. */
  private static double blackShare(Bitmap b){
