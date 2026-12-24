@@ -177,6 +177,12 @@ public class MainActivity extends Activity {
  }
  /** Device-test hooks: the title's place and size are spinners, and their items are not views in the
   *  tree, so a test picks them the way the panel does. */
+ /** Device-test hooks: the background-removal and audio controls are private views, so the test sets them
+  *  here and reads back exactly what the export reads. */
+ void setBackgroundForTest(boolean on,int colorPos,int tol){if(bgSwitch!=null)bgSwitch.setChecked(on);if(bgColorSpin!=null)bgColorSpin.setSelection(colorPos);if(bgTolBar!=null)bgTolBar.setProgress(tol);if(bgTolLabel!=null)bgTolLabel.setText("قوة الإزالة: "+tol+"٪");}
+ String backgroundForTest(){return (bgSwitch!=null&&bgSwitch.isChecked())+","+(bgColorSpin==null?0:bgColorSpin.getSelectedItemPosition())+","+(bgTolBar==null?0:bgTolBar.getProgress())+","+(bgPerson!=null&&bgPerson.isChecked());}
+ void setAudioChoiceForTest(int volPos,int fadePos){if(musicVol!=null)musicVol.setSelection(volPos);if(fadeSpin!=null)fadeSpin.setSelection(fadePos);}
+ String audioChoiceForTest(){return (musicVol==null?-1:musicVol.getSelectedItemPosition())+","+(fadeSpin==null?-1:fadeSpin.getSelectedItemPosition());}
  /** Device-test hook: the title's text and range are private views, so the test types them here. */
  void setTitleForTest(String text,String start,String end){titleText.setText(text);titleStart.setText(start);titleEnd.setText(end);}
  void setTitlePlaceForTest(int i){if(titlePosition!=null)titlePosition.setSelection(i);}
@@ -1017,6 +1023,8 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   p.ratioPos=ratioSpin.getSelectedItemPosition();p.rotPos=rotSpin.getSelectedItemPosition();p.qualPos=qualSpin.getSelectedItemPosition();p.fpsPos=fpsSpin==null?0:fpsSpin.getSelectedItemPosition();p.qualLevel=qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition();
   p.titleText=titleText.getText().toString();p.titleStart=titleStart.getText().toString();p.titleEnd=titleEnd.getText().toString();
   p.titleSize=titleSize.getSelectedItemPosition();p.titleColor=titleColor.getSelectedItemPosition();p.titlePos=titlePosition.getSelectedItemPosition();p.titleBg=titleBackground.isChecked();
+  p.bgOn=bgSwitch!=null&&bgSwitch.isChecked();p.bgColorPos=bgColorSpin==null?0:bgColorSpin.getSelectedItemPosition();p.bgTolPct=bgTolBar==null?35:bgTolBar.getProgress();p.bgPersonOn=bgPerson!=null&&bgPerson.isChecked();
+  p.musicVolPos=musicVol==null?1:musicVol.getSelectedItemPosition();p.fadePos=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();
   p.titlePlaceKeys=Keyframes.toText(titleKeys);p.titleScaleKeys=Keyframes.toText(titleScaleKeys);p.titleAlphaKeys=Keyframes.toText(titleAlphaKeys);p.maskFeatherKeys=Keyframes.toText(maskFeatherKeys);p.maskScaleKeys=Keyframes.toText(maskScaleKeys);
   return p;
  }
@@ -1252,6 +1260,16 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       that lives only until the screen closes. */
    titleKeys.clear();titleKeys.addAll(Keyframes.fromText(p.titlePlaceKeys));titleScaleKeys.clear();titleScaleKeys.addAll(Keyframes.fromText(p.titleScaleKeys));titleAlphaKeys.clear();titleAlphaKeys.addAll(Keyframes.fromText(p.titleAlphaKeys));maskFeatherKeys.clear();maskFeatherKeys.addAll(Keyframes.fromText(p.maskFeatherKeys));maskScaleKeys.clear();maskScaleKeys.addAll(Keyframes.fromText(p.maskScaleKeys));updateKeyLabel();updateMaskKeyLabel();refreshMask();refreshTitlePreview();
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
+   /* The background removal and the audio choices go back with the rest: turning the colour removal on and
+      finding it off after reopening means the export silently keeps the background the person removed. */
+   if(bgPerson!=null)bgPerson.setChecked(p.bgPersonOn);
+   if(bgSwitch!=null)bgSwitch.setChecked(p.bgOn);
+   if(bgColorSpin!=null)bgColorSpin.setSelection(p.bgColorPos);
+   if(bgTolBar!=null)bgTolBar.setProgress(p.bgTolPct);
+   if(bgTolLabel!=null)bgTolLabel.setText("قوة الإزالة: "+p.bgTolPct+"٪");
+   if(musicVol!=null)musicVol.setSelection(p.musicVolPos);
+   if(fadeSpin!=null)fadeSpin.setSelection(p.fadePos);
+   bgInfo();
    cues.clear();for(int i=0;i<p.cues.size();i++)cues.add(new CaptionOverlay.Cue(p.cues.get(i)[0],p.cues.get(i)[1],p.cueText.get(i)));
    captionStart=0;captionEnd=bar.endMs();
    if(!p.musicUri.isEmpty()){music=Uri.parse(p.musicUri);musicName="ملف محفوظ في المشروع";musicStartMs=p.musicStartMs;updateMusicInfo();}

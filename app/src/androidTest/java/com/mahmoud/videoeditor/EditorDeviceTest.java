@@ -246,6 +246,40 @@ public class EditorDeviceTest {
    Assert.assertTrue("the app did not say it opened the project (said: "+label[0]+")",label[0].contains("فتحت المشروع"));
   }
  }
+ /** The same cycle for the controls that were also lost on save: the background removal and the audio
+  *  choices. Set them, save through the app, read the file, restore through the app, read the controls the
+  *  export reads. A control that comes back different is a silent change in what the export does. */
+ @Test public void panelStateSurvivesSaveAndRestore() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{a.setBackgroundForTest(true,2,70);a.setAudioChoiceForTest(0,2);});
+   Thread.sleep(400);
+   s.onActivity((MainActivity a)->a.saveProject());
+   Thread.sleep(900);
+   final ProjectStore.Project[] saved={null};
+   s.onActivity((MainActivity a)->{java.util.ArrayList<ProjectStore.Project> all=ProjectStore.list(a);saved[0]=all.isEmpty()?null:all.get(0);});
+   Assert.assertNotNull("nothing was written to disk",saved[0]);
+   Assert.assertTrue("the background removal did not reach the file",saved[0].bgOn&&saved[0].bgColorPos==2&&saved[0].bgTolPct==70);
+   Assert.assertTrue("the audio choices did not reach the file",saved[0].musicVolPos==0&&saved[0].fadePos==2);
+   // put the controls back to their defaults, so what comes back can only come from the file
+   s.onActivity((MainActivity a)->{a.setBackgroundForTest(false,0,35);a.setAudioChoiceForTest(1,0);});
+   Thread.sleep(400);
+   final String[] cleared={""};s.onActivity((MainActivity a)->{cleared[0]=a.backgroundForTest();});
+   Assert.assertEquals("the test could not clear the controls, so the restore proves nothing","false,0,35,false",cleared[0]);
+   s.onActivity((MainActivity a)->a.applyRestore(saved[0]));
+   Thread.sleep(600);
+   final String[] back={""};final String[] audio={""};
+   s.onActivity((MainActivity a)->{back[0]=a.backgroundForTest();audio[0]=a.audioChoiceForTest();});
+   Assert.assertEquals("the background removal came back different: "+back[0],"true,2,70,false",back[0]);
+   Assert.assertEquals("the audio choices came back different: "+audio[0],"0,2",audio[0]);
+  }
+ }
  @Test public void maskReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();

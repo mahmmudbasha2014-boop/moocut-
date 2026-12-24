@@ -33,6 +33,12 @@ final class ProjectStore {
     int opacityPct = 100;
     int featherPct = 30;
     int maskScalePct = 100;
+    boolean bgOn = false;
+    int bgColorPos = 0;
+    int bgTolPct = 35;
+    boolean bgPersonOn = false;
+    int musicVolPos = 1;
+    int fadePos = 0;
     int filterPos = 0;
     int adjB = 0, adjC = 0, adjS = 100;
     int fitPos = 0;
@@ -94,6 +100,12 @@ final class ProjectStore {
       o.put("opacityPct", opacityPct);
       o.put("featherPct", featherPct);
       o.put("maskScalePct", maskScalePct);
+      o.put("bgOn", bgOn);
+      o.put("bgColorPos", bgColorPos);
+      o.put("bgTolPct", bgTolPct);
+      o.put("bgPersonOn", bgPersonOn);
+      o.put("musicVolPos", musicVolPos);
+      o.put("fadePos", fadePos);
       o.put("filterPos", filterPos);
       o.put("adjB", adjB);
       o.put("adjC", adjC);
@@ -180,6 +192,12 @@ final class ProjectStore {
       p.opacityPct = o.optInt("opacityPct", 100);
       p.featherPct = o.optInt("featherPct", 30);
       p.maskScalePct = o.optInt("maskScalePct", 100);
+      p.bgOn = o.optBoolean("bgOn", false);
+      p.bgColorPos = o.optInt("bgColorPos", 0);
+      p.bgTolPct = o.optInt("bgTolPct", 35);
+      p.bgPersonOn = o.optBoolean("bgPersonOn", false);
+      p.musicVolPos = o.optInt("musicVolPos", 1);
+      p.fadePos = o.optInt("fadePos", 0);
       p.filterPos = o.optInt("filterPos");
       p.adjB = o.optInt("adjB", 0);
       p.adjC = o.optInt("adjC", 0);
