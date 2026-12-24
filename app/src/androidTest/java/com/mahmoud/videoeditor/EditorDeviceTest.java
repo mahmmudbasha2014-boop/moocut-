@@ -53,7 +53,7 @@ public class EditorDeviceTest {
   Assert.assertNull("export error "+err[0],err[0]);
   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
   long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
-  Assert.assertEquals("trimmed duration",2000,d,400);
+  Assert.assertEquals("trimmed duration is the trim\u2019s own length",2000,d,400);
  }
  /** Launches the real MainActivity and saves a real screenshot (pulled by CI). */
  @Test public void mainActivityLaunchesAndScreenshot() throws Exception {
@@ -849,7 +849,7 @@ public class EditorDeviceTest {
    final int[] sel={-1};final long[] dur={0};
    s.onActivity((MainActivity x)->{sel[0]=x.clipSel;dur[0]=x.totalDurationMs();});
    Assert.assertEquals("tapping the second row must open the second clip",1,sel[0]);
-   Assert.assertEquals("the open clip is the 3 s one",3000,dur[0],700);
+   Assert.assertEquals("the open clip is the green one, so its own length",durationOf(b),dur[0],700);
   }
  }
 
@@ -940,8 +940,8 @@ public class EditorDeviceTest {
     latch.await(20,java.util.concurrent.TimeUnit.SECONDS);
    }finally{try{mp.release();}catch(Exception ignored){}}
    Assert.assertTrue("the exported file did not open for playback",played[0]);
-   // 4+3+4 = 11 s, minus the 1 s cut on the first clip.
-   Assert.assertEquals("the finished file is the project minus the cut",10000,dur,900);
+   // The three clips' own lengths, minus the one second the trim field drops.
+   Assert.assertEquals("the finished file is the project minus the cut",durationOf(a1)+durationOf(b1)+durationOf(c1)-1000,dur,900);
   }
  }
 
@@ -1249,7 +1249,7 @@ public class EditorDeviceTest {
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long got=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
    long src=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
-   Assert.assertTrue("the exported file is "+got+" ms; a short music track must not shorten the 4000 ms video",Math.abs(got-4000)<600);
+   Assert.assertTrue("the exported file is "+got+" ms; a short music track must not shorten the "+durationOf(in)+" ms video",Math.abs(got-durationOf(in))<600);
   }
  }
 
@@ -2081,8 +2081,8 @@ public class EditorDeviceTest {
    pickClips(s,uris);
    final long[] total={0};final long[] first={0};
    s.onActivity((MainActivity x)->{total[0]=x.projectMs();first[0]=x.totalDurationMs();});
-   Assert.assertEquals("project length = 4 s + 3 s + 4 s",11000,total[0],1500);
-   Assert.assertEquals("the editor opens on the first clip, not on a joined file",4000,first[0],700);
+   Assert.assertEquals("project length = the three clips\u2019 own lengths",durationOf(a)+durationOf(b)+durationOf(c),total[0],1500);
+   Assert.assertEquals("the editor opens on the first clip, not on a joined file",durationOf(a),first[0],700);
    openClipsTool(s);
    s.onActivity((MainActivity x)->{Assert.assertNotNull("clips panel summary",findShownText(x.getWindow().getDecorView(),"مدة المشروع"));});
    shot("ui_clips_panel.png");
@@ -2103,10 +2103,10 @@ public class EditorDeviceTest {
    final int[] n={0};final long[] total={0};
    s.onActivity((MainActivity x)->{n[0]=x.clipCount();total[0]=x.projectMs();});
    Assert.assertEquals("one clip should be gone",2,n[0]);
-   Assert.assertEquals("remaining length = 4 s + 4 s",8000,total[0],1200);
+   Assert.assertEquals("remaining length = the two clips that were kept",durationOf(a)+durationOf(c),total[0],1200);
    shot("ui_clips_deleted.png");
    saveExport(s,out);
-   Assert.assertEquals("exported file must lose the deleted clip: 11 s - 3 s",8000,durationOf(out),900);
+   Assert.assertEquals("exported file must lose the deleted clip",durationOf(a)+durationOf(c),durationOf(out),900);
   }
  }
 
@@ -2123,7 +2123,7 @@ public class EditorDeviceTest {
    Thread.sleep(1500);
    shot("ui_clips_reordered.png");
    saveExport(s,out);
-   Assert.assertEquals("reordering must not change the length",7000,durationOf(out),900);
+   Assert.assertEquals("reordering must not change the length",durationOf(a)+durationOf(b),durationOf(out),900);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);r.release();
    Assert.assertNotNull("no frame at 1 s in the reordered export",f);
@@ -2144,7 +2144,7 @@ public class EditorDeviceTest {
    pickClips(s,uris);
    shot("ui_clips_mixed.png");
    saveExport(s,out);
-   Assert.assertEquals("4 s + 3 s in two clips of different sizes",7000,durationOf(out),900);
+   Assert.assertEquals("two clips of different sizes keep both their lengths",durationOf(a)+durationOf(b),durationOf(out),900);
    android.media.MediaExtractor ex=new android.media.MediaExtractor();ex.setDataSource(out.getAbsolutePath());
    boolean hasAudio=false,hasVideo=false;
    for(int t=0;t<ex.getTrackCount();t++){String m=ex.getTrackFormat(t).getString(android.media.MediaFormat.KEY_MIME);if(m.startsWith("audio/"))hasAudio=true;if(m.startsWith("video/"))hasVideo=true;}
@@ -2222,7 +2222,7 @@ public class EditorDeviceTest {
    }catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(400);
    saveExport(s,out);
-   Assert.assertEquals("both clips must be in the file: 4 s + 3 s",7000,durationOf(out),900);
+   Assert.assertEquals("both clips must be in the file",durationOf(a)+durationOf(b),durationOf(out),900);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    android.graphics.Bitmap before=r.getFrameAtTime(4200000,MediaMetadataRetriever.OPTION_CLOSEST);
    android.graphics.Bitmap inside=r.getFrameAtTime(5000000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
@@ -2554,7 +2554,7 @@ public class EditorDeviceTest {
    Assert.assertTrue("saved file is empty",out.length()>2000);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long d2=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
-   Assert.assertEquals("2x speed on a 4s clip",2000,d2,600);
+   Assert.assertEquals("2x speed halves the clip",durationOf(in)/2,d2,600);
   }
  }
 
@@ -3101,7 +3101,7 @@ public class EditorDeviceTest {
    Uri pub=app.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
    Assert.assertNotNull("could not create the public copy",pub);
    try(InputStream in=new FileInputStream(out);OutputStream o=app.getContentResolver().openOutputStream(pub)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)o.write(buf,0,n);}
-   Assert.assertEquals("both clips must be in the file (4 s + 3 s)",7000,durationOf(out),900);
+   Assert.assertEquals("both clips must be in the file",durationOf(a)+durationOf(b),durationOf(out),900);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    int w=Integer.parseInt(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
    int h=Integer.parseInt(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
