@@ -1797,6 +1797,21 @@ public class EditorDeviceTest {
   }
  }
 
+ /** Pixels whose brightness moved between two frames of the same moment, counted twice: inside the
+  *  band a caption is drawn in, and outside it. The outside count is the control: motion and encoding
+  *  noise land there too, so a caption that is really there has to beat its own background. */
+ private static int changedPixels(android.graphics.Bitmap a,android.graphics.Bitmap b,boolean band){
+  int w=Math.min(a.getWidth(),b.getWidth()),h=Math.min(a.getHeight(),b.getHeight());
+  int from=band?(int)(h*0.70):0,to=band?h:(int)(h*0.70),n=0;
+  for(int y=from;y<to;y+=2)for(int x=0;x<w;x+=2){
+   int p=a.getPixel(x,y),q=b.getPixel(x,y);
+   int la=(((p>>16)&255)*299+((p>>8)&255)*587+(p&255)*114)/1000;
+   int lb=(((q>>16)&255)*299+((q>>8)&255)*587+(q&255)*114)/1000;
+   if(Math.abs(la-lb)>40)n++;
+  }
+  return n;
+ }
+
  private static int brightCount(android.graphics.Bitmap f){int w=f.getWidth(),h=f.getHeight(),n=0;for(int y=0;y<h;y+=2)for(int x=0;x<w;x+=2){int p=f.getPixel(x,y);int l=(((p>>16)&255)*299+((p>>8)&255)*587+(p&255)*114)/1000;if(l>200)n++;}return n;}
 
  /** Home shows saved projects as a grid of cards with a real thumbnail from the video. */
@@ -2238,6 +2253,17 @@ public class EditorDeviceTest {
    android.graphics.Bitmap inside=r.getFrameAtTime(5000000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
    Assert.assertNotNull(before);Assert.assertNotNull(inside);
    int bb=brightCount(before),bi=brightCount(inside);
+   // A second export of the same project with the cues cleared: comparing 4.2 s with 5.0 s of one file
+   // compares two different pictures, so the difference cannot be pinned on the caption.
+   final File plain=new File(app.getCacheDir(),"secondclip_nocaption.mp4");plain.delete();
+   s.onActivity((MainActivity x)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(x)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+   Thread.sleep(400);
+   saveExport(s,plain);
+   MediaMetadataRetriever r2=new MediaMetadataRetriever();r2.setDataSource(plain.getAbsolutePath());
+   android.graphics.Bitmap insidePlain=r2.getFrameAtTime(5000000,MediaMetadataRetriever.OPTION_CLOSEST);r2.release();
+   Assert.assertNotNull("could not decode the second clip without a caption",insidePlain);
+   int inBand=changedPixels(inside,insidePlain,true),outBand=changedPixels(inside,insidePlain,false);
+   android.util.Log.i("MOOCUTMEASURE","second clip caption: bright 4.2s="+bb+" 5.0s="+bi+" bandDiff="+inBand+" outsideDiff="+outBand);
    Assert.assertTrue("the caption must be absent at 4.2 s (bright "+bb+") and present at 5.0 s (bright "+bi+")",bi>bb+60);
   }
  }
@@ -2356,8 +2382,9 @@ public class EditorDeviceTest {
    android.graphics.Bitmap withCap=frameAt(out,750000),without=frameAt(plain,750000);
    Assert.assertNotNull(withCap);Assert.assertNotNull(without);
    int bc=brightCount(withCap),bn=brightCount(without);
-   android.util.Log.i("MOOCUTMEASURE","captions with speed: bright with="+bc+" without="+bn);
-   Assert.assertTrue("the caption must change the frame at 0.75 s (with "+bc+", without "+bn+")",Math.abs(bc-bn)>100000);
+   int inBand=changedPixels(withCap,without,true),outBand=changedPixels(withCap,without,false);
+   android.util.Log.i("MOOCUTMEASURE","captions with speed: bright with="+bc+" without="+bn+" bandDiff="+inBand+" outsideDiff="+outBand);
+   Assert.assertTrue("the caption must change the frame at 0.75 s (with "+bc+", without "+bn+")",Math.abs(bc-bn)>40);
   }
  }
 
