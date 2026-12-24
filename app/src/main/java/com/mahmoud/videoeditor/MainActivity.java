@@ -89,13 +89,16 @@ public class MainActivity extends Activity {
   cm[4]=m[12]*255f;cm[9]=m[13]*255f;cm[14]=m[14]*255f;cm[19]=0f;
   thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(cm)));
  }
- private void showFrame(long ms){final Uri u=source;if(u==null)return;final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>720){b=android.graphics.Bitmap.createScaledBitmap(b,720,Math.max(1,b.getHeight()*720/b.getWidth()),true);}}catch(Exception e){frameRet=null;frameRetUri=null;}final android.graphics.Bitmap f=b;if(f==null&&seq==frameSeq.get()){runOnUiThread(()->{if(!isDestroyed()&&source==u&&!previewing)status.setText("مش قادر أجيب صورة من الفيديو ده على الموبايل. التايم لاين والقص ممكن ما يظهروش صح.");});}if(f==null||seq!=frameSeq.get())return;runOnUiThread(()->{if(!isDestroyed()&&source==u){previewFrame=f;thumb.setImageBitmap(f);applyPreviewColor();refreshCaptionPreview();refreshFilterCardFrames();}});});}
+ private void showFrame(long ms){final Uri u=source;if(u==null)return;final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>720){b=android.graphics.Bitmap.createScaledBitmap(b,720,Math.max(1,b.getHeight()*720/b.getWidth()),true);}}catch(Exception e){frameRet=null;frameRetUri=null;}final android.graphics.Bitmap f=b;if(f==null&&seq==frameSeq.get()){runOnUiThread(()->{if(!isDestroyed()&&source==u&&!previewing)status.setText("مش قادر أجيب صورة من الفيديو ده على الموبايل. التايم لاين والقص ممكن ما يظهروش صح.");});}if(f==null||seq!=frameSeq.get())return;runOnUiThread(()->{if(!isDestroyed()&&source==u){previewFrame=f;thumb.setImageBitmap(f);applyPreviewColor();refreshCaptionPreview();refreshTitlePreview();refreshFilterCardFrames();}});});}
  void showEditorForTest(int i){android.graphics.Bitmap[] tb=new android.graphics.Bitmap[10];for(int k=0;k<10;k++){tb[k]=android.graphics.Bitmap.createBitmap(60,120,android.graphics.Bitmap.Config.ARGB_8888);tb[k].eraseColor(Color.rgb(40+k*18,90,160-k*10));}enterEditor();duration=32000;{float[] wv=new float[1600];for(int q=0;q<wv.length;q++)wv[q]=(float)(-52+46*Math.abs(Math.sin(q/9.0))*(0.35+0.65*Math.abs(Math.sin(q/57.0))));bar.setWave(wv,32000);lanes.clear();lanes.add(new VideoLanes.Lane("content://test/overlay",2500,6000,0));bar.setLanes(lanes,duration);}bar.setDuration(32000);bar.setRange(4000,24000);bar.setThumbs(tb);bar.setAudio("music.m4a",12000);bar.setPlayhead(8000);start.setText("4");end.setText("24");timecode.setText(clock(8000)+" / "+clock(32000));status.setText("اسحب المقبضين على الشريط لتحديد الجزء.");holes.clear();holes.add(new long[]{11000,14000});updateHoleUi();titleText.setText("");setReady(true);showPanel(i);}
  private final java.util.ArrayDeque<String[]> undoSt=new java.util.ArrayDeque<>(),redoSt=new java.util.ArrayDeque<>(); private String[] committed=new String[]{"0","0"}; private Button undoBtn,redoBtn;
  void resetHistory(){undoSt.clear();redoSt.clear();committed=new String[]{start.getText().toString(),end.getText().toString()};updateHistoryButtons();}
  void commitTrim(){String[] now=new String[]{start.getText().toString(),end.getText().toString()};if(now[0].equals(committed[0])&&now[1].equals(committed[1]))return;undoSt.push(committed);if(undoSt.size()>50)undoSt.removeLast();redoSt.clear();committed=now;updateHistoryButtons();}
  Spinner capPreset,tplPick; Runnable tplApply; TextView[] tplChips=new TextView[8],filterChips=new TextView[16];
- android.graphics.Bitmap previewFrame; java.util.ArrayList<View> filterCards=new java.util.ArrayList<>(); java.util.ArrayList<ImageView> filterCardIms=new java.util.ArrayList<>(); CaptionPreview capView; final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
+ android.graphics.Bitmap previewFrame; java.util.ArrayList<View> filterCards=new java.util.ArrayList<>(); java.util.ArrayList<ImageView> filterCardIms=new java.util.ArrayList<>(); CaptionPreview capView,titleView
+ /* The title's animation, three lists of keys read at the same moments: place, size and opacity. Empty
+    means no animation, and the title draws as it always did. */
+ final java.util.List<Keyframes.Key> titleKeys=new java.util.ArrayList<>(),titleScaleKeys=new java.util.ArrayList<>(),titleAlphaKeys=new java.util.ArrayList<>();; final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
  static final Object[][] FILTERS={{"بدون",1f,1f,1f,0f,0f,0f,0,0},{"أبيض وأسود",1f,1f,1f,0f,0f,0f,1,0},{"دافئ",1.1f,1f,0.88f,0f,0f,0f,0,0},{"بارد",0.9f,1f,1.12f,0f,0f,0f,0,0},{"زاهي",1f,1f,1f,45f,0.1f,0f,0,0},{"ريترو",1.08f,1f,0.85f,-30f,-0.05f,0f,0,0},{"سينمائي",1.05f,1f,0.95f,-10f,0.25f,0f,0,0},{"مشرق",1f,1f,1f,10f,0f,0.12f,0,0},{"درامي",1f,1f,1f,-15f,0.35f,-0.08f,0,0},{"معكوس",1f,1f,1f,0f,0f,0f,0,1}};
  /** Cover art index per template, so the picture matches the template name. */
  static final int[] TEMPLATE_COVER={1,2,6,5,4,3};
@@ -121,6 +124,36 @@ public class MainActivity extends Activity {
   if(!cues.isEmpty()){long rel=lastHeadMs;for(CaptionOverlay.Cue c:cues)if(rel>=c.startMs&&rel<c.endMs){txt=c.text;if(ps.hi!=0)wi=CaptionStyles.activeWord(c.text,rel,c.startMs,c.endMs);break;}}
   if(txt==null&&panels!=null&&panels[1].getVisibility()==View.VISIBLE)txt=cues.isEmpty()?"هذا مثال لشكل الكابشن":null;
   capView.set(txt,wi,video.videoW(),video.videoH(),ps,tf);}
+ /** The heading over the video at the playhead, drawn with the export's own renderer and style.
+  *  With no keys it is the plain title; once a key exists the values come from the keys at this moment,
+  *  so what the person sees while dragging the playhead is what the export will draw there. */
+ void refreshTitlePreview(){
+  if(titleView==null||titleText==null||titleSize==null||titleColor==null||titlePosition==null||titleBackground==null)return;
+  String txt=titleText.getText().toString().trim();
+  TrimRange tr=null;
+  try{if(!txt.isEmpty())tr=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(Math.max(0,compositionMs>0?compositionMs:(bar==null?0:bar.endMs()-bar.startMs()))):titleEnd.getText().toString(),Math.max(0,bar==null?0:bar.endMs()-bar.startMs()));}catch(Exception ignored){}
+  if(txt.isEmpty()||tr==null||lastHeadMs<tr.startMs||lastHeadMs>=tr.endMs){titleView.setTransformed("",0,0,titlePreset(),android.graphics.Typeface.DEFAULT,0f,1f,0f);return;}
+  android.graphics.Typeface tf=android.graphics.Typeface.DEFAULT;int f=fontPicker==null?0:fontPicker.getSelectedItemPosition();if(f>0)tf=faceFor(fontFiles[f-1]);
+  float shift=0f,scale=1f,alpha=1f;
+  long rel=lastHeadMs-tr.startMs;
+  if(!titleKeys.isEmpty()){
+   shift=Keyframes.valueAt(titleKeys,rel,Keyframes.Ease.IN_OUT)-0.60f;
+   scale=Keyframes.valueAt(titleScaleKeys,rel,Keyframes.Ease.IN_OUT);
+   alpha=Keyframes.valueAt(titleAlphaKeys,rel,Keyframes.Ease.IN_OUT);
+   scale=scale/1.2f;
+  }
+  titleView.setTransformed(txt,video.videoW(),video.videoH(),titlePreset(),tf,shift,scale,alpha);
+ }
+ /** The title's own style as a caption preset, so the preview and the export read one set of numbers. */
+ CaptionStyles.Preset titlePreset(){
+  int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};
+  float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0f,-0.76f};
+  int c=colors[Math.max(0,Math.min(2,titleColor.getSelectedItemPosition()))];
+  float sc=sizes[Math.max(0,Math.min(2,titleSize.getSelectedItemPosition()))];
+  float an=places[Math.max(0,Math.min(2,titlePosition.getSelectedItemPosition()))];
+  int bg=titleBackground.isChecked()?0x99000000:0;
+  return new CaptionStyles.Preset("عنوان","",c,Color.WHITE,0f,bg,0,sc,an,0);
+ }
  /** The plain chip strip a spinner builds is hidden where a picture row replaces it. */
  private void hideChipStrip(TextView[] chips){if(chips==null||chips.length==0||chips[0]==null)return;android.view.ViewParent p=chips[0].getParent();if(p instanceof View)((View)p).setVisibility(View.GONE);}
  /** Template cards inside the filter panel, same picture cards as the home screen. */
@@ -338,9 +371,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  }
  private void updateTitleSpan(){if(bar==null||titleText==null)return;try{if(holes.isEmpty()&&titleText.getText().toString().trim().length()>0&&duration>0){TrimRange t=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(bar.endMs()-bar.startMs()):titleEnd.getText().toString(),Math.max(1,bar.endMs()-bar.startMs()));bar.setTitleSpan(bar.startMs()+t.startMs,bar.startMs()+t.endMs);}else bar.setTitleSpan(-1,-1);}catch(Exception e){bar.setTitleSpan(-1,-1);}}
  private int previewHeight(float frac){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(340),(int)(h*frac)));}
- private void showPanel(int i){syncCueBlocks();updateQualityChip();if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
+ private void showPanel(int i){syncCueBlocks();updateQualityChip();if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();refreshTitlePreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
  private void togglePlay(){if(source==null)return;if(video.isPlaying()){video.pause();previewing=false;return;}if(clips.size()>1){startProjectPlayback();return;}TrimRange r=range();if(r==null)return;int p=video.getCurrentPosition();if(p<r.startMs||p>=r.endMs-100)video.seekTo((int)r.startMs);playingRange=r;previewing=true;video.start();handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);handler.removeCallbacks(playTick);handler.post(playTick);}
- private final Runnable playTick=new Runnable(){public void run(){if(clips.size()>1&&previewing){projectTick();return;}if(source==null)return;int p=video.getCurrentPosition();if(video.isPlaying()&&!order.isEmpty()&&reordered()){java.util.List<long[]> cl=clipList();if(curClip<0||curClip>=cl.size()||p<cl.get(curClip)[0]-300||p>cl.get(curClip)[1]+300)curClip=clipIndexAt(cl,p);if(curClip>=0&&p>=cl.get(curClip)[1]-60){if(curClip+1<cl.size()){curClip++;video.seekTo((int)cl.get(curClip)[0]);p=(int)cl.get(curClip)[0];}else{video.pause();previewing=false;}}}else if(video.isPlaying()&&!holes.isEmpty()){int q=(int)Segments.skip(p,holes);if(q!=p){video.seekTo(q);p=q;}}if(video.isPlaying()){lastHeadMs=p;refreshSegment();if(!cues.isEmpty())refreshCaptionPreview();}if(Math.abs(p-lastTickMs)>=40){lastTickMs=p;timecode.setText(clock(p)+" / "+clock(duration));}if(video.isPlaying()){waits=0;thumb.setVisibility(View.GONE);bar.setPlayhead(p);if(!playingShown){playingShown=true;play.setText("⏸");}handler.postDelayed(this,100);}else if(previewing&&++waits<30){handler.postDelayed(this,100);}else{waits=0;playingShown=false;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(p);}}};
+ private final Runnable playTick=new Runnable(){public void run(){if(clips.size()>1&&previewing){projectTick();return;}if(source==null)return;int p=video.getCurrentPosition();if(video.isPlaying()&&!order.isEmpty()&&reordered()){java.util.List<long[]> cl=clipList();if(curClip<0||curClip>=cl.size()||p<cl.get(curClip)[0]-300||p>cl.get(curClip)[1]+300)curClip=clipIndexAt(cl,p);if(curClip>=0&&p>=cl.get(curClip)[1]-60){if(curClip+1<cl.size()){curClip++;video.seekTo((int)cl.get(curClip)[0]);p=(int)cl.get(curClip)[0];}else{video.pause();previewing=false;}}}else if(video.isPlaying()&&!holes.isEmpty()){int q=(int)Segments.skip(p,holes);if(q!=p){video.seekTo(q);p=q;}}if(video.isPlaying()){lastHeadMs=p;refreshSegment();if(!cues.isEmpty())refreshCaptionPreview();refreshTitlePreview();}if(Math.abs(p-lastTickMs)>=40){lastTickMs=p;timecode.setText(clock(p)+" / "+clock(duration));}if(video.isPlaying()){waits=0;thumb.setVisibility(View.GONE);bar.setPlayhead(p);if(!playingShown){playingShown=true;play.setText("⏸");}handler.postDelayed(this,100);}else if(previewing&&++waits<30){handler.postDelayed(this,100);}else{waits=0;playingShown=false;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(p);}}};
  /** Plays the whole project in clip order. The preview jumps between files, so there may be a short gap at a cut; the exported file has no gap. */
  private void startProjectPlayback(){
   saveSelClip();
@@ -498,7 +531,10 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   thumb=new ImageView(this);thumb.setBackgroundColor(Color.BLACK);thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);fl.addView(thumb,new FrameLayout.LayoutParams(-1,-1));
   maskView=new MaskView(this);fl.addView(maskView,new FrameLayout.LayoutParams(-1,-1));
   capView=new CaptionPreview(this);fl.addView(capView,new FrameLayout.LayoutParams(-1,-1));
-  video.onSize=()->runOnUiThread(()->{refreshMask();refreshCaptionPreview();});
+  /* The title gets its own layer above the caption: until now the heading was only built inside the
+     export, so a person set a title and saw it for the first time in the finished file. */
+  titleView=new CaptionPreview(this);fl.addView(titleView,new FrameLayout.LayoutParams(-1,-1));
+  video.onSize=()->runOnUiThread(()->{refreshMask();refreshCaptionPreview();refreshTitlePreview();});
   {LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,0,1);vp.setMargins(dp(6),dp(2),dp(6),dp(2));editor.addView(fl,vp);}
   videoFrame=fl;fl.setVisibility(View.GONE);
   LinearLayout playRow=new LinearLayout(this);playRow.setOrientation(LinearLayout.HORIZONTAL);playRow.setGravity(Gravity.CENTER_VERTICAL);playRow.setPadding(dp(10),0,dp(10),0);editor.addView(playRow,new LinearLayout.LayoutParams(-1,dp(34)));
@@ -707,9 +743,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   captionReview=new EditText(this);captionReview.setTextColor(Color.WHITE);captionReview.setTextSize(16);captionReview.setGravity(Gravity.TOP);captionReview.setMinLines(2);captionReview.setMaxLines(6);captionReview.setHint("٢) الكابشن هيظهر هنا. صحّح الكلام لو فيه غلط (سطر لكل جزء)");captionReview.setHintTextColor(0xff94a3b8);box.addView(captionReview);
   transcribe.setOnClickListener(v->transcribe());
   box.addView(text("٣) اختار نمط الكابشن",15,0xffcbd5e1));
-  { String[] pn=new String[CaptionStyles.ALL.length];Typeface[] pf=new Typeface[pn.length];int[] pc=new int[pn.length];for(int n=0;n<pn.length;n++){pn[n]=CaptionStyles.ALL[n].name;pf[n]=faceFor(CaptionStyles.ALL[n].font);pc[n]=CaptionStyles.ALL[n].color;}capPreset=pickRow(box,pn,pf,pc,()->{refreshCaptionPreview();if(!exporting&&!saving)discardOutput();}); }
+  { String[] pn=new String[CaptionStyles.ALL.length];Typeface[] pf=new Typeface[pn.length];int[] pc=new int[pn.length];for(int n=0;n<pn.length;n++){pn[n]=CaptionStyles.ALL[n].name;pf[n]=faceFor(CaptionStyles.ALL[n].font);pc[n]=CaptionStyles.ALL[n].color;}capPreset=pickRow(box,pn,pf,pc,()->{refreshCaptionPreview();refreshTitlePreview();if(!exporting&&!saving)discardOutput();}); }
   box.addView(text("٤) الخط (العربي)",15,0xffcbd5e1));
-  { Typeface[] ff=new Typeface[fontLabels.length];for(int n=1;n<ff.length;n++)ff[n]=faceFor(fontFiles[n-1]);fontPicker=pickRow(box,fontLabels,ff,null,()->{refreshCaptionPreview();if(!exporting&&!saving)discardOutput();}); }
+  { Typeface[] ff=new Typeface[fontLabels.length];for(int n=1;n<ff.length;n++)ff[n]=faceFor(fontFiles[n-1]);fontPicker=pickRow(box,fontLabels,ff,null,()->{refreshCaptionPreview();refreshTitlePreview();if(!exporting&&!saving)discardOutput();}); }
   box.addView(text("الكابشن بيظهر على الفيديو في المعاينة بنفس النمط والخط. تظليل الكلمة الحالية تقديري (بيتوزع على وقت السطر).",13,0xff94a3b8));
  {Button modelToggle=button("إعداد ملف الكابشن (مرة واحدة)",box);modelToggle.setOnClickListener(v->modelBox.setVisibility(modelBox.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));}
  box=panels[2];
@@ -735,7 +771,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   cancel.setOnClickListener(v->cancelExport());setReady(false);
  showPanel(0);
   status.setText("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.");
-  bar.setScrubListener(ms->{lastHeadMs=ms;refreshSegment();refreshCaptionPreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
+  bar.setScrubListener(ms->{lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
   bar.setListener((s0,e0,movedStart,fin)->{
    // the two time fields are only written when the drag ends: writing them on every move fired
    // several text watchers per frame, each one parsing the range again
@@ -765,7 +801,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   load(u,null,null);
   // debug builds only: a demo Arabic title so an automated screenshot can show the title on real footage
   final String demo=it.getStringExtra("mt_demo_title");
-  if(demo!=null&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||titleText==null)return;titleText.setText(demo);final int te=it.getIntExtra("mt_demo_title_end",0);if(te>0){titleStart.setText("0");titleEnd.setText(String.valueOf(te));}updateTitleSpan();refreshCaptionPreview();showPanel(2);},5000);
+  if(demo!=null&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed()||titleText==null)return;titleText.setText(demo);final int te=it.getIntExtra("mt_demo_title_end",0);if(te>0){titleStart.setText("0");titleEnd.setText(String.valueOf(te));}updateTitleSpan();refreshCaptionPreview();refreshTitlePreview();showPanel(2);},5000);
   // debug builds only: pick a fade mode so an automated export can be checked for a real fade in the file
   final String demoOverlayUri=it.getStringExtra("mt_demo_overlay_uri");
   if(demoOverlayUri!=null&&!demoOverlayUri.isEmpty()&&(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(isDestroyed())return;lanes.clear();lanes.add(new VideoLanes.Lane(demoOverlayUri,it.getIntExtra("mt_demo_overlay_start",0),1500,0));laneSel=0;syncLanes();android.util.Log.i("MOOCUTLANE","overlay from uri "+demoOverlayUri);},8000);

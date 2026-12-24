@@ -489,6 +489,58 @@ public class EditorDeviceTest {
   }
  }
 
+ /** The title has to be on screen before the export, not only inside the finished file. Until now the
+  *  heading was built inside startExportNow, so a person typed a title and saw it for the first time
+  *  after exporting. This checks the preview layer itself: inside the title's range it draws something,
+  *  outside it draws nothing. */
+ @Test public void titleShowsInThePreviewBeforeExport() throws Exception {
+  final File in=stage("red_blue.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->{android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("عنوان المعاينة");});
+   Thread.sleep(400);
+   /* The range is set through the two fields, and the playhead through both the bar and the field the app
+      reads, the way a real touch moves them. */
+   final long[] inside={0},outside={0};
+   s.onActivity((MainActivity a)->{
+    try{
+     java.lang.reflect.Field f1=MainActivity.class.getDeclaredField("titleStart");f1.setAccessible(true);
+     java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("titleEnd");f2.setAccessible(true);
+     ((android.widget.EditText)f1.get(a)).setText("1");((android.widget.EditText)f2.get(a)).setText("2");
+    }catch(Exception e){throw new RuntimeException(e);}
+    a.bar.setPlayhead(1500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,1500);}catch(Exception e){throw new RuntimeException(e);}
+    a.refreshTitlePreview();inside[0]=1;});
+   Thread.sleep(300);
+   s.onActivity((MainActivity a)->{
+    a.bar.setPlayhead(3000);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,3000);}catch(Exception e){throw new RuntimeException(e);}
+    a.refreshTitlePreview();outside[0]=1;});
+   Thread.sleep(300);
+   final String[] shown={null, null};
+   s.onActivity((MainActivity a)->{shown[0]=a.titleView.showing();});
+   s.onActivity((MainActivity a)->{a.bar.setPlayhead(1500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,1500);}catch(Exception e){throw new RuntimeException(e);}a.refreshTitlePreview();});
+   Thread.sleep(300);
+   s.onActivity((MainActivity a)->{shown[1]=a.titleView.showing();});
+   Assert.assertEquals("at 1.5 s the title must be on screen","عنوان المعاينة",shown[1]);
+   Assert.assertEquals("at 3 s, outside the 1-2 s range, the title must not be drawn","",shown[0]);
+   /* And it must actually paint: a view holding the right string but drawing nothing is the kind of
+      green that this project has been burned by. */
+   final int[] painted={0};
+   s.onActivity((MainActivity a)->{
+    android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(Math.max(2,a.titleView.getWidth()),Math.max(2,a.titleView.getHeight()),android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas c=new android.graphics.Canvas(b);a.titleView.draw(c);
+    int n=0;for(int y=0;y<b.getHeight();y+=3)for(int x=0;x<b.getWidth();x+=3)if((b.getPixel(x,y)>>>24)>8)n++;
+    b.recycle();painted[0]=n;});
+   Assert.assertTrue("the title preview drew "+painted[0]+" pixels; it must draw something",painted[0]>20);
+  }
+ }
+
  /** Rotating 90 degrees must turn the exported file portrait. */
  @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
