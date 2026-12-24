@@ -72,6 +72,10 @@ jobs:
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"
             ./gradlew -Pci connectedDebugAndroidTest --no-daemon || echo FAILED > /tmp/inst_failed
             adb logcat -d -t 20000 | grep -i SilenceCutsNumbers | tail -2 > silence_numbers.txt 2>&1; cat silence_numbers.txt
+            # Every measurement a test printed, in the run log: a passing run used to carry none of its
+            # numbers, so the only way to read them was to break a test on purpose.
+            adb logcat -d -v brief | grep -aE "MOOCUTMEASURE|MOOCUT" | tail -120 > measures.txt 2>&1 || true
+            echo "---- measurements from this run ----"; cat measures.txt
             adb shell wm size >> /tmp/device.txt 2>&1; adb shell wm density >> /tmp/device.txt 2>&1; cat /tmp/device.txt
             adb pull /sdcard/Download/home.png home.png || true
             adb pull /sdcard/Download/ui_home.png ui_home.png || true
@@ -196,6 +200,7 @@ jobs:
             scenario_export.mp4
             panel_perf.txt
             feel_perf.txt
+            measures.txt
             ui_speed_with_cut.png
             ui_export_done_fastcut_nomusic.png
             ui_export_done_fastcut_music.png
