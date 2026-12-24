@@ -560,10 +560,10 @@ public class EditorDeviceTest {
    Thread.sleep(300);
    /* Key one at 0.5 s with the title at the top, key two at 3.5 s with it at the bottom. */
    final int[] keys={0};
-   s.onActivity((MainActivity a)->{a.titlePosition.setSelection(0);a.titleSize.setSelection(1);});
+   s.onActivity((MainActivity a)->{a.setTitlePlaceForTest(0);a.setTitleSizeForTest(1);});
    s.onActivity((MainActivity a)->{a.bar.setPlayhead(500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,500);}catch(Exception e){throw new RuntimeException(e);}a.addTitleKey();});
    Thread.sleep(300);
-   s.onActivity((MainActivity a)->{a.titlePosition.setSelection(2);});
+   s.onActivity((MainActivity a)->{a.setTitlePlaceForTest(2);});
    s.onActivity((MainActivity a)->{a.bar.setPlayhead(3500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,3500);}catch(Exception e){throw new RuntimeException(e);}a.addTitleKey();});
    Thread.sleep(300);
    s.onActivity((MainActivity a)->{keys[0]=a.titleKeys.size();});

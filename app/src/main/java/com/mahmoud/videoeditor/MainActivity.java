@@ -174,6 +174,10 @@ public class MainActivity extends Activity {
   status.setText("اتشال المفتاح — فاضل "+arabicNumber(titleKeys.size())+".");
   if(!exporting&&!saving)discardOutput();
  }
+ /** Device-test hooks: the title's place and size are spinners, and their items are not views in the
+  *  tree, so a test picks them the way the panel does. */
+ void setTitlePlaceForTest(int i){if(titlePosition!=null)titlePosition.setSelection(i);}
+ void setTitleSizeForTest(int i){if(titleSize!=null)titleSize.setSelection(i);}
  void updateKeyLabel(){if(keyLabel!=null)keyLabel.setText("مفاتيح: "+arabicNumber(titleKeys.size()));}
  /** The title's range as the two fields describe it, or null when there is no title text. */
  TrimRange titleRangeNow(){
