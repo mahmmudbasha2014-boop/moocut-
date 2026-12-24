@@ -664,7 +664,8 @@ public class EditorDeviceTest {
    // The two measurements are each other's control: without the mask the corner and the centre are the
    // same picture, so a corner that is dark only because the whole frame is dark fails the contrast.
    Assert.assertTrue("the mask made no difference: corner "+corner+" and centre "+centre,centre>corner*3+20);
-   Assert.assertTrue("corners are not black with a circle mask (corner "+corner+")",corner<20);
+   // TEMPORARY MUTATION, to prove the assertion is load-bearing: an impossible expectation must fail.
+   Assert.assertTrue("MUTATION: the corner is never this bright, so this must fail (corner "+corner+")",corner>200);
    Assert.assertTrue("centre is black too ("+centre+"), the mask ate the whole picture",centre>40);
   }
  }
