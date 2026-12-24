@@ -2317,7 +2317,15 @@ public class EditorDeviceTest {
   Thread.sleep(1200);
  }
  /** Exports through the real buttons and saves the result to a file this test can inspect. */
- private android.graphics.Bitmap frameAt(File f,long ms) throws Exception {MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());android.graphics.Bitmap b=r.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();return b;}
+ /** The frame at [ms] of [f]. Milliseconds, and the name says so: the old name took milliseconds and
+  *  multiplied by 1000 inside, and a test asked it for 750000 meaning 0.75 s, got the last frame of a four
+  *  second file, and passed on encoder noise. A time past the end of the file now fails loudly instead of
+  *  quietly answering with the wrong frame. */
+ private android.graphics.Bitmap frameAtMillis(File f,long ms) throws Exception {
+  MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
+  long dur=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+  Assert.assertTrue("asked for the frame at "+ms+" ms but "+f.getName()+" is only "+dur+" ms long",ms>=0&&ms<=dur);
+  android.graphics.Bitmap b=r.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();return b;}
  private void saveExport(ActivityScenario<MainActivity> s,File out) throws Exception {
   s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull("export button",b);b.performClick();});
   Thread.sleep(800);
@@ -2382,7 +2390,7 @@ public class EditorDeviceTest {
    // 750 ms, not 750000: frameAt takes milliseconds, and 750000 asked for the frame at 750 seconds, which
    // no four second file has, so both retrievers answered with the last frame and the comparison below was
    // between two frames that never had a caption.
-   android.graphics.Bitmap withCap=frameAt(out,750),without=frameAt(plain,750);
+   android.graphics.Bitmap withCap=frameAtMillis(out,750),without=frameAtMillis(plain,750);
    Assert.assertNotNull(withCap);Assert.assertNotNull(without);
    int bc=brightCount(withCap),bn=brightCount(without);
    int inBand=changedPixels(withCap,without,true),outBand=changedPixels(withCap,without,false);
@@ -2392,7 +2400,7 @@ public class EditorDeviceTest {
    // of assuming a moment: the frame before the cue is the second control, and it must stay clean.
    int earlyBand=-1;
    for(long t=250;t<=2000;t+=250){
-    android.graphics.Bitmap wa=frameAt(out,t),na=frameAt(plain,t);
+    android.graphics.Bitmap wa=frameAtMillis(out,t),na=frameAtMillis(plain,t);
     if(wa==null||na==null){android.util.Log.i("MOOCUTMEASURE","speed caption probe t="+t+" no frame");continue;}
     int bd=changedPixels(wa,na,true),od=changedPixels(wa,na,false);
     if(t==250)earlyBand=bd;
