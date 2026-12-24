@@ -538,7 +538,7 @@ public class EditorDeviceTest {
    // is loaded: setting them too early is refused with "راجع الوقت" and the export never starts.
    final long[] loaded={0};
    for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{loaded[0]=a.totalDurationMs();});}
-   Assert.assertTrue("the clip never loaded, so the trim cannot be set",loaded[0]>60000);
+   Assert.assertTrue("the app never got a length for the clip, so the trim was refused: the fixture did not open (duration stayed "+loaded[0]+")",loaded[0]>60000);
    s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText("60");a.commitTrim();});
    Thread.sleep(500);
    s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
@@ -580,7 +580,7 @@ public class EditorDeviceTest {
    Thread.sleep(3000);
    final long[] loaded={0};
    for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{loaded[0]=a.totalDurationMs();});}
-   Assert.assertTrue("the clip never loaded, so the trim cannot be set",loaded[0]>300000);
+   Assert.assertTrue("the app never got a length for the clip, so the trim was refused: the fixture did not open (duration stayed "+loaded[0]+")",loaded[0]>300000);
    s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText("300");a.commitTrim();});
    Thread.sleep(500);
    s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
@@ -1278,7 +1278,11 @@ public class EditorDeviceTest {
   *  directly on Android 13, so it is found through MediaStore and copied into the app's own cache. */
  private File longFixture(android.content.Context ctx) throws Exception {
   final File out=new File(ctx.getCacheDir(),"long_project.mp4");
-  if(out.length()>1000000) return out;
+  // A copy that was cut short is bigger than a megabyte and still cannot be opened, so the size is not the
+  // test: the file has to play. A truncated copy made two tests report "the clip never loaded" in the full
+  // suite while passing alone, because alone they made the copy themselves.
+  if(out.length()>1000000&&fixturePlays(out)) return out;
+  out.delete();
   android.net.Uri found=null;
   try(android.database.Cursor c=ctx.getContentResolver().query(
       android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
@@ -1293,7 +1297,18 @@ public class EditorDeviceTest {
   try(java.io.InputStream is=ctx.getContentResolver().openInputStream(found);java.io.OutputStream os=new java.io.FileOutputStream(out)){
    byte[] buf=new byte[1<<16];int n;while((n=is.read(buf))>0)os.write(buf,0,n);
   }
+  if(!fixturePlays(out)) throw new IllegalStateException("the long fixture copy is truncated: "+out.length()+" bytes and it does not play");
   return out;
+ }
+
+ /** Whether the fixture can actually be opened and has a length: the only proof that the copy is whole. */
+ private static boolean fixturePlays(File f){
+  if(f.length()<=1000000) return false;
+  try{
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(f.getAbsolutePath());
+   String d=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);r.release();
+   return d!=null&&Long.parseLong(d)>60000;
+  }catch(Exception bad){return false;}
  }
 
  /** A real length, not a fixture: five minutes and forty seconds, cut, a hole deleted, and 2x speed.
