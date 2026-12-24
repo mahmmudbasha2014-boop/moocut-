@@ -2264,7 +2264,11 @@ public class EditorDeviceTest {
    Assert.assertNotNull("could not decode the second clip without a caption",insidePlain);
    int inBand=changedPixels(inside,insidePlain,true),outBand=changedPixels(inside,insidePlain,false);
    android.util.Log.i("MOOCUTMEASURE","second clip caption: bright 4.2s="+bb+" 5.0s="+bi+" bandDiff="+inBand+" outsideDiff="+outBand);
-   Assert.assertTrue("the caption must be absent at 4.2 s (bright "+bb+") and present at 5.0 s (bright "+bi+")",bi>bb+60);
+   // The second export is the same project at the same moment with the cues cleared, so the band has to
+   // beat the rest of its own frame: measured 2893 against 0. The bright count across two different moments
+   // of a moving match (0 and 986 here) cannot carry that claim.
+   Assert.assertTrue("the caption must be in the band of the second clip (band "+inBand+", outside "+outBand+")",
+     inBand>5*Math.max(1,outBand)+300);
   }
  }
 
@@ -3242,8 +3246,18 @@ public class EditorDeviceTest {
    Assert.assertNotNull("could not decode the caption frame",cap);
    // the cue sits at 0.3-1.8 s and the middle frame has no caption, so the white text must add bright pixels
    int withCap=brightCount(cap),noCap=brightCount(mid);
-   Assert.assertTrue("the Arabic caption must show in the frame (bright "+withCap+" with it, "+noCap+" without)",
-     withCap>noCap+5);
+   // 0.9 s and 2.5 s are two different pictures of a moving match, so their bright counts say nothing about
+   // the caption. The same project is exported again with the cues cleared and compared at 0.9 s.
+   final File noCueFile=new File(app.getCacheDir(),"scenario_nocaption.mp4");noCueFile.delete();
+   s.onActivity((MainActivity x)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(x)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+   Thread.sleep(400);
+   saveExport(s,noCueFile);
+   android.graphics.Bitmap capPlain=frameAtMillis(noCueFile,900);
+   Assert.assertNotNull("could not decode the caption moment without a caption",capPlain);
+   int inBand=changedPixels(cap,capPlain,true),outBand=changedPixels(cap,capPlain,false);
+   android.util.Log.i("MOOCUTMEASURE","scenario caption: bright with="+withCap+" without="+noCap+" bandDiff="+inBand+" outsideDiff="+outBand);
+   Assert.assertTrue("the Arabic caption must show in the caption band (band "+inBand+", outside "+outBand+")",
+     inBand>5*Math.max(1,outBand)+300);
    Assert.assertTrue("the exported file is too small: "+out.length(),out.length()>20000);
   }
  }
