@@ -198,6 +198,7 @@ public class EditorDeviceTest {
    Assert.assertTrue("the mask is not on at 0.8s (corner "+earlyCorner+")",earlyCorner<20);
    Assert.assertTrue("the mask is not on at 3.2s (corner "+lateCorner+")",lateCorner<20);
    Assert.assertTrue("nothing is visible through the small shape ("+small+" px): the measurement found no picture",small>0);
+   android.util.Log.i("MOOCUTMEASURE","mask size keys: visible px 0.8s="+small+" 3.2s="+big+" corners="+earlyCorner+"/"+lateCorner);
    Assert.assertTrue("the mask keys did not change the file: "+small+" px visible at 0.8s and "+big+" px at 3.2s",big>=small*2);
   }
  }
@@ -325,6 +326,7 @@ public class EditorDeviceTest {
    int hard=edgeFade(early),soft=edgeFade(late);
    early.recycle();late.recycle();
    Assert.assertTrue("the hard edge is already soft ("+hard+" px), so the keys prove nothing",hard<=12);
+   android.util.Log.i("MOOCUTMEASURE","mask feather keys: fade px 0.7s="+hard+" 2.5s="+soft);
    Assert.assertTrue("the soft edge did not follow its key: "+hard+" px of fade at 0.7s and "+soft+" px at 2.5s",soft>=hard*3&&soft>=30);
   }
  }
@@ -404,6 +406,7 @@ public class EditorDeviceTest {
     same.recycle();previewBmp.recycle();
     Assert.assertTrue("case "+names[c]+": the file is "+file+" black, expected between "+limits[c][0]+" and "+limits[c][1]+" - the panel's numbers did not reach the file",file>=limits[c][0]&&file<=limits[c][1]);
     Assert.assertTrue("case "+names[c]+": the preview and the file disagree: "+preview+" black in the preview, "+file+" in the file",Math.abs(preview-file)<=0.08);
+    android.util.Log.i("MOOCUTMEASURE","chroma case "+c+" ("+names[c]+"): preview_black="+preview+" file_black="+file+" mean_diff="+diff);
     Assert.assertTrue("case "+names[c]+": the preview and the file differ by "+diff+" levels on average",diff<=28);
    }
   }
@@ -466,6 +469,7 @@ public class EditorDeviceTest {
    double keptEarly=1-blackShare(early),keptLate=1-blackShare(late);
    early.recycle();late.recycle();
    Assert.assertTrue("the object is gone at the weak key too ("+keptEarly+" of the frame survived), so the keys prove nothing",keptEarly>=0.06);
+   android.util.Log.i("MOOCUTMEASURE","chroma strength keys: survived 0.7s="+keptEarly+" 2.8s="+keptLate);
    Assert.assertTrue("the strength did not follow its keys: "+keptEarly+" of the frame survived at 0.7s and "+keptLate+" at 2.8s",keptLate<=0.02);
   }
  }
