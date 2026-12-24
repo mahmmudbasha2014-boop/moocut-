@@ -141,7 +141,9 @@ public final class ChromaKeyEffect implements GlEffect {
     @Override
     public void drawFrame(int inputTexId, long presentationTimeUs) throws VideoFrameProcessingException {
       // TEMPORARY, to find out what time the shader is handed: the strength keys did not move the file.
-      if (framesDrawn < 5) android.util.Log.i("MOOCUTKEYS", "chroma drawFrame t=" + presentationTimeUs + " tol=" + tolerance.at(presentationTimeUs));
+      // TEMPORARY: sampled at the start, the middle and the end, so a time that advances and then stops
+      // cannot look like a time that never moved.
+      if (framesDrawn < 2 || framesDrawn % 25 == 0) android.util.Log.i("MOOCUTKEYS", "chroma drawFrame frame=" + framesDrawn + " t=" + presentationTimeUs + " tol=" + tolerance.at(presentationTimeUs));
       framesDrawn++;
       GLES20.glUseProgram(program);
       GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
