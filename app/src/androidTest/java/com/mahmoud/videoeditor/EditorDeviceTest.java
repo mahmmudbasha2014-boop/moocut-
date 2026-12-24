@@ -2379,20 +2379,32 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(500);
    saveExport(s,plain);
-   android.graphics.Bitmap withCap=frameAt(out,750000),without=frameAt(plain,750000);
+   // 750 ms, not 750000: frameAt takes milliseconds, and 750000 asked for the frame at 750 seconds, which
+   // no four second file has, so both retrievers answered with the last frame and the comparison below was
+   // between two frames that never had a caption.
+   android.graphics.Bitmap withCap=frameAt(out,750),without=frameAt(plain,750);
    Assert.assertNotNull(withCap);Assert.assertNotNull(without);
    int bc=brightCount(withCap),bn=brightCount(without);
    int inBand=changedPixels(withCap,without,true),outBand=changedPixels(withCap,without,false);
    android.util.Log.i("MOOCUTMEASURE","captions with speed: bright with="+bc+" without="+bn+" bandDiff="+inBand+" outsideDiff="+outBand);
    // Where does the caption actually land after the speed change? The cue is 1000-2000 ms of the project,
-   // so at 2x it belongs at 500-1000 ms of the file. Walk the file and print the band difference at each
-   // moment: the moment it really appears says whether the cue was scaled with the picture or left behind.
+   // so at 2x it belongs at 500-1000 ms of the file. Walking the file says when it is really there instead
+   // of assuming a moment: the frame before the cue is the second control, and it must stay clean.
+   int earlyBand=-1;
    for(long t=250;t<=2000;t+=250){
     android.graphics.Bitmap wa=frameAt(out,t),na=frameAt(plain,t);
     if(wa==null||na==null){android.util.Log.i("MOOCUTMEASURE","speed caption probe t="+t+" no frame");continue;}
-    android.util.Log.i("MOOCUTMEASURE","speed caption probe t="+t+" bandDiff="+changedPixels(wa,na,true)+" outsideDiff="+changedPixels(wa,na,false));
+    int bd=changedPixels(wa,na,true),od=changedPixels(wa,na,false);
+    if(t==250)earlyBand=bd;
+    android.util.Log.i("MOOCUTMEASURE","speed caption probe t="+t+" bandDiff="+bd+" outsideDiff="+od);
    }
-   Assert.assertTrue("the caption must change the frame at 0.75 s (with "+bc+", without "+bn+")",Math.abs(bc-bn)>40);
+   // Measured at 2x: band 4616 and 4535 at 500 and 750 ms, 0 outside the band, 0 before the cue starts.
+   // The caption has to beat the rest of its own frame by a wide margin, and the moment before the cue has
+   // to stay clean - otherwise the "caption" is the picture moving.
+   Assert.assertTrue("the caption must change the caption band at 0.75 s (band "+inBand+", outside "+outBand+")",
+     inBand>5*Math.max(1,outBand)+300);
+   Assert.assertTrue("the frame before the cue already differs (band "+earlyBand+"): the comparison is not the caption",
+     earlyBand>=0&&earlyBand*5<inBand);
   }
  }
 
