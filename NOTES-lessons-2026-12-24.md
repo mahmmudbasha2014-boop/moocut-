@@ -86,3 +86,20 @@ Twenty-three tests slept two or three seconds after the editor appeared and then
 converted to wait for the length the app itself reads, and all twenty-three still passed: if they had been
 measuring behaviour the conversion would have changed nothing, so the sleep was the assumption, not the
 measurement. That is the reason they must not go back to timers.
+
+## 11. Compare the signal with its background, not with zero
+
+A caption changed 743 pixels in a frame that already had 120032 bright ones. A threshold of 40 passes on
+that, and compression noise passes on it too: the test was measuring the encoder, not the caption. A number
+means something only beside its background - the same statistic taken just outside the region the feature
+occupies, on the same frame. The caption has to beat its own background or it is not a caption.
+
+The same defect in a different shape: comparing 4.2 s of a moving video with 5.0 s of the same file and
+calling the difference "the caption". Two different pictures differ for many reasons. Either compare the same
+moment with and without the feature, or do not claim the difference.
+
+## 12. Verify a claim about the code with the code, not with memory
+
+A report listed six changed thresholds; four had been written. The gap was found by grepping for the text
+that should have been there, not by re-reading the plan. Any table that says "done" gets checked against the
+code before it is sent, one row at a time.
