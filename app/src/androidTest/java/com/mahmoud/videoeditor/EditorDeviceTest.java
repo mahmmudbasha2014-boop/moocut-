@@ -134,6 +134,73 @@ public class EditorDeviceTest {
    Assert.assertTrue("edge is still a hard step: only "+mid+" gradual pixels across the boundary",mid>=8);
   }
  }
+ /** Moves the playhead the way the app reads it: the bar alone is not enough, MainActivity keeps its own
+  *  lastHeadMs and every key and every preview reads that. */
+ private static void setHead(ActivityScenario<MainActivity> s,final long ms){
+  s.onActivity((MainActivity a)->{a.bar.setPlayhead(ms);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,ms);}catch(Exception e){throw new RuntimeException(e);}a.refreshMask();});
+ }
+ /** The width of the picture visible through the mask on the middle row of a frame. */
+ private static int visibleWidth(Bitmap b){
+  int y=b.getHeight()/2,n=0;
+  for(int x=0;x<b.getWidth();x++)if(luma(b,x,y)>25)n++;
+  return n;
+ }
+ /** A mask key must change the file, not only the panel: the shape is set to its smallest at the first key
+  *  and its biggest at the second, so the picture seen through it must be narrow early in the export and
+  *  wide later. The corners stay black in both frames, which is what says the mask is still on. */
+ @Test public void maskSizeKeysReachExportedFile() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"maskkeys.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2000);
+   openTool(s,"ماسك");
+   Thread.sleep(900);
+   s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
+   Thread.sleep(600);
+   setHead(s,500);
+   s.onActivity((MainActivity a)->{a.applyMaskFeather(0);a.applyMaskScale(30);a.addMaskKey();});
+   Thread.sleep(500);
+   final String[] first={""};s.onActivity((MainActivity a)->{first[0]=a.statusText();});
+   Assert.assertTrue("the first mask key was not stored (app said: "+first[0]+")",first[0].contains("مفتاح ماسك"));
+   s.onActivity((MainActivity a)->a.applyMaskScale(150));
+   setHead(s,3000);
+   s.onActivity((MainActivity a)->a.addMaskKey());
+   Thread.sleep(500);
+   final String[] second={""};s.onActivity((MainActivity a)->{second[0]=a.statusText();});
+   Assert.assertTrue("the second mask key was not stored (app said: "+second[0]+")",second[0].contains("مفتاح ماسك")&&second[0].contains("٢"));
+   shot("ui_mask_keys.png");
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   boolean ready=false;
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   assertExportFinished(s,ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+25000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Thread.sleep(1200);
+   Assert.assertTrue("saved file is empty",out.length()>2000);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   Bitmap early=r.getFrameAtTime(800000,MediaMetadataRetriever.OPTION_CLOSEST);
+   Bitmap late=r.getFrameAtTime(3200000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
+   Assert.assertNotNull("no early frame in the masked export",early);
+   Assert.assertNotNull("no late frame in the masked export",late);
+   int w=early.getWidth(),h=early.getHeight();
+   double earlyCorner=(luma(early,2,2)+luma(early,w-3,2)+luma(early,2,h-3)+luma(early,w-3,h-3))/4.0;
+   double lateCorner=(luma(late,2,2)+luma(late,w-3,2)+luma(late,2,h-3)+luma(late,w-3,h-3))/4.0;
+   int small=visibleWidth(early),big=visibleWidth(late);
+   early.recycle();late.recycle();
+   Assert.assertTrue("the mask is not on at 0.8s (corner "+earlyCorner+")",earlyCorner<20);
+   Assert.assertTrue("the mask is not on at 3.2s (corner "+lateCorner+")",lateCorner<20);
+   Assert.assertTrue("nothing is visible through the small shape ("+small+" px): the measurement found no picture",small>0);
+   Assert.assertTrue("the mask keys did not change the file: "+small+" px visible at 0.8s and "+big+" px at 3.2s",big>=small*2);
+  }
+ }
  @Test public void maskReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();

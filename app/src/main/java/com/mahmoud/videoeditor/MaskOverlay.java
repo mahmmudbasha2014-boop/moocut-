@@ -9,11 +9,27 @@ import androidx.media3.effect.BitmapOverlay;
 public final class MaskOverlay extends BitmapOverlay {
   private final int kind;
   private final int featherPct;
+  private final float scale;
   private Bitmap bitmap;
-  public MaskOverlay(int kind) { this(kind, 0); }
-  public MaskOverlay(int kind, int featherPct) { this.kind = kind; this.featherPct = featherPct; }
+  public MaskOverlay(int kind) { this(kind, 0, 1f); }
+  public MaskOverlay(int kind, int featherPct) { this(kind, featherPct, 1f); }
+  public MaskOverlay(int kind, int featherPct, float scale) { this.kind = kind; this.featherPct = featherPct; this.scale = Math.max(0.1f, scale); }
 
-  static Path shape(int kind, float w, float h) {
+  static Path shape(int kind, float w, float h) { return shape(kind, w, h, 1f); }
+
+  /** The same shape at another size: 1 is the size the mask has always had, smaller shows less of the
+   *  picture through it, bigger shows more. Scaled about the frame's middle, so the shape stays centred. */
+  static Path shape(int kind, float w, float h, float scale) {
+    Path p = baseShape(kind, w, h);
+    if (Math.abs(scale - 1f) > 0.001f) {
+      android.graphics.Matrix m = new android.graphics.Matrix();
+      m.postScale(scale, scale, w / 2f, h / 2f);
+      p.transform(m);
+    }
+    return p;
+  }
+
+  private static Path baseShape(int kind, float w, float h) {
     float cx = w / 2f, cy = h / 2f, m = Math.min(w, h);
     Path p = new Path();
     if (kind == 1) {
@@ -36,21 +52,30 @@ public final class MaskOverlay extends BitmapOverlay {
   }
 
   /** Black everywhere except the shape. featherPct 0 is a hard edge; higher values fade the edge out gradually. */
-  static Bitmap render(int kind, int featherPct, int w, int h) {
+  static Bitmap render(int kind, int featherPct, int w, int h) { return render(kind, featherPct, 1f, w, h); }
+
+  static Bitmap render(int kind, int featherPct, float scale, int w, int h) {
     w = Math.max(16, w); h = Math.max(16, h);
     Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+    renderInto(kind, featherPct, scale, b);
+    return b;
+  }
+
+  /** The same picture, drawn into a bitmap the caller keeps: the animated mask redraws every frame, and a
+   *  fresh frame-sized bitmap per frame is what turns a four-second export into a garbage-collector storm. */
+  static void renderInto(int kind, int featherPct, float scale, Bitmap b) {
+    int w = b.getWidth(), h = b.getHeight();
     Canvas c = new Canvas(b);
-    c.drawColor(Color.BLACK);
+    c.drawColor(Color.BLACK, PorterDuff.Mode.SRC);
     Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG);
     float f = Math.max(0, Math.min(100, featherPct)) / 100f;
     if (f > 0.001f) clear.setMaskFilter(new BlurMaskFilter(Math.max(1f, f * 0.25f * Math.min(w, h)), BlurMaskFilter.Blur.NORMAL));
     clear.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-    c.drawPath(shape(kind, w, h), clear);
-    return b;
+    c.drawPath(shape(kind, w, h, scale), clear);
   }
 
   @Override public void configure(Size size) {
-    bitmap = render(kind, featherPct, size.getWidth(), size.getHeight());
+    bitmap = render(kind, featherPct, scale, size.getWidth(), size.getHeight());
     super.configure(size);
   }
 

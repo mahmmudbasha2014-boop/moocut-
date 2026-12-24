@@ -32,6 +32,7 @@ final class ProjectStore {
     final ArrayList<String> cueText = new ArrayList<>();
     int opacityPct = 100;
     int featherPct = 30;
+    int maskScalePct = 100;
     int filterPos = 0;
     int adjB = 0, adjC = 0, adjS = 100;
     int fitPos = 0;
@@ -87,6 +88,7 @@ final class ProjectStore {
       o.put("cueAbs", 1);
       o.put("opacityPct", opacityPct);
       o.put("featherPct", featherPct);
+      o.put("maskScalePct", maskScalePct);
       o.put("filterPos", filterPos);
       o.put("adjB", adjB);
       o.put("adjC", adjC);
@@ -167,6 +169,7 @@ final class ProjectStore {
         }
       p.opacityPct = o.optInt("opacityPct", 100);
       p.featherPct = o.optInt("featherPct", 30);
+      p.maskScalePct = o.optInt("maskScalePct", 100);
       p.filterPos = o.optInt("filterPos");
       p.adjB = o.optInt("adjB", 0);
       p.adjC = o.optInt("adjC", 0);

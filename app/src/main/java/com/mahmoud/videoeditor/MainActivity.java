@@ -99,7 +99,8 @@ public class MainActivity extends Activity {
  /* The title's animation, three lists of keys read at the same moments: place, size and opacity. Empty
     means no animation, and the title draws as it always did. */
  TextView keyLabel;
- final java.util.List<Keyframes.Key> titleKeys=new java.util.ArrayList<>(),titleScaleKeys=new java.util.ArrayList<>(),titleAlphaKeys=new java.util.ArrayList<>(); final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
+ final java.util.List<Keyframes.Key> titleKeys=new java.util.ArrayList<>(),titleScaleKeys=new java.util.ArrayList<>(),titleAlphaKeys=new java.util.ArrayList<>();
+ final java.util.List<Keyframes.Key> maskFeatherKeys=new java.util.ArrayList<>(),maskScaleKeys=new java.util.ArrayList<>(); final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
  static final Object[][] FILTERS={{"بدون",1f,1f,1f,0f,0f,0f,0,0},{"أبيض وأسود",1f,1f,1f,0f,0f,0f,1,0},{"دافئ",1.1f,1f,0.88f,0f,0f,0f,0,0},{"بارد",0.9f,1f,1.12f,0f,0f,0f,0,0},{"زاهي",1f,1f,1f,45f,0.1f,0f,0,0},{"ريترو",1.08f,1f,0.85f,-30f,-0.05f,0f,0,0},{"سينمائي",1.05f,1f,0.95f,-10f,0.25f,0f,0,0},{"مشرق",1f,1f,1f,10f,0f,0.12f,0,0},{"درامي",1f,1f,1f,-15f,0.35f,-0.08f,0,0},{"معكوس",1f,1f,1f,0f,0f,0f,0,1}};
  /** Cover art index per template, so the picture matches the template name. */
  static final int[] TEMPLATE_COVER={1,2,6,5,4,3};
@@ -357,7 +358,43 @@ public class MainActivity extends Activity {
 long snapToFrame(long ms){float f=fpsOf(source);if(f<=0f)return ms;long idx=Math.round(ms*f/1000.0);long snapped=Math.round(idx*1000.0/f);return Math.max(0,Math.min(duration,snapped));}
 void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHeadMs);if(pos<=bar.startMs()+100||pos>=bar.endMs()-100){status.setText("حرّك المؤشر (الخط الأبيض) لمكان جوه الفيديو، بعيد عن البداية والنهاية، وبعدين اضغط قسّم.");return;}for(long s:splits)if(Math.abs(s-pos)<100){status.setText("فيه قسم هنا بالفعل.");return;}splits.add(pos);java.util.Collections.sort(splits);refreshSegment();status.setText("اتقسم الفيديو عند "+clock(pos)+" ("+(splits.size()+1)+" أجزاء). الجزء اللي عليه المؤشر عليه إطار أزرق. اضغط «احذف الجزء ده» لو عايز تشيله.");}
  void deleteSegment(){if(duration<=0||source==null)return;if(splits.isEmpty()){status.setText("قسّم الفيديو الأول (اضغط ✂ قسّم هنا)، وبعدين اختار الجزء واحذفه.");return;}long[] sg=segAt(lastHeadMs);if(sg[1]-sg[0]<100)return;for(long[] h:holes)if(h[0]<=sg[0]&&h[1]>=sg[1]){status.setText("الجزء ده محذوف بالفعل.");return;}holes.add(new long[]{sg[0],sg[1]});discardOutput();updateHoleUi();updateTitleSpan();status.setText("اتحذف الجزء من "+clock(sg[0])+" لـ "+clock(sg[1])+". المعاينة بتتخطّاه والتصدير بيشيله. «رجّع آخر حذف» تحت لو غيرت رأيك.");} Spinner maskSpin; MaskView maskView; Runnable settingHook;
- void refreshMask(){if(maskView!=null&&maskSpin!=null)maskView.set(maskSpin.getSelectedItemPosition(),featherPct,video.videoW(),video.videoH());}
+ /** The preview draws the mask the export will draw, at the moment the playhead is on: with keys on, the
+  *  soft edge and the size come from the keys, not from the sliders. */
+ void refreshMask(){
+  if(maskView==null||maskSpin==null)return;
+  float f=featherPct,s=maskScaleNow();
+  if(!maskFeatherKeys.isEmpty()){
+   f=Keyframes.valueAt(maskFeatherKeys,lastHeadMs,Keyframes.Ease.IN_OUT);
+   s=Keyframes.valueAt(maskScaleKeys,lastHeadMs,Keyframes.Ease.IN_OUT);
+  }
+  maskView.set(maskSpin.getSelectedItemPosition(),Math.round(f),s,video.videoW(),video.videoH());
+ }
+ /** The mask size the panel shows now, as the multiplier the export uses: 1 is the size the mask always had. */
+ float maskScaleNow(){return Math.max(0.3f,Math.min(1.5f,maskScalePct/100f));}
+ /** Keeps the size slider and its label in step, and redraws the preview with the new size. */
+ void applyMaskScale(int pct){maskScalePct=Math.max(30,Math.min(150,pct));if(maskSizeBar!=null)maskSizeBar.setProgress(maskScalePct-30);if(maskSizeLabel!=null)maskSizeLabel.setText("حجم الماسك: "+maskScalePct+"٪");refreshMask();}
+ /** A mask key at the playhead, holding the soft edge and the size the panel shows now. The mask covers the
+  *  whole clip, so the moment is the composition's own clock, not a range's. */
+ void addMaskKey(){
+  if(maskSpin==null||maskSpin.getSelectedItemPosition()<=0){status.setText("اختار شكل الماسك الأول، وبعدين حط المفتاح.");return;}
+  if(duration>0&&lastHeadMs>duration){status.setText("حطّ رأس التشغيل جوّه المقطع الأول.");return;}
+  long rel=Math.max(0,lastHeadMs);
+  Keyframes.add(maskFeatherKeys,rel,featherPct);
+  Keyframes.add(maskScaleKeys,rel,maskScaleNow());
+  updateMaskKeyLabel();refreshMask();
+  status.setText("مفتاح ماسك عند "+exportElapsedText(rel)+" — المجموع "+arabicNumber(maskFeatherKeys.size())+".");
+  if(!exporting&&!saving)discardOutput();
+ }
+ /** Removes the mask key on the playhead, if there is one there. */
+ void removeMaskKey(){
+  long rel=Math.max(0,lastHeadMs);
+  if(Keyframes.isEmpty(maskFeatherKeys)||Keyframes.indexOf(maskFeatherKeys,rel)<0){status.setText("مفيش مفتاح ماسك عند اللحظة دي.");return;}
+  Keyframes.remove(maskFeatherKeys,rel);Keyframes.remove(maskScaleKeys,rel);
+  updateMaskKeyLabel();refreshMask();
+  status.setText("اتشال مفتاح الماسك — فاضل "+arabicNumber(maskFeatherKeys.size())+".");
+  if(!exporting&&!saving)discardOutput();
+ }
+ void updateMaskKeyLabel(){if(maskKeyLabel!=null)maskKeyLabel.setText("مفاتيح: "+arabicNumber(maskFeatherKeys.size()));}
  /** Soft edge width for the mask, 0 (hard) to 100 (very soft). Keeps the slider and label in sync when a project is restored. */
  /** Device-test hook: pick the mask shape from the real spinner (its items are not views in the tree). */
  void setMaskShapeForTest(int i){if(maskSpin!=null)maskSpin.setSelection(i);}
@@ -640,7 +677,21 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){featherPct=Math.max(0,Math.min(100,v));if(featherLabel!=null)featherLabel.setText("نعومة الحواف: "+featherPct+"٪");refreshMask();if(fromUser&&!exporting&&!saving)discardOutput();}
    public void onStartTrackingTouch(android.widget.SeekBar sb){}
    public void onStopTrackingTouch(android.widget.SeekBar sb){}});
-  panels[8].addView(text("الفيديو بيظهر جوه الشكل والباقي أسود. نعومة الحواف بتخلّي الحد يدوب في الأسود بدل ما يبقى قاطع. الشكل بيظهر في المعاينة وفي الملف المُصدَّر.",13,0xff94a3b8));
+  maskSizeLabel=text("حجم الماسك: ١٠٠٪",13,0xffcbd5e1);panels[8].addView(maskSizeLabel);
+  maskSizeBar=new SeekBar(this);maskSizeBar.setMax(120);maskSizeBar.setProgress(Math.max(0,maskScalePct-30));panels[8].addView(maskSizeBar,new LinearLayout.LayoutParams(-1,dp(40)));
+  maskSizeBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){applyMaskScale(v+30);if(fromUser&&!exporting&&!saving)discardOutput();}
+   public void onStartTrackingTouch(android.widget.SeekBar sb){}
+   public void onStopTrackingTouch(android.widget.SeekBar sb){}});
+  /* The keys a person can set on the mask: put the playhead where the shape should be small or soft, set the
+     size and the edge, press the button. Two keys make the shape grow or the edge soften over time. */
+  LinearLayout maskKeyRow=new LinearLayout(this);maskKeyRow.setOrientation(LinearLayout.HORIZONTAL);panels[8].addView(maskKeyRow);
+  Button maskKeyAdd=new Button(this);maskKeyAdd.setAllCaps(false);styleBtn(maskKeyAdd,false);maskKeyAdd.setText("مفتاح هنا");maskKeyRow.addView(maskKeyAdd);
+  maskKeyLabel=text("مفاتيح: ٠",13,0xff9A9A9A);maskKeyLabel.setPadding(dp(8),0,dp(8),0);maskKeyRow.addView(maskKeyLabel);
+  Button maskKeyDel=new Button(this);maskKeyDel.setAllCaps(false);styleBtn(maskKeyDel,false);maskKeyDel.setText("امسح المفتاح");maskKeyRow.addView(maskKeyDel);
+  maskKeyAdd.setOnClickListener(v->addMaskKey());
+  maskKeyDel.setOnClickListener(v->removeMaskKey());
+  panels[8].addView(text("الفيديو بيظهر جوه الشكل والباقي أسود. نعومة الحواف بتخلّي الحد يدوب في الأسود بدل ما يبقى قاطع. «حجم الماسك» بيكبّر الشكل أو يصغّره. «مفتاح هنا» بيسجّل الحجم والنعومة عند رأس التشغيل، ومفتاحين بيعملوا حركة. كله بيظهر في المعاينة وفي الملف المُصدَّر.",13,0xff94a3b8));
  box=panels[9];
   opacityLabel=text("شفافية المقطع: ١٠٠٪",15,0xffcbd5e1);box.addView(opacityLabel);
   opacityBar=new SeekBar(this);opacityBar.setMax(100);opacityBar.setProgress(100);box.addView(opacityBar,new LinearLayout.LayoutParams(-1,dp(40)));
@@ -886,6 +937,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private TextView panelTitle,panelOk; private LinearLayout homeScreen,toolBarWrap,panelSheet; private Button changeBtn,closeBtn;
  private SeekBar opacityBar; private TextView opacityLabel; private int opacityPct=100;
  private SeekBar featherBar; private TextView featherLabel; private int featherPct=30;
+ private SeekBar maskSizeBar; private TextView maskSizeLabel,maskKeyLabel; private int maskScalePct=100;
  private android.widget.Switch bgSwitch; private Spinner bgColorSpin; private SeekBar bgTolBar; private TextView bgTolLabel,bgInfo;
  private android.widget.Switch bgPerson; private CutoutOverlay cutout;
  String lastExportError="";
@@ -956,7 +1008,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   if(clips.size()>1||anyClipVolume())p.clipsJson=clipsJson();
   p.splits.addAll(splits);p.holes.addAll(holes);p.order.addAll(order);
   for(CaptionOverlay.Cue c:cues){p.cues.add(new long[]{c.startMs,c.endMs});p.cueText.add(c.text);}
-  p.opacityPct=opacityPct;p.featherPct=featherPct;p.filterPos=filter.getSelectedItemPosition();p.adjB=adjB;p.adjC=adjC;p.adjS=adjS;p.fitPos=fitPos;p.transitionPos=transitionPos;p.transitionMs=transitionMs;p.stickersJson=stickersJson();p.maskPos=maskSpin.getSelectedItemPosition();
+  p.opacityPct=opacityPct;p.featherPct=featherPct;p.maskScalePct=maskScalePct;p.filterPos=filter.getSelectedItemPosition();p.adjB=adjB;p.adjC=adjC;p.adjS=adjS;p.fitPos=fitPos;p.transitionPos=transitionPos;p.transitionMs=transitionMs;p.stickersJson=stickersJson();p.maskPos=maskSpin.getSelectedItemPosition();
   p.speedPos=speedSpin.getSelectedItemPosition();p.volPos=volSpin.getSelectedItemPosition();
   p.ratioPos=ratioSpin.getSelectedItemPosition();p.rotPos=rotSpin.getSelectedItemPosition();p.qualPos=qualSpin.getSelectedItemPosition();p.fpsPos=fpsSpin==null?0:fpsSpin.getSelectedItemPosition();p.qualLevel=qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition();
   p.titleText=titleText.getText().toString();p.titleStart=titleStart.getText().toString();p.titleEnd=titleEnd.getText().toString();
@@ -1187,7 +1239,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    opacityPct=Math.max(0,Math.min(100,p.opacityPct));
    if(opacityBar!=null)opacityBar.setProgress(opacityPct);
    if(opacityLabel!=null)opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");
-   filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;fitPos=p.fitPos;if(fitSpin!=null)fitSpin.setSelection(fitPos);transitionPos=p.transitionPos;transitionMs=p.transitionMs;if(transitionSpin!=null)transitionSpin.setSelection(transitionPos);restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
+   filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;fitPos=p.fitPos;if(fitSpin!=null)fitSpin.setSelection(fitPos);transitionPos=p.transitionPos;transitionMs=p.transitionMs;if(transitionSpin!=null)transitionSpin.setSelection(transitionPos);restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);applyMaskScale(p.maskScalePct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
    ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    titleSize.setSelection(p.titleSize);titleColor.setSelection(p.titleColor);titlePosition.setSelection(p.titlePos);titleBackground.setChecked(p.titleBg);
@@ -1358,7 +1410,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    if(cutout!=null)overlays.add(cutout);
    {int fm=fadeSpin==null?0:fadeSpin.getSelectedItemPosition();if(fm>0){java.util.List<Long> bl=new java.util.ArrayList<>();long cum=0;java.util.List<Clips.Seg> sgs=projectSegs();for(int q=0;q<sgs.size();q++){cum+=(long)(sgs.get(q).lengthMs()*1000L/sp);if(q<sgs.size()-1)bl.add(cum);}if(fm==2){bl.add(0L);bl.add(cum);}
      if(!bl.isEmpty()){long[] ba=new long[bl.size()];for(int q=0;q<ba.length;q++)ba[q]=bl.get(q);overlays.add(new FadeOverlay(ba,Math.max(1,transitionMs)*1000L/2,transitionPos==1?0xFFFFFFFF:0xFF000000));}}}
-   if(maskSpin.getSelectedItemPosition()>0)overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct));
+   if(maskSpin.getSelectedItemPosition()>0){
+    if(!maskFeatherKeys.isEmpty()){
+     overlays.add(new KeyMaskOverlay(maskSpin.getSelectedItemPosition(),maskFeatherKeys,maskScaleKeys));
+     android.util.Log.i("MOOCUTKEYS","mask keys from panel="+maskFeatherKeys.size()+" feather "+maskFeatherKeys.get(0).v+"->"+maskFeatherKeys.get(maskFeatherKeys.size()-1).v+" size "+maskScaleKeys.get(0).v+"->"+maskScaleKeys.get(maskScaleKeys.size()-1).v);
+    } else overlays.add(new MaskOverlay(maskSpin.getSelectedItemPosition(),featherPct,maskScaleNow()));
+   }
    for(StickerOverlay st:stickers)overlays.add(st);
    if(!cues.isEmpty())overlays.add(new StyledCaptionOverlay(exportCues(),capFace,capStyle));
    if(titleRange!=null){int[] colors={Color.WHITE,0xffffeb3b,0xff67e8f9};float[] sizes={0.8f,1.2f,1.7f},places={0.76f,0,-0.76f};
