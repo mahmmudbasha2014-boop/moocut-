@@ -63,3 +63,26 @@ nearest keyframe, not the time named". A failure that names its symptom gets dia
 error counted twice (ci and emu-one on the same broken commit), and two tests that measured the wrong thing.
 The fix is fewer runs, not quieter notifications: the compile and host-unit steps are the gate, and a single
 test is dispatched to the emulator only when it is new.
+
+## 8. A threshold measured on one frame proves nothing
+
+`corner < 20` and `centre > 40` both passed on a frame that is black everywhere, which is exactly what a
+broken export looks like: a test that says yes to black protects nothing. Every threshold now carries a
+control measurement from the same frame - the centre against the corner, the bright count inside a caption's
+time against the count outside it - so a frame that is dark or empty everywhere fails instead of passing.
+
+The rule: a number has no meaning alone. "High" and "low" only exist beside another number.
+
+## 9. Break the test on purpose, once
+
+The mask test was given an impossible expectation (`corner > 200` where the frame has 0.0) and the run went
+red with the measurement beside the failure: `corner=0.0 centre=194.865 ratio=194.9`. An assertion that
+cannot fail is not a check, it is reassurance, and reassurance is worse than nothing because it stops
+someone looking.
+
+## 10. Waiting is an assumption; a state is a measurement
+
+Twenty-three tests slept two or three seconds after the editor appeared and then drove it. They were
+converted to wait for the length the app itself reads, and all twenty-three still passed: if they had been
+measuring behaviour the conversion would have changed nothing, so the sleep was the assumption, not the
+measurement. That is the reason they must not go back to timers.
