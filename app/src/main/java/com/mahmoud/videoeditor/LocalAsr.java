@@ -9,11 +9,27 @@ import java.io.*;
 public final class LocalAsr {
  static { System.loadLibrary("editor_asr"); }
  public static native String transcribe(String modelPath,float[] pcm);
+ /** Transcribes the whole piece: a long clip goes through the recogniser in overlapping windows, and the
+  *  words the overlap repeated are dropped by {@link AsrChunks}. */
+ public static String transcribeLong(File model,float[] pcm){
+  long totalMs=pcm.length/16L;
+  java.util.List<long[]> wins=AsrChunks.windows(totalMs);
+  java.util.List<String> parts=new java.util.ArrayList<>();
+  for(long[] w:wins){
+   int from=(int)Math.min(pcm.length,w[0]*16L),to=(int)Math.min(pcm.length,w[1]*16L);
+   if(to-from<1600)continue;
+   parts.add(transcribe(model.getAbsolutePath(),java.util.Arrays.copyOfRange(pcm,from,to)));
+  }
+  return AsrChunks.merge(parts,wins);
+ }
  public static File model(Context c)throws IOException {
   return ModelStore.get(c.getFilesDir());
  }
+ /** The longest piece decoded at once. Five minutes of speech at 16 kHz is 19 MB of floats; ten is 38 MB,
+  *  which is where a low-end phone starts to hurt, so the ceiling is a refusal with a number in it. */
+ public static final long MAX_MS=600000;
  public static float[] decode(Context context,Uri uri,long startMs,long endMs)throws Exception {
-  if(endMs-startMs>60000)throw new IllegalArgumentException("first test is limited to 60 seconds");
+  if(endMs-startMs>MAX_MS)throw new IllegalArgumentException("the longest piece is "+MAX_MS/60000+" minutes");
   MediaExtractor ex=new MediaExtractor();MediaCodec codec=null;
   try {ex.setDataSource(context,uri,null);MediaFormat fmt=null;
    for(int i=0;i<ex.getTrackCount();i++){MediaFormat f=ex.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith("audio/")){fmt=f;ex.selectTrack(i);break;}}

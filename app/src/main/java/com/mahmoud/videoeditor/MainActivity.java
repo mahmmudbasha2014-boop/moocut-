@@ -1957,10 +1957,10 @@ private final Runnable progressTick=new Runnable(){public void run(){
  private void transcribe(){
   TrimRange r=range();if(r==null||source==null)return;
   if(!holes.isEmpty()||reordered()){status.setText("الكابشن مش شغال مع الحذف من الوسط لسه. رجّع الحذف أو ولّد الكابشن من غيره.");return;}
-  if(r.endMs-r.startMs>60000){status.setText("اختار جزء مدته دقيقة أو أقل لأول تجربة للكابشن.");return;}
+  if(r.endMs-r.startMs>LocalAsr.MAX_MS){status.setText("أطول جزء للكابشن "+arabicNumber((int)(LocalAsr.MAX_MS/60000))+" دقايق. قصّ الجزء أو اعمله على أكتر من مرة.");return;}
   discardOutput();Uri input=source;transcribing=true;setReady(true);video.pause();previewing=false;status.setText("جاري توليد الكابشن على الموبايل… ممكن ياخد وقت. سيب الشاشة مفتوحة.");
   asrThread=new Thread(()->{try{
-   File model=LocalAsr.model(this);float[] audio=LocalAsr.decode(this,input,r.startMs,r.endMs);String raw=LocalAsr.transcribe(model.getAbsolutePath(),audio);
+   File model=LocalAsr.model(this);float[] audio=LocalAsr.decode(this,input,r.startMs,r.endMs);String raw=LocalAsr.transcribeLong(model,audio);
    /* With the recogniser's own token times the caption is built from when each word was said; without them
       it falls back to the old even split of the sentence, which is what it was before. */
    java.util.List<CaptionOverlay.Cue> result=CaptionWords.hasTokens(raw)?CaptionWords.cues(CaptionWords.words(raw)):CaptionCues.tidy(CaptionOverlay.parse(raw));
