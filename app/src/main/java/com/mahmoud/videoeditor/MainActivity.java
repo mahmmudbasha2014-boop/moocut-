@@ -95,10 +95,10 @@ public class MainActivity extends Activity {
  void resetHistory(){undoSt.clear();redoSt.clear();committed=new String[]{start.getText().toString(),end.getText().toString()};updateHistoryButtons();}
  void commitTrim(){String[] now=new String[]{start.getText().toString(),end.getText().toString()};if(now[0].equals(committed[0])&&now[1].equals(committed[1]))return;undoSt.push(committed);if(undoSt.size()>50)undoSt.removeLast();redoSt.clear();committed=now;updateHistoryButtons();}
  Spinner capPreset,tplPick; Runnable tplApply; TextView[] tplChips=new TextView[8],filterChips=new TextView[16];
- android.graphics.Bitmap previewFrame; java.util.ArrayList<View> filterCards=new java.util.ArrayList<>(); java.util.ArrayList<ImageView> filterCardIms=new java.util.ArrayList<>(); CaptionPreview capView,titleView
+ android.graphics.Bitmap previewFrame; java.util.ArrayList<View> filterCards=new java.util.ArrayList<>(); java.util.ArrayList<ImageView> filterCardIms=new java.util.ArrayList<>(); CaptionPreview capView,titleView;
  /* The title's animation, three lists of keys read at the same moments: place, size and opacity. Empty
     means no animation, and the title draws as it always did. */
- final java.util.List<Keyframes.Key> titleKeys=new java.util.ArrayList<>(),titleScaleKeys=new java.util.ArrayList<>(),titleAlphaKeys=new java.util.ArrayList<>();; final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
+ final java.util.List<Keyframes.Key> titleKeys=new java.util.ArrayList<>(),titleScaleKeys=new java.util.ArrayList<>(),titleAlphaKeys=new java.util.ArrayList<>(); final java.util.HashMap<String,Typeface> faces=new java.util.HashMap<>();
  static final Object[][] FILTERS={{"بدون",1f,1f,1f,0f,0f,0f,0,0},{"أبيض وأسود",1f,1f,1f,0f,0f,0f,1,0},{"دافئ",1.1f,1f,0.88f,0f,0f,0f,0,0},{"بارد",0.9f,1f,1.12f,0f,0f,0f,0,0},{"زاهي",1f,1f,1f,45f,0.1f,0f,0,0},{"ريترو",1.08f,1f,0.85f,-30f,-0.05f,0f,0,0},{"سينمائي",1.05f,1f,0.95f,-10f,0.25f,0f,0,0},{"مشرق",1f,1f,1f,10f,0f,0.12f,0,0},{"درامي",1f,1f,1f,-15f,0.35f,-0.08f,0,0},{"معكوس",1f,1f,1f,0f,0f,0f,0,1}};
  /** Cover art index per template, so the picture matches the template name. */
  static final int[] TEMPLATE_COVER={1,2,6,5,4,3};
