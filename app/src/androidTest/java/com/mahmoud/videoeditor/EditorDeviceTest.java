@@ -201,7 +201,7 @@ public class EditorDeviceTest {
    Assert.assertTrue("the mask is not on at 3.2s (corner "+lateCorner+")",lateCorner<20);
    Assert.assertTrue("nothing is visible through the small shape ("+small+" px): the measurement found no picture",small>0);
    android.util.Log.i("MOOCUTMEASURE","mask size keys: visible px 0.8s="+small+" 3.2s="+big+" corners="+earlyCorner+"/"+lateCorner);
-   Assert.assertTrue("the shape shows no picture at all ("+small+" px): a dark frame passes the corner checks",small>20);
+   Assert.assertTrue("the shape shows no picture at all ("+small+" px): a dark frame passes the corner checks",small>100000);
    Assert.assertTrue("the mask keys did not change the file: "+small+" px visible at 0.8s and "+big+" px at 3.2s",big>=small*2);
   }
  }
