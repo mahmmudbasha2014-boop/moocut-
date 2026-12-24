@@ -49,3 +49,17 @@ preview black 0.88 / file 0.88 (mean pixel difference 0.35 levels of 255), 0.0 /
 | 1080p is really 1080p | 480p → 854×480, 720p → 1280×720, 1080p → 1920×1080, all 4017 ms |
 | 1080p costs | a 60 s clip exports in 66 s: 1.10× realtime on the emulator |
 | Keys survive a project save | device test runs the app's own snap, save, disk read and restore |
+
+## 6. A failure's name must say the cause, not the symptom
+
+"No video track" described what a half-written file looks like, and cost a second look at a test that had
+already found the right thing. When the cause is known, the message says it: "the reader opened the file
+before the copy finished", "the clip had not loaded, so the trim was refused", "the frame read was the
+nearest keyframe, not the time named". A failure that names its symptom gets diagnosed twice.
+
+## 7. Red runs are a count to bring down, not to explain
+
+24 Dec: 39 runs in 24 hours, 19 green, 19 red. Six of the red ones were three real causes: one compile
+error counted twice (ci and emu-one on the same broken commit), and two tests that measured the wrong thing.
+The fix is fewer runs, not quieter notifications: the compile and host-unit steps are the gate, and a single
+test is dispatched to the emulator only when it is new.

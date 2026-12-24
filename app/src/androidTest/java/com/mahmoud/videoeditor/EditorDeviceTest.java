@@ -618,7 +618,7 @@ public class EditorDeviceTest {
    }
    ex.release();
    android.util.Log.i("MOOCUTMEASURE","1080p five minutes: file="+w+"x"+h+" dur="+dur+" bytes="+out.length()+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/300000.0)+"x realtime on the emulator");
-   Assert.assertTrue("the five-minute export has no video track",w>0&&h>0);
+   Assert.assertTrue("the file has no video track even after it stopped growing: the export wrote nothing readable",w>0&&h>0);
    Assert.assertEquals("the five-minute export is not 1080p",1080,h);
    Assert.assertTrue("the five-minute export lost length: "+dur, dur!=null&&Math.abs(Long.parseLong(dur)-300000)<3000);
   }
