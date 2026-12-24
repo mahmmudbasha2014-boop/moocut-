@@ -490,12 +490,14 @@ public class EditorDeviceTest {
     final int r=res;
     final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"res"+r+".mp4");out.delete();
     s.onActivity((MainActivity a)->a.setExportForTest(r,0,0));
+    final long started=System.currentTimeMillis();
     s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
     Thread.sleep(600);
     s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
     boolean ready=false;
     for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
     assertExportFinished(s,ready);
+    final long exportMs=System.currentTimeMillis()-started;
     s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
     long deadline=System.currentTimeMillis()+30000;
     while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
@@ -509,11 +511,51 @@ public class EditorDeviceTest {
     Assert.assertNotNull("no frame in the "+heights[r]+"p export",f);
     int w=f.getWidth(),h=f.getHeight();
     f.recycle();
-    android.util.Log.i("MOOCUTMEASURE","export res="+heights[r]+"p file="+w+"x"+h+" dur="+dur);
+    android.util.Log.i("MOOCUTMEASURE","export res="+heights[r]+"p file="+w+"x"+h+" dur="+dur+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/4000.0)+"x realtime (4 s clip, so the fixed overhead is inside it)");
     Assert.assertEquals("the sheet said "+heights[r]+"p and the file is "+h+"p",heights[r],h);
     int expected=Math.round(heights[r]*16f/9f);
     Assert.assertTrue("the "+heights[r]+"p file has an unexpected width: "+w+"x"+h+" (expected about "+expected+" wide)",Math.abs(w-expected)<=8);
    }
+  }
+ }
+ /** How long a real export takes at 1080p: a minute of the long fixture, timed from the button to the
+  *  finished file. A short clip hides the answer inside the fixed overhead, and a three-minute video is
+  *  what the person actually exports. The number is the emulator's, which is slower than a phone. */
+ @Test public void exportSpeedAt1080pOnAMinute() throws Exception {
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File in=longFixture(ctx);
+  Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
+  final File out=new File(ctx.getCacheDir(),"speed1080.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(2000);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(3000);
+   s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText("60");a.commitTrim();});
+   Thread.sleep(500);
+   s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
+   final long started=System.currentTimeMillis();
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   Thread.sleep(600);
+   s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
+   boolean ready=false;
+   for(int i=0;i<900&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   final long exportMs=System.currentTimeMillis()-started;
+   assertExportFinished(s,ready);
+   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   long deadline=System.currentTimeMillis()+40000;
+   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
+   Assert.assertTrue("the 1080p minute export wrote no file",out.length()>2000);
+   MediaMetadataRetriever m=new MediaMetadataRetriever();m.setDataSource(out.getAbsolutePath());
+   String dur=m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+   Bitmap f=m.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);m.release();
+   Assert.assertNotNull("no frame in the 1080p minute export",f);
+   int w=f.getWidth(),h=f.getHeight();f.recycle();
+   android.util.Log.i("MOOCUTMEASURE","1080p minute: file="+w+"x"+h+" dur="+dur+" exportMs="+exportMs+" factor="+String.format(java.util.Locale.US,"%.2f",exportMs/60000.0)+"x realtime on the emulator");
+   Assert.assertEquals("the 1080p export of a minute is not 1080p",1080,h);
+   Assert.assertTrue("the export lost length: "+dur+" ms for a 60 s cut",dur!=null&&Math.abs(Long.parseLong(dur)-60000)<1500);
   }
  }
  @Test public void maskReachesExportedFile() throws Exception {

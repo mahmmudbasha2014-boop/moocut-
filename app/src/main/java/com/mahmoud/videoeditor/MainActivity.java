@@ -635,7 +635,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   editor=new LinearLayout(this);editor.setOrientation(LinearLayout.VERTICAL);editor.setTag("editor");editor.setVisibility(View.GONE);content.addView(editor,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout topBar=new LinearLayout(this);topBar.setOrientation(LinearLayout.HORIZONTAL);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(dp(8),0,dp(8),0);topBar.setBackgroundColor(0xff0E1014);editor.addView(topBar,new LinearLayout.LayoutParams(-1,dp(52)));
   closeBtn=flatBtn("✕",16,"رجوع");closeBtn.setTextColor(0xffE7EEF6);roundBgBtn(closeBtn,0xff1B2129);closeBtn.setOnClickListener(v->showHome());topBar.addView(closeBtn,new LinearLayout.LayoutParams(dp(36),dp(36)));
-  qualityChip=text("720p",11,0xffC2D0E0);qualityChip.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);qualityChip.setGravity(Gravity.CENTER);qualityChip.setBackground(roundBg(0xff1B2129));qualityChip.setContentDescription("دقة التصدير");
+  qualityChip=text("1080p",11,0xffC2D0E0);qualityChip.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);qualityChip.setGravity(Gravity.CENTER);qualityChip.setBackground(roundBg(0xff1B2129));qualityChip.setContentDescription("دقة التصدير");
   {LinearLayout.LayoutParams qlp=new LinearLayout.LayoutParams(-2,dp(26));qlp.setMargins(dp(8),0,0,0);topBar.addView(qualityChip,qlp);}
   changeBtn=new Button(this);changeBtn.setAllCaps(false);changeBtn.setText("تغيير");changeBtn.setTextSize(11);changeBtn.setTextColor(0xffC2D0E0);changeBtn.setBackground(roundBg(0xff1B2129));changeBtn.setPadding(0,0,0,0);changeBtn.setMinHeight(0);changeBtn.setMinimumHeight(0);changeBtn.setMinWidth(0);changeBtn.setMinimumWidth(0);changeBtn.setStateListAnimator(null);changeBtn.setOnClickListener(v->pickVideo());
   {LinearLayout.LayoutParams cb=new LinearLayout.LayoutParams(dp(52),dp(26));cb.setMargins(dp(6),0,0,0);topBar.addView(changeBtn,cb);}
@@ -1333,7 +1333,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  void buildExportSheet(){
   exportSheet=new LinearLayout(this);exportSheet.setOrientation(LinearLayout.VERTICAL);exportSheet.setBackgroundColor(0xff0f172a);exportSheet.setPadding(dp(14),dp(14),dp(14),dp(14));
   exportSheet.addView(text("إعدادات التصدير",17,Color.WHITE));
-  qualSpin=setting(exportSheet,"الدقة",new String[]{"٤٨٠p","٧٢٠p","١٠٨٠p"});qualSpin.setSelection(1);
+  // 1080p is the default: the person this is built for does not open the export sheet, and a 720p
+   // default means the first video he makes comes out soft without him knowing why.
+   qualSpin=setting(exportSheet,"الدقة",new String[]{"٤٨٠p","٧٢٠p","١٠٨٠p"});qualSpin.setSelection(2);
   // Frame rate and compression quality did not change the exported file in emulator tests, so they are not offered. The spinners stay at "original"/"auto" and are not shown.
   LinearLayout hiddenBox=new LinearLayout(this);
   fpsSpin=setting(hiddenBox,"الفريمات",new String[]{"الأصلي","٢٤","٢٥","٣٠"});

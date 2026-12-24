@@ -212,7 +212,7 @@ final class ProjectStore {
       p.volPos = o.optInt("volPos", 2);
       p.ratioPos = o.optInt("ratioPos");
       p.rotPos = o.optInt("rotPos");
-      p.qualPos = o.optInt("qualPos");
+      p.qualPos = o.optInt("qualPos", 2);
       p.fpsPos = o.optInt("fpsPos");
       p.qualLevel = o.optInt("qualLevel");
       p.titleSize = o.optInt("titleSize", 1);
