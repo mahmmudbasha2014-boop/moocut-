@@ -1576,7 +1576,9 @@ public class EditorDeviceTest {
   Thread.sleep(600);
   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
   boolean ready=false;
-  for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+  // A five-minute source at 2x is a two-and-a-half-minute export at 1080p, and this emulator runs at about
+  // 1.1x realtime: a hundred seconds of waiting was a timeout, not a measurement.
+  for(int i=0;i<600&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
   final String[] said={""};
   s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();});
   Assert.assertTrue("export did not finish (app said: "+said[0]+")",ready);
@@ -2253,7 +2255,7 @@ public class EditorDeviceTest {
   Thread.sleep(800);
   s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull("export confirm button",b);b.performClick();});
   boolean ready=false;final String[] why={"",""};
-  for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;why[0]=x.statusText();why[1]=x.lastExportError;});ready=v[0];}
+  for(int i=0;i<600&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;why[0]=x.statusText();why[1]=x.lastExportError;});ready=v[0];}
   Assert.assertTrue("export did not finish (status: "+why[0]+" | error: "+why[1]+")",ready);
   s.onActivity((MainActivity x)->{x.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
   long deadline=System.currentTimeMillis()+30000;
