@@ -44,7 +44,7 @@ final class AsrRanges {
   /** The shortest a caption may stay on screen. The recogniser sometimes gives a word a start and an end one
    *  millisecond apart (measured: 6000-6001 on a six second clip), and a caption that lives for a millisecond
    *  is not a caption - the file exports and the words are effectively missing. */
-  static final long MIN_MS = 300;
+  static final long MIN_MS = 0;
 
   /** Gives every cue at least {@link #MIN_MS} on screen, without running into the cue after it. */
   static List<CaptionOverlay.Cue> stretch(List<CaptionOverlay.Cue> in) {
