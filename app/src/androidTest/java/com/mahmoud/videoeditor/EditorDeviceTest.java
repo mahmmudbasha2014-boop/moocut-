@@ -2493,7 +2493,9 @@ public class EditorDeviceTest {
   *  heard instead of assuming it heard the right thing. */
  @Test public void captionFromSpeechReachesTheExportedFile() throws Exception {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  final File in=stage("speech.mp4");
+  // A real recitation, the same one the known-words test uses: a caption that lands in the file has to come
+  // from speech a person would record, not from a synthetic sample the recogniser barely hears.
+  final File in=stage("speech_quran.mp4");
   final File out=new File(app.getCacheDir(),"speech_captioned.mp4");out.delete();
   final File plain=new File(app.getCacheDir(),"speech_plain.mp4");plain.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
