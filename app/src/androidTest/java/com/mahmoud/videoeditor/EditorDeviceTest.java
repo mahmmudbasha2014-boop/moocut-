@@ -2493,14 +2493,7 @@ public class EditorDeviceTest {
   *  heard instead of assuming it heard the right thing. */
  @Test public void captionFromSpeechReachesTheExportedFile() throws Exception {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  // The app's own files dir: /sdcard/Download is not readable by the app process on API 33 (scoped storage,
-  // measured as EACCES in run 51742583777), so the workflow copies both files in through run-as.
-  File modelFile=new File(app.getFilesDir(),"ggml-tiny.bin");
-  Assert.assertTrue("the model was not copied into the app's files dir",modelFile.isFile());
   final File in=stage("speech.mp4");
-  // the app's own import path, hash and size check included
-  try(InputStream mi=new FileInputStream(modelFile)){ModelStore.importModel(mi,app.getFilesDir(),pct->{});}
-  Assert.assertTrue("the model did not pass the app's own check",ModelStore.ready(app.getFilesDir()));
   final File out=new File(app.getCacheDir(),"speech_captioned.mp4");out.delete();
   final File plain=new File(app.getCacheDir(),"speech_plain.mp4");plain.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
@@ -2510,6 +2503,14 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
+   // The model comes through the app's own download button: 77 MB cannot live in the repo, and this is the
+   // path a person takes, size and hash check included.
+   if(!ModelStore.ready(app.getFilesDir())){
+    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن (٧٨ ميجا) — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
+    long dl=System.currentTimeMillis()+600000;
+    while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir()))Thread.sleep(2000);
+   }
+   Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir()));
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"١) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
    // the recogniser runs on the phone: wait for cues to appear rather than for a fixed number of seconds
    java.util.List<String> texts=new java.util.ArrayList<>();
