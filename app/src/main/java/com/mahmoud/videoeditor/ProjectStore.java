@@ -44,6 +44,8 @@ final class ProjectStore {
     int fitPos = 0;
     int transitionPos = 0, transitionMs = 500;
     int maskPos = 0;
+    /** The caption language: 0 Arabic (the default), 1 English, 2 let the recogniser decide. */
+    int asrLangPos = 0;
     int speedPos = 1;
     int volPos = 2;
     int ratioPos = 0;
@@ -115,6 +117,7 @@ final class ProjectStore {
       o.put("transitionPos", transitionPos);
       o.put("transitionMs", transitionMs);
       o.put("maskPos", maskPos);
+      o.put("asrLangPos", asrLangPos);
       o.put("speedPos", speedPos);
       o.put("volPos", volPos);
       o.put("ratioPos", ratioPos);
@@ -208,6 +211,7 @@ final class ProjectStore {
       p.transitionPos = o.optInt("transitionPos", 0);
       p.transitionMs = o.optInt("transitionMs", 500);
       p.maskPos = o.optInt("maskPos");
+      p.asrLangPos = o.optInt("asrLangPos", 0);
       p.speedPos = o.optInt("speedPos", 1);
       p.volPos = o.optInt("volPos", 2);
       p.ratioPos = o.optInt("ratioPos");

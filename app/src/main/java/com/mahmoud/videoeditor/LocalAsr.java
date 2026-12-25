@@ -8,17 +8,17 @@ import java.io.*;
 /** Experimental, offline Arabic ASR; bounded clip length protects memory. */
 public final class LocalAsr {
  static { System.loadLibrary("editor_asr"); }
- public static native String transcribe(String modelPath,float[] pcm);
+ public static native String transcribe(String modelPath,float[] pcm,String language);
  /** Transcribes the whole piece: a long clip goes through the recogniser in overlapping windows, and the
   *  words the overlap repeated are dropped by {@link AsrChunks}. */
- public static String transcribeLong(File model,float[] pcm){
+ public static String transcribeLong(File model,float[] pcm,String language){
   long totalMs=pcm.length/16L;
   java.util.List<long[]> wins=AsrChunks.windows(totalMs);
   java.util.List<String> parts=new java.util.ArrayList<>();
   for(long[] w:wins){
    int from=(int)Math.min(pcm.length,w[0]*16L),to=(int)Math.min(pcm.length,w[1]*16L);
    if(to-from<1600)continue;
-   parts.add(transcribe(model.getAbsolutePath(),java.util.Arrays.copyOfRange(pcm,from,to)));
+   parts.add(transcribe(model.getAbsolutePath(),java.util.Arrays.copyOfRange(pcm,from,to),language));
   }
   return AsrChunks.merge(parts,wins);
  }

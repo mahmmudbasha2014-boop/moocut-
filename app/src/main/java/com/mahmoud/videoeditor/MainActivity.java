@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
  private java.util.ArrayList<Clips.Seg> prepassSegs=null;
  private final java.util.ArrayList<File> prepassTemps=new java.util.ArrayList<>();
  private Runnable speedPrepassNext; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
- ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private int fitPos=0; private Spinner fitSpin; private int transitionPos=0; private int transitionMs=500; private Spinner transitionSpin; private TextView transitionLabel; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
+ ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private Spinner asrLangSpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; private TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private int fitPos=0; private Spinner fitSpin; private int transitionPos=0; private int transitionMs=500; private Spinner transitionSpin; private TextView transitionLabel; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
  private static final char[] AR_DIGITS={'\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'};
  static String arDigits(String s){if(s==null)return null;StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c>='0'&&c<='9')b.append(AR_DIGITS[c-'0']);else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
@@ -878,6 +878,11 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   modelProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);modelProgress.setMax(100);modelProgress.setVisibility(View.GONE);box.addView(modelProgress,new LinearLayout.LayoutParams(-1,dp(12)));
   box.addView(text("مفيش رفع للصوت. سيب الشاشة مفتوحة أثناء التحميل.",13,0xff94a3b8));
   box=capBox;box.addView(modelBox);modelBox.setVisibility(ModelStore.ready(getFilesDir())?View.GONE:View.VISIBLE);
+  // The recogniser used to be Arabic only, which turned any other language into gibberish. The user picks:
+  // Arabic (the default, his content is Arabic), English, or auto, where the recogniser decides for itself.
+  box.addView(text("لغة الكلام في الفيديو",15,0xffcbd5e1));
+  asrLangSpin=setting(box,"لغة الكلام في الفيديو",new String[]{"عربي","إنجليزي","تلقائي"});
+  asrLangSpin.setSelection(0);
   transcribe=button("١) ولّد الكابشن تلقائي",box);
   box.addView(text("بيشتغل على الموبايل بدون إنترنت، حتى ٦٠ ثانية. راجع الكلام، خصوصًا القرآن والأسماء.",13,0xfffcd34d));
   captionReview=new EditText(this);captionReview.setTextColor(Color.WHITE);captionReview.setTextSize(16);captionReview.setGravity(Gravity.TOP);captionReview.setMinLines(2);captionReview.setMaxLines(6);captionReview.setHint("٢) الكابشن هيظهر هنا. صحّح الكلام لو فيه غلط (سطر لكل جزء)");captionReview.setHintTextColor(0xff94a3b8);box.addView(captionReview);
@@ -1057,6 +1062,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   p.splits.addAll(splits);p.holes.addAll(holes);p.order.addAll(order);
   for(CaptionOverlay.Cue c:cues){p.cues.add(new long[]{c.startMs,c.endMs});p.cueText.add(c.text);}
   p.opacityPct=opacityPct;p.featherPct=featherPct;p.maskScalePct=maskScalePct;p.filterPos=filter.getSelectedItemPosition();p.adjB=adjB;p.adjC=adjC;p.adjS=adjS;p.fitPos=fitPos;p.transitionPos=transitionPos;p.transitionMs=transitionMs;p.stickersJson=stickersJson();p.maskPos=maskSpin.getSelectedItemPosition();
+  p.asrLangPos=asrLangSpin==null?0:asrLangSpin.getSelectedItemPosition();
   p.speedPos=speedSpin.getSelectedItemPosition();p.volPos=volSpin.getSelectedItemPosition();
   p.ratioPos=ratioSpin.getSelectedItemPosition();p.rotPos=rotSpin.getSelectedItemPosition();p.qualPos=qualSpin.getSelectedItemPosition();p.fpsPos=fpsSpin==null?0:fpsSpin.getSelectedItemPosition();p.qualLevel=qualLevelSpin==null?0:qualLevelSpin.getSelectedItemPosition();
   p.titleText=titleText.getText().toString();p.titleStart=titleStart.getText().toString();p.titleEnd=titleEnd.getText().toString();
@@ -1291,7 +1297,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    opacityPct=Math.max(0,Math.min(100,p.opacityPct));
    if(opacityBar!=null)opacityBar.setProgress(opacityPct);
    if(opacityLabel!=null)opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");
-   filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;fitPos=p.fitPos;if(fitSpin!=null)fitSpin.setSelection(fitPos);transitionPos=p.transitionPos;transitionMs=p.transitionMs;if(transitionSpin!=null)transitionSpin.setSelection(transitionPos);restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);applyMaskScale(p.maskScalePct);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
+   filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;fitPos=p.fitPos;if(fitSpin!=null)fitSpin.setSelection(fitPos);transitionPos=p.transitionPos;transitionMs=p.transitionMs;if(transitionSpin!=null)transitionSpin.setSelection(transitionPos);restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);applyMaskScale(p.maskScalePct);if(asrLangSpin!=null)asrLangSpin.setSelection(p.asrLangPos);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
    ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    /* The keys come back with the text: a movement the person built is part of the project, not a thing
@@ -1954,6 +1960,11 @@ private final Runnable progressTick=new Runnable(){public void run(){
  private void showLicenses(){
   try{String[] files=getAssets().list("licenses");java.util.Arrays.sort(files);new AlertDialog.Builder(this).setTitle("تراخيص الخطوط والمكتبات").setItems(files,(dialog,which)->{try(InputStream in=getAssets().open("licenses/"+files[which])){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);TextView t=new TextView(this);t.setPadding(dp(16),dp(16),dp(16),dp(16));t.setText(new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));t.setTextIsSelectable(true);ScrollView sc=new ScrollView(this);sc.addView(t);new AlertDialog.Builder(this).setTitle(files[which]).setView(sc).setPositiveButton("إغلاق",null).show();}catch(Exception e){status.setText("تعذر فتح الترخيص.");}}).setNegativeButton("إغلاق",null).show();}catch(Exception ignored){}
  }
+ /** The language the recogniser is told to listen for: "ar", "en", or "" for its own choice. */
+ private String asrLanguage(){
+  int pos=asrLangSpin==null?0:asrLangSpin.getSelectedItemPosition();
+  return pos==1?"en":(pos==2?"":"ar");
+ }
  private void transcribe(){
   TrimRange r=range();if(r==null||source==null)return;
   // The parts that survived the cuts are the parts the recogniser hears, so a cut clip can be captioned.
@@ -1964,7 +1975,7 @@ private final Runnable progressTick=new Runnable(){public void run(){
   asrThread=new Thread(()->{try{
    File model=LocalAsr.model(this);
    java.util.List<String> heard=new java.util.ArrayList<>();
-   for(long[] part:kept){float[] audio=LocalAsr.decode(this,input,part[0],part[1]);heard.add(LocalAsr.transcribeLong(model,audio));}
+   for(long[] part:kept){float[] audio=LocalAsr.decode(this,input,part[0],part[1]);heard.add(LocalAsr.transcribeLong(model,audio,asrLanguage()));}
    /* With the recogniser's own token times the caption is built from when each word was said; without them
       it falls back to the old even split of the sentence, which is what it was before. */
    java.util.List<CaptionOverlay.Cue> result=AsrRanges.cues(kept,heard);

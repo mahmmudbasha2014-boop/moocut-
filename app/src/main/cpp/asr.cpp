@@ -1,13 +1,18 @@
 #include <jni.h>
 #include <string>
 #include "whisper.h"
-extern "C" JNIEXPORT jstring JNICALL Java_com_mahmoud_videoeditor_LocalAsr_transcribe(JNIEnv *env,jclass,jstring path,jfloatArray audio){
+extern "C" JNIEXPORT jstring JNICALL Java_com_mahmoud_videoeditor_LocalAsr_transcribe(JNIEnv *env,jclass,jstring path,jfloatArray audio,jstring lang){
  const char* p=env->GetStringUTFChars(path,nullptr);
  auto cp=whisper_context_default_params();cp.use_gpu=false;
  whisper_context* ctx=whisper_init_from_file_with_params(p,cp);env->ReleaseStringUTFChars(path,p);
  if(!ctx){env->ThrowNew(env->FindClass("java/lang/IllegalStateException"),"model load failed");return nullptr;}
  auto params=whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
- params.n_threads=2;params.translate=false;params.language="ar";params.print_progress=false;params.print_realtime=false;params.print_timestamps=false;params.no_context=true;
+ // The language comes from the user: the app used to force Arabic, which turned any other language into
+ // gibberish (run 51750088843: English speech came back as Arabic nonsense). An empty value lets whisper
+ // detect the language itself, which is the "auto" choice in the panel.
+ const char* langUtf=env->GetStringUTFChars(lang,nullptr);
+ std::string langStr(langUtf==nullptr?"":langUtf);if(langUtf)env->ReleaseStringUTFChars(lang,langUtf);
+ params.n_threads=2;params.translate=false;params.language=langStr.empty()?nullptr:langStr.c_str();params.print_progress=false;params.print_realtime=false;params.print_timestamps=false;params.no_context=true;
  // Token timestamps: a caption built from a sentence's own length puts the highlight on the wrong word
  // over a recitation, where the syllables are not evenly spaced. Each token carries its own start and end.
  params.token_timestamps=true;
