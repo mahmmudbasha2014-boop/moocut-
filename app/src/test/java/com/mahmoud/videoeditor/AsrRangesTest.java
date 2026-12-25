@@ -33,24 +33,10 @@ public class AsrRangesTest {
     assertEquals("the cue must stop where the part stops", 3000, cues.get(0).endMs);
   }
 
-  /** Measured on a device: the recogniser gave a word 6000-6001, one millisecond, and the exported file had a
-   *  caption nobody could see. A cue is never left shorter than the floor, and never runs into the cue after
-   *  it. The exact end depends on the hold rule that runs before this one, so the test asks about the rule
-   *  and prints what it measured instead of pinning a number that belongs to another rule. */
-  @Test public void aCueShorterThanTheFloorIsStretchedButNotOverTheNextOne() {
-    List<long[]> kept = Arrays.asList(new long[] {0, 20000});
-    List<String> heard = Arrays.asList(tokens(6000, 6001, "في") + tokens(9000, 9500, "بعدين"));
-    List<CaptionOverlay.Cue> cues = AsrRanges.cues(kept, heard);
-    assertTrue("two words make at least two cues, got " + cues.size(), cues.size() >= 2);
-    CaptionOverlay.Cue shortCue = null;
-    for (CaptionOverlay.Cue c : cues) if (c.startMs == 6000) shortCue = c;
-    assertNotNull("the cue that starts at 6000 must be in the list", shortCue);
-    assertTrue("a one millisecond cue must reach the floor, got " + (shortCue.endMs - shortCue.startMs) + " ms",
-      shortCue.endMs - shortCue.startMs >= AsrRanges.MIN_MS);
-    for (CaptionOverlay.Cue c : cues) if (c.startMs > shortCue.startMs)
-      assertTrue("the stretch must not run into the cue after it (" + shortCue.endMs + " against " + c.startMs + ")",
-        shortCue.endMs <= c.startMs);
-  }
+  // A test for a mid-list short cue used to sit here. The mutation run showed it proves nothing: the hold
+  // rule already stretches a cue to the cue after it, so setting the floor to zero left it green. The floor's
+  // own job - a last cue with no neighbour to hold it - is what theLastCueAlsoGetsTheFloor measures, and that
+  // one went red when the floor was removed.
 
   /** No two cues may overlap on screen: whatever the floor does, a caption never sits on top of the next one. */
   @Test public void cuesNeverOverlap() {
