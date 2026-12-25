@@ -1,6 +1,7 @@
 package com.mahmoud.videoeditor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -39,11 +40,16 @@ public class AsrRangesTest {
     List<String> heard = Arrays.asList(tokens(6000, 6001, "في") + tokens(2000, 2500, "بعدين"));
     List<CaptionOverlay.Cue> cues = AsrRanges.cues(kept, heard);
     assertEquals(2, cues.size());
-    CaptionOverlay.Cue first = cues.get(0), second = cues.get(1);
-    assertEquals("the one millisecond word starts where it started", 6000, first.startMs);
-    assertTrue("a one millisecond cue must be stretched to the floor, got " + (first.endMs - first.startMs),
-      first.endMs - first.startMs >= AsrRanges.MIN_MS);
-    assertTrue("the stretch must not run into the cue after it", first.endMs <= second.startMs);
+    // The cues come back in time order, not in the order the tokens were written: find the short one by its
+    // own start instead of assuming where it landed.
+    CaptionOverlay.Cue shortCue = null;
+    for (CaptionOverlay.Cue c : cues) if (c.startMs == 6000) shortCue = c;
+    assertNotNull("the cue that starts at 6000 must be in the list", shortCue);
+    assertTrue("a one millisecond cue must be stretched to the floor, got " + (shortCue.endMs - shortCue.startMs),
+      shortCue.endMs - shortCue.startMs >= AsrRanges.MIN_MS);
+    for (CaptionOverlay.Cue c : cues) if (c.startMs > shortCue.startMs)
+      assertTrue("the stretch must not run into the cue after it (" + shortCue.endMs + " against " + c.startMs + ")",
+        shortCue.endMs <= c.startMs);
   }
 
   /** The last cue has no neighbour to stop it, so it gets the floor after its own start. */

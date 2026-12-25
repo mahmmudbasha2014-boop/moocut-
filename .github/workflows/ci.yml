@@ -67,6 +67,12 @@ jobs:
             adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO || true
             adb shell pm grant com.mahmoud.videoeditor android.permission.READ_EXTERNAL_STORAGE || true
             adb push /tmp/long_project.mp4 /sdcard/Download/long_project.mp4
+            # The known-sentence fixture for the speech test: the same Arabic sentence every run, so the words
+            # the recogniser is asked about are known before it starts.
+            sudo apt-get install -y -qq espeak-ng
+            espeak-ng -v ar -w /tmp/known.wav -s 120 "القطة تأكل السمك"
+            ffmpeg -v error -y -f lavfi -i color=c=0x203040:s=640x360:d=6:r=30 -i /tmp/known.wav -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -b:a 96k -shortest /tmp/speech_known.mp4
+            adb push /tmp/speech_known.mp4 /sdcard/Download/speech_known.mp4
             adb shell content call --uri content://media/external --method scan_volume --arg external_primary >/dev/null 2>&1 || true
             sleep 5
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"
