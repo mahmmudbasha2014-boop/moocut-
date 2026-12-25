@@ -74,7 +74,7 @@ jobs:
             adb logcat -d -t 20000 | grep -i SilenceCutsNumbers | tail -2 > silence_numbers.txt 2>&1; cat silence_numbers.txt
             # Every measurement a test printed, in the run log: a passing run used to carry none of its
             # numbers, so the only way to read them was to break a test on purpose.
-            adb logcat -d -v brief | grep -aE "MOOCUTMEASURE|MOOCUT" | tail -120 > measures.txt 2>&1 || true
+            adb logcat -d -v brief | grep -aE "MOOCUTMEASURE|MOOCUT" | tail -400 > measures.txt 2>&1 || true
             echo "---- measurements from this run ----"; cat measures.txt
             adb shell wm size >> /tmp/device.txt 2>&1; adb shell wm density >> /tmp/device.txt 2>&1; cat /tmp/device.txt
             adb pull /sdcard/Download/home.png home.png || true
