@@ -1,0 +1,26 @@
+name: unit
+# Host tests only: no emulator, a couple of minutes. The full ci takes about forty minutes because of the
+# device suite, so a change that only touches pure Java gets its answer here first.
+on: [workflow_dispatch]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - name: Host tests
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew -Pci testDebugUnitTest --no-daemon; then echo "host tests passed on attempt $attempt"; exit 0; fi
+            echo "attempt $attempt failed"; sleep $((attempt * 30))
+          done
+          echo "host tests failed"; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: host-tests
+          path: app/build/reports/tests/testDebugUnitTest/**
