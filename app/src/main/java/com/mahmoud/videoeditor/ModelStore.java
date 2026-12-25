@@ -21,6 +21,12 @@ final class ModelStore {
    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",487601967L,
    "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b");
  interface Progress { void update(int percent); }
+ /** The model the user chose in the settings: base unless they asked for the higher quality one. It lives here,
+  *  not in LocalAsr, because LocalAsr loads the native library in its static initialiser and every host test
+  *  that touched it died with UnsatisfiedLinkError. */
+ static Model chosen(android.content.Context c){
+  return c.getSharedPreferences("asr",0).getBoolean("highQuality",false)?SMALL:BASE;
+ }
  static boolean ready(File dir){return ready(dir,BASE);}
  static boolean ready(File dir,Model m){File f=new File(dir,m.file);return f.isFile()&&f.length()==m.size;}
  static File get(File dir)throws IOException{return get(dir,BASE);}

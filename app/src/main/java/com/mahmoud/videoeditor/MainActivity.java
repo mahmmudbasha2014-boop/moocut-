@@ -877,7 +877,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   downloadModel.setVisibility(View.GONE);importModel.setVisibility(View.GONE);{Button more=button("طرق تانية للتحميل",box);more.setOnClickListener(v->{int vis=downloadModel.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE;downloadModel.setVisibility(vis);importModel.setVisibility(vis);});}
   modelProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);modelProgress.setMax(100);modelProgress.setVisibility(View.GONE);box.addView(modelProgress,new LinearLayout.LayoutParams(-1,dp(12)));
   box.addView(text("مفيش رفع للصوت. سيب الشاشة مفتوحة أثناء التحميل.",13,0xff94a3b8));
-  box=capBox;box.addView(modelBox);modelBox.setVisibility(ModelStore.ready(getFilesDir(),LocalAsr.chosen(this))?View.GONE:View.VISIBLE);
+  box=capBox;box.addView(modelBox);modelBox.setVisibility(ModelStore.ready(getFilesDir(),ModelStore.chosen(this))?View.GONE:View.VISIBLE);
   // The recogniser used to be Arabic only, which turned any other language into gibberish. The user picks:
   // Arabic (the default, his content is Arabic), English, or auto, where the recogniser decides for itself.
   box.addView(text("لغة الكلام في الفيديو",15,0xffcbd5e1));
@@ -893,7 +893,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     boolean high=pos==1;if(getSharedPreferences("asr",0).getBoolean("highQuality",false)==high)return;
     getSharedPreferences("asr",0).edit().putBoolean("highQuality",high).apply();
     if(modelStatus!=null)modelStatus.setText(modelReadyText());
-    if(modelBox!=null)modelBox.setVisibility(ModelStore.ready(getFilesDir(),LocalAsr.chosen(MainActivity.this))?View.GONE:View.VISIBLE);
+    if(modelBox!=null)modelBox.setVisibility(ModelStore.ready(getFilesDir(),ModelStore.chosen(MainActivity.this))?View.GONE:View.VISIBLE);
     setReady(source!=null);
    }});
   transcribe=button("١) ولّد الكابشن تلقائي",box);
@@ -1015,7 +1015,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   box.addView(row,new LinearLayout.LayoutParams(-1,-2));return sp;}
  private void styleChip(TextView c,boolean on){android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();g.setCornerRadius(dp(20));g.setColor(on?0xff00D8F0:0xff1E2733);c.setBackground(g);c.setTextColor(on?0xff0f172a:Color.WHITE);}
  private EditText field(String label,LinearLayout parent){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(4),0,dp(4),0);parent.addView(c,p);c.addView(text(label,14,0xffcbd5e1));EditText e=new EditText(this);e.setTextColor(Color.WHITE);e.setSingleLine(true);e.setInputType(8194);e.setTextDirection(View.TEXT_DIRECTION_LTR);e.setMinHeight(dp(40));c.addView(e);return e;}
- private void setReady(boolean yes){boolean editable=!exporting&&!transcribing&&!saving&&!importing&&!combining;for(View control:new View[]{titleText,titleStart,titleEnd,titleSize,titleColor,titlePosition,titleBackground})control.setEnabled(editable);preview.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);transcribe.setEnabled(yes&&ModelStore.ready(getFilesDir(),LocalAsr.chosen(this))&&!exporting&&!transcribing&&!saving&&!importing);importModel.setEnabled(!exporting&&!transcribing&&!saving&&!importing);fontPicker.setEnabled(!exporting&&!transcribing&&!saving&&!importing);captionReview.setEnabled(!exporting&&!transcribing&&!saving&&!importing);export.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);bar.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);start.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);end.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);choose.setEnabled(!exporting&&!transcribing&&!saving&&!importing);filter.setEnabled(!exporting&&!transcribing&&!saving&&!importing);}
+ private void setReady(boolean yes){boolean editable=!exporting&&!transcribing&&!saving&&!importing&&!combining;for(View control:new View[]{titleText,titleStart,titleEnd,titleSize,titleColor,titlePosition,titleBackground})control.setEnabled(editable);preview.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);transcribe.setEnabled(yes&&ModelStore.ready(getFilesDir(),ModelStore.chosen(this))&&!exporting&&!transcribing&&!saving&&!importing);importModel.setEnabled(!exporting&&!transcribing&&!saving&&!importing);fontPicker.setEnabled(!exporting&&!transcribing&&!saving&&!importing);captionReview.setEnabled(!exporting&&!transcribing&&!saving&&!importing);export.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);bar.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);start.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);end.setEnabled(yes&&!exporting&&!transcribing&&!saving&&!importing);choose.setEnabled(!exporting&&!transcribing&&!saving&&!importing);filter.setEnabled(!exporting&&!transcribing&&!saving&&!importing);}
  /** Frames per second of a video file, or 0 when the container does not say. */
  private float fpsOf(Uri u){android.media.MediaExtractor ex=new android.media.MediaExtractor();try{ex.setDataSource(getApplicationContext(),u,null);for(int t=0;t<ex.getTrackCount();t++){android.media.MediaFormat f=ex.getTrackFormat(t);String mime=f.getString(android.media.MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith("video/")&&f.containsKey(android.media.MediaFormat.KEY_FRAME_RATE))return f.getInteger(android.media.MediaFormat.KEY_FRAME_RATE);}return 0f;}catch(Exception e){return 0f;}finally{try{ex.release();}catch(Exception ignored){}}}
  private String seconds(long ms){return arDigits(String.format(Locale.US,"%.3f",ms/1000.0));}
@@ -1980,7 +1980,7 @@ private final Runnable progressTick=new Runnable(){public void run(){
  }
  /** What the caption setup says about the model in use, with its real size. */
  private String modelReadyText(){
-  ModelStore.Model m=LocalAsr.chosen(this);
+  ModelStore.Model m=ModelStore.chosen(this);
   long mb=Math.round(m.size/1048576.0);
   return ModelStore.ready(getFilesDir(),m)
     ?"ملف الكابشن جاهز • معالجة محلية ("+mb+" ميجا)"
@@ -2003,12 +2003,12 @@ private final Runnable progressTick=new Runnable(){public void run(){
    runOnUiThread(()->{transcribing=false;if(isDestroyed())return;setReady(true);cues=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:result)cues.add(new CaptionOverlay.Cue(r.startMs+c.startMs,r.startMs+c.endMs,c.text));captionStart=r.startMs;captionEnd=r.endMs;StringBuilder t=new StringBuilder();for(CaptionOverlay.Cue c:cues){if(t.length()>0)t.append('\n');t.append(c.text);}captionReview.setText(t.toString());status.setText(cues.isEmpty()?"ملقيتش كلام واضح في الجزء ده.":"راجع الكابشن وصحّح الكلام قبل التصدير. نفس عدد السطور للحفاظ على التوقيت.");});
   }catch(Throwable ex){runOnUiThread(()->{transcribing=false;if(isDestroyed())return;setReady(true);status.setText("توليد الكابشن ماكملش. جرّب جزء أقصر وتأكد إن فيه صوت واضح.");});}},"offline-asr");asrThread.start();
  }
- private InputStream openModelUrl()throws IOException{java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(LocalAsr.chosen(this).url).openConnection();c.setConnectTimeout(20000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(true);if(c.getResponseCode()!=200)throw new IOException("http "+c.getResponseCode());return c.getInputStream();}
+ private InputStream openModelUrl()throws IOException{java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(ModelStore.chosen(this).url).openConnection();c.setConnectTimeout(20000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(true);if(c.getResponseCode()!=200)throw new IOException("http "+c.getResponseCode());return c.getInputStream();}
  private void importSpeechModel(Uri uri){
   if(importing||transcribing||exporting||saving)return;
   importing=true;setReady(source!=null);modelProgress.setProgress(0);modelProgress.setVisibility(View.VISIBLE);modelStatus.setText("جاري نسخ ملف الكابشن وفحصه: ٠٪");
   importThread=new Thread(()->{boolean ok=false;try(InputStream in=uri!=null?getContentResolver().openInputStream(uri):openModelUrl()){
-   if(in==null)throw new IOException();ModelStore.importModel(in,getFilesDir(),LocalAsr.chosen(this),percent->runOnUiThread(()->{if(!isDestroyed()){modelProgress.setProgress(percent);modelStatus.setText("جاري نسخ وفحص الملف: "+percent+"٪");}}));ok=true;
+   if(in==null)throw new IOException();ModelStore.importModel(in,getFilesDir(),ModelStore.chosen(this),percent->runOnUiThread(()->{if(!isDestroyed()){modelProgress.setProgress(percent);modelStatus.setText("جاري نسخ وفحص الملف: "+percent+"٪");}}));ok=true;
   }catch(Exception ignored){}boolean success=ok;
   runOnUiThread(()->{importing=false;if(isDestroyed())return;modelProgress.setVisibility(View.GONE);modelStatus.setText(success?"تم فحص الملف وحفظه. الكابشن جاهز بدون إنترنت.":"التحميل أو الاستيراد فشل. تأكد من الإنترنت والمساحة وجرب تاني، أو اختار ملف ggml-tiny.bin الأصلي كاملًا (٧٨ ميجا)، وتأكد من وجود مساحة كافية. أي ملف سابق سليم لم يتغير.");setReady(source!=null);});
   },"model-import");importThread.start();
