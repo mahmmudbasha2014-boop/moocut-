@@ -2480,8 +2480,10 @@ public class EditorDeviceTest {
   *  heard instead of assuming it heard the right thing. */
  @Test public void captionFromSpeechReachesTheExportedFile() throws Exception {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  File modelFile=new File("/sdcard/Download/ggml-tiny.bin");
-  Assert.assertTrue("the model was not pushed to /sdcard/Download/ggml-tiny.bin",modelFile.isFile());
+  // The app's own files dir: /sdcard/Download is not readable by the app process on API 33 (scoped storage,
+  // measured as EACCES in run 51742583777), so the workflow copies both files in through run-as.
+  File modelFile=new File(app.getFilesDir(),"ggml-tiny.bin");
+  Assert.assertTrue("the model was not copied into the app's files dir",modelFile.isFile());
   final File in=stage("speech.mp4");
   // the app's own import path, hash and size check included
   try(InputStream mi=new FileInputStream(modelFile)){ModelStore.importModel(mi,app.getFilesDir(),pct->{});}
@@ -2529,10 +2531,12 @@ public class EditorDeviceTest {
   *  make - that one compares the transcript with itself, which proves consistency and not hearing. */
  @Test public void captionFromKnownSpeechUsesTheWordsItHeard() throws Exception {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  File modelFile=new File("/sdcard/Download/ggml-tiny.bin");
-  File known=new File("/sdcard/Download/speech_known.mp4");
-  Assert.assertTrue("the model was not pushed to /sdcard/Download/ggml-tiny.bin",modelFile.isFile());
-  Assert.assertTrue("the known-speech fixture was not pushed to /sdcard/Download/speech_known.mp4",known.isFile());
+  // The app's own files dir: /sdcard/Download is not readable by the app process on API 33 (scoped storage,
+  // measured as EACCES in run 51742583777), so the workflow copies both files in through run-as.
+  File modelFile=new File(app.getFilesDir(),"ggml-tiny.bin");
+  File known=new File(app.getFilesDir(),"speech_known.mp4");
+  Assert.assertTrue("the model was not copied into the app's files dir",modelFile.isFile());
+  Assert.assertTrue("the known-speech fixture was not copied into the app's files dir",known.isFile());
   try(InputStream mi=new FileInputStream(modelFile)){ModelStore.importModel(mi,app.getFilesDir(),pct->{});}
   Assert.assertTrue("the model did not pass the app's own check",ModelStore.ready(app.getFilesDir()));
   final File in=new File(app.getCacheDir(),"known_speech.mp4");
