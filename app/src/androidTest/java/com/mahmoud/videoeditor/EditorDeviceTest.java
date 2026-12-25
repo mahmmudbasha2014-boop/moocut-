@@ -29,6 +29,19 @@ public class EditorDeviceTest {
   File[] all=d.listFiles();
   if(all!=null)for(File f:all)f.delete();
  }
+ /** A video that was pushed to the device by name, found through MediaStore: on API 33 the app cannot open
+  *  /sdcard/Download directly (measured as EACCES in run 51742583777), but it can read video media. */
+ private static Uri mediaByName(android.content.Context c,String displayName){
+  try(android.database.Cursor cur=c.getContentResolver().query(
+      android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+      new String[]{android.provider.MediaStore.Video.Media._ID},
+      android.provider.MediaStore.Video.Media.DISPLAY_NAME+"=?",new String[]{displayName},null)){
+   if(cur!=null&&cur.moveToFirst())return android.content.ContentUris.withAppendedId(
+     android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,cur.getLong(0));
+  }catch(Exception ignored){}
+  return null;
+ }
+
  private File stage(String name) throws IOException {
   Context test=InstrumentationRegistry.getInstrumentation().getContext();
   Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -2531,20 +2544,20 @@ public class EditorDeviceTest {
   *  make - that one compares the transcript with itself, which proves consistency and not hearing. */
  @Test public void captionFromKnownSpeechUsesTheWordsItHeard() throws Exception {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  // The app's own files dir: /sdcard/Download is not readable by the app process on API 33 (scoped storage,
-  // measured as EACCES in run 51742583777), so the workflow copies both files in through run-as.
-  File modelFile=new File(app.getFilesDir(),"ggml-tiny.bin");
-  File known=new File(app.getFilesDir(),"speech_known.mp4");
-  Assert.assertTrue("the model was not copied into the app's files dir",modelFile.isFile());
-  Assert.assertTrue("the known-speech fixture was not copied into the app's files dir",known.isFile());
-  try(InputStream mi=new FileInputStream(modelFile)){ModelStore.importModel(mi,app.getFilesDir(),pct->{});}
-  Assert.assertTrue("the model did not pass the app's own check",ModelStore.ready(app.getFilesDir()));
-  final File in=new File(app.getCacheDir(),"known_speech.mp4");
-  try(InputStream is=new FileInputStream(known);OutputStream o=new FileOutputStream(in)){byte[] b=new byte[65536];int n;while((n=is.read(b))>0)o.write(b,0,n);}
+  Uri known=mediaByName(app,"speech_known.mp4");
+  Assert.assertNotNull("the known-sentence fixture was not on the device as a video named speech_known.mp4",known);
   final java.util.List<String>[] got=new java.util.List[]{null};
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   // The model comes through the app's own download button: 77 MB cannot live in the repo, and this is the
+   // path a person takes, hash and size check included.
+   if(!ModelStore.ready(app.getFilesDir())){
+    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن (٧٨ ميجا) — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
+    long dl=System.currentTimeMillis()+600000;
+    while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir()))Thread.sleep(2000);
+   }
+   Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir()));
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(known));});
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
@@ -2560,7 +2573,6 @@ public class EditorDeviceTest {
   StringBuilder all=new StringBuilder();
   for(String t:got[0]){all.append(t.split("\\|")[1]).append(' ');android.util.Log.i("MOOCUTMEASURE","known speech cue "+t);}
   String heard=all.toString().toLowerCase(java.util.Locale.ROOT);
-  // The sentence espeak was given. The test asks whether the words that were in the audio came back.
   String[] expected={"quick","brown","fox","lazy","dog"};
   int found=0;StringBuilder missing=new StringBuilder();
   for(String w:expected){if(heard.contains(w))found++;else missing.append(w).append(' ');}
