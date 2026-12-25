@@ -32,6 +32,29 @@ public class AsrRangesTest {
     assertEquals("the cue must stop where the part stops", 3000, cues.get(0).endMs);
   }
 
+  /** Measured on a device: the recogniser gave a word 6000-6001, one millisecond, and the exported file had a
+   *  caption nobody could see. A cue shorter than the floor is stretched, and never past the next cue. */
+  @Test public void aCueShorterThanTheFloorIsStretchedButNotOverTheNextOne() {
+    List<long[]> kept = Arrays.asList(new long[] {0, 10000});
+    List<String> heard = Arrays.asList(tokens(6000, 6001, "في") + tokens(2000, 2500, "بعدين"));
+    List<CaptionOverlay.Cue> cues = AsrRanges.cues(kept, heard);
+    assertEquals(2, cues.size());
+    CaptionOverlay.Cue first = cues.get(0), second = cues.get(1);
+    assertEquals("the one millisecond word starts where it started", 6000, first.startMs);
+    assertTrue("a one millisecond cue must be stretched to the floor, got " + (first.endMs - first.startMs),
+      first.endMs - first.startMs >= AsrRanges.MIN_MS);
+    assertTrue("the stretch must not run into the cue after it", first.endMs <= second.startMs);
+  }
+
+  /** The last cue has no neighbour to stop it, so it gets the floor after its own start. */
+  @Test public void theLastCueAlsoGetsTheFloor() {
+    List<long[]> kept = Arrays.asList(new long[] {0, 10000});
+    List<String> heard = Arrays.asList(tokens(4000, 4001, "آخر"));
+    List<CaptionOverlay.Cue> cues = AsrRanges.cues(kept, heard);
+    assertEquals(1, cues.size());
+    assertEquals(4300, cues.get(0).endMs);
+  }
+
   @Test public void theOrderOfThePartsIsTheOrderOfTheWords() {
     List<long[]> kept = Arrays.asList(new long[] {0, 4000}, new long[] {10000, 14000});
     List<String> heard = Arrays.asList(tokens(100, 600, "أول"), tokens(100, 600, "تاني"));
