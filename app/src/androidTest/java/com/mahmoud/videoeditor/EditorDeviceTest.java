@@ -2506,7 +2506,7 @@ public class EditorDeviceTest {
    // The model comes through the app's own download button: 77 MB cannot live in the repo, and this is the
    // path a person takes, size and hash check included.
    if(!ModelStore.ready(app.getFilesDir())){
-    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن (٧٨ ميجا) — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
+    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
     long dl=System.currentTimeMillis()+600000;
     while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir()))Thread.sleep(2000);
    }
@@ -2553,7 +2553,7 @@ public class EditorDeviceTest {
    // The model comes through the app's own download button: 77 MB cannot live in the repo, and this is the
    // path a person takes, hash and size check included.
    if(!ModelStore.ready(app.getFilesDir())){
-    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن (٧٨ ميجا) — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
+    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
     long dl=System.currentTimeMillis()+600000;
     while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir()))Thread.sleep(2000);
    }
