@@ -88,7 +88,12 @@ final class CaptionWords {
     for (int i = 0; i < words.size(); i++) {
       Word w = words.get(i);
       boolean roomForIt = length == 0 || length + 1 + w.text.length() <= CaptionCues.MAX_CHARS;
-      boolean farFromPrevious = !line.isEmpty() && w.startMs - line.get(line.size() - 1).endMs > PAUSE_MS;
+      // A word that starts before the one before it is not a continuation of it: the recogniser gives its
+      // tokens in time order, but a backwards jump must still open a new caption instead of being glued onto
+      // a word it does not follow. Measured: two tokens out of order ended up as one cue that started at the
+      // later word.
+      boolean farFromPrevious = !line.isEmpty() && (w.startMs - line.get(line.size() - 1).endMs > PAUSE_MS
+          || w.startMs < line.get(line.size() - 1).startMs);
       if (!line.isEmpty() && (!roomForIt || farFromPrevious)) {
         out.add(cue(line));
         line = new ArrayList<>();

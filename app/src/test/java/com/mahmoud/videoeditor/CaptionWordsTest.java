@@ -87,6 +87,17 @@ public class CaptionWordsTest {
     assertEquals("no word may be lost or added", String.join(" ", text), joined.toString());
   }
 
+  /** The recogniser gives its tokens in time order; if it ever does not, a word that starts before the one
+   *  before it must open a new caption instead of being glued into it. Before this, two tokens written out of
+   *  order produced one cue that started at the later word. */
+  @Test public void aWordThatStartsBeforeTheOneBeforeItOpensANewCaption() {
+    List<CaptionOverlay.Cue> cues = CaptionWords.cues(CaptionWords.words(
+        transcript("6000", "6001", " في", "2000", "2500", " بعدين")));
+    assertEquals("a backwards jump must not be glued onto the word before it", 2, cues.size());
+    long first = Math.min(cues.get(0).startMs, cues.get(1).startMs);
+    assertEquals("both words must still be there", 2000, first);
+  }
+
   @Test public void aTranscriptWithoutTokensIsRecognisedAsSuch() {
     assertFalse(CaptionWords.hasTokens("0\t1000\tكلام\n"));
     assertTrue(CaptionWords.hasTokens(transcript("0", "300", " كلام")));

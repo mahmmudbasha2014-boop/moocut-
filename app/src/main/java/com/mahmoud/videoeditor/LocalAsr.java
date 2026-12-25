@@ -23,7 +23,11 @@ public final class LocalAsr {
   return AsrChunks.merge(parts,wins);
  }
  public static File model(Context c)throws IOException {
-  return ModelStore.get(c.getFilesDir());
+  return ModelStore.get(c.getFilesDir(),chosen(c));
+ }
+ /** The model the user chose in the settings: base unless they asked for the higher quality one. */
+ public static ModelStore.Model chosen(Context c){
+  return c.getSharedPreferences("asr",0).getBoolean("highQuality",false)?ModelStore.SMALL:ModelStore.BASE;
  }
  /** The longest piece decoded at once. Five minutes of speech at 16 kHz is 19 MB of floats; ten is 38 MB,
   *  which is where a low-end phone starts to hurt, so the ceiling is a refusal with a number in it. */
