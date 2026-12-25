@@ -25,6 +25,10 @@ on:
         description: 'fixture audio: silent or none'
         required: false
         default: 'silent' 
+      speech:
+        description: 'build a known-sentence speech fixture with espeak and push it (yes for the known-words test)'
+        required: false
+        default: 'no' 
       model:
         description: 'push the speech model to /sdcard/Download (yes for the caption-from-speech test)'
         required: false
@@ -79,6 +83,9 @@ jobs:
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"
             # The speech model is 77 MB and cannot live in the repo. The test imports it through the app's own
             # hash and size check, so a wrong or half file fails there with a number instead of quietly.
+            # A sentence whose words are known before the run: the test can then ask whether the recogniser
+            # heard the words that are actually in the audio, not whether it agrees with itself.
+            if [ "${{ inputs.speech }}" = "yes" ]; then sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng && espeak-ng -w /tmp/known.wav -s 130 "the quick brown fox jumps over the lazy dog" && ffmpeg -v error -y -f lavfi -i color=c=0x203040:s=640x360:d=6:r=30 -i /tmp/known.wav -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -b:a 96k -shortest /tmp/speech_known.mp4 && ls -l /tmp/speech_known.mp4 && adb push /tmp/speech_known.mp4 /sdcard/Download/speech_known.mp4; fi
             if [ "${{ inputs.model }}" = "yes" ]; then curl -sL --retry 3 -o /tmp/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin && ls -l /tmp/ggml-tiny.bin && adb push /tmp/ggml-tiny.bin /sdcard/Download/ggml-tiny.bin; fi
             # leave the app installed: connectedAndroidTest uninstalls it at the end, and the exported
             # file goes with it. Without this the pull finds an empty cache ("total 0").

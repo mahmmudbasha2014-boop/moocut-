@@ -2475,6 +2475,95 @@ public class EditorDeviceTest {
   }
  }
 
+ /** The whole caption chain on one file: speech in, words with their times, cues, and the words burnt into
+  *  the exported picture. The transcript is printed as it comes back, so the run says what the recogniser
+  *  heard instead of assuming it heard the right thing. */
+ @Test public void captionFromSpeechReachesTheExportedFile() throws Exception {
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  File modelFile=new File("/sdcard/Download/ggml-tiny.bin");
+  Assert.assertTrue("the model was not pushed to /sdcard/Download/ggml-tiny.bin",modelFile.isFile());
+  final File in=stage("speech.mp4");
+  // the app's own import path, hash and size check included
+  try(InputStream mi=new FileInputStream(modelFile)){ModelStore.importModel(mi,app.getFilesDir(),pct->{});}
+  Assert.assertTrue("the model did not pass the app's own check",ModelStore.ready(app.getFilesDir()));
+  final File out=new File(app.getCacheDir(),"speech_captioned.mp4");out.delete();
+  final File plain=new File(app.getCacheDir(),"speech_plain.mp4");plain.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"١) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
+   // the recogniser runs on the phone: wait for cues to appear rather than for a fixed number of seconds
+   java.util.List<String> texts=new java.util.ArrayList<>();
+   long deadline=System.currentTimeMillis()+300000;
+   while(System.currentTimeMillis()<deadline){
+    Thread.sleep(2000);
+    final java.util.List<String>[] got=new java.util.List[]{null};
+    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);java.util.List<CaptionOverlay.Cue> l=(java.util.List<CaptionOverlay.Cue>)cf.get(a);if(!l.isEmpty()){java.util.List<String> t=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:l)t.add(c.startMs+"-"+c.endMs+"|"+c.text);got[0]=t;}}catch(Exception e){throw new RuntimeException(e);}});
+    if(got[0]!=null){texts=got[0];break;}
+   }
+   for(String t:texts)android.util.Log.i("MOOCUTMEASURE","speech cue "+t);
+   Assert.assertTrue("the recogniser produced no cue from the speech fixture",!texts.isEmpty());
+   int words=0;for(String t:texts)words+=t.split("\\|")[1].trim().split("\\s+").length;
+   android.util.Log.i("MOOCUTMEASURE","speech caption: cues="+texts.size()+" words="+words);
+   saveExport(s,out);
+   s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+   Thread.sleep(400);
+   saveExport(s,plain);
+   // the first cue's own middle: the words must be burnt in there, and nowhere outside the band
+   long firstStart=Long.parseLong(texts.get(0).split("-")[0]),firstEnd=Long.parseLong(texts.get(0).split("-")[1].split("\\|")[0]);
+   long mid=(firstStart+firstEnd)/2;
+   android.graphics.Bitmap withCap=frameAtMillis(out,mid),withoutCap=frameAtMillis(plain,mid);
+   int inBand=changedPixels(withCap,withoutCap,true),outBand=changedPixels(withCap,withoutCap,false);
+   android.util.Log.i("MOOCUTMEASURE","speech caption band at "+mid+" ms: band="+inBand+" outside="+outBand);
+   Assert.assertTrue("the recognised words are not in the exported picture at "+mid+" ms (band "+inBand+", outside "+outBand+")",
+     inBand>5*Math.max(1,outBand)+300);
+  }
+ }
+
+ /** The recogniser against words that were in the audio before the run: the fixture is espeak saying a known
+  *  sentence, and the test asks whether those words came back. This is the check the other caption test cannot
+  *  make - that one compares the transcript with itself, which proves consistency and not hearing. */
+ @Test public void captionFromKnownSpeechUsesTheWordsItHeard() throws Exception {
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  File modelFile=new File("/sdcard/Download/ggml-tiny.bin");
+  File known=new File("/sdcard/Download/speech_known.mp4");
+  Assert.assertTrue("the model was not pushed to /sdcard/Download/ggml-tiny.bin",modelFile.isFile());
+  Assert.assertTrue("the known-speech fixture was not pushed to /sdcard/Download/speech_known.mp4",known.isFile());
+  try(InputStream mi=new FileInputStream(modelFile)){ModelStore.importModel(mi,app.getFilesDir(),pct->{});}
+  Assert.assertTrue("the model did not pass the app's own check",ModelStore.ready(app.getFilesDir()));
+  final File in=new File(app.getCacheDir(),"known_speech.mp4");
+  try(InputStream is=new FileInputStream(known);OutputStream o=new FileOutputStream(in)){byte[] b=new byte[65536];int n;while((n=is.read(b))>0)o.write(b,0,n);}
+  final java.util.List<String>[] got=new java.util.List[]{null};
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"١) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
+   long deadline=System.currentTimeMillis()+300000;
+   while(System.currentTimeMillis()<deadline&&got[0]==null){
+    Thread.sleep(2000);
+    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);java.util.List<CaptionOverlay.Cue> l=(java.util.List<CaptionOverlay.Cue>)cf.get(a);if(!l.isEmpty()){java.util.List<String> t=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:l)t.add(c.startMs+"-"+c.endMs+"|"+c.text);got[0]=t;}}catch(Exception e){throw new RuntimeException(e);}});
+   }
+  }
+  Assert.assertNotNull("the recogniser produced no cue from the known sentence",got[0]);
+  StringBuilder all=new StringBuilder();
+  for(String t:got[0]){all.append(t.split("\\|")[1]).append(' ');android.util.Log.i("MOOCUTMEASURE","known speech cue "+t);}
+  String heard=all.toString().toLowerCase(java.util.Locale.ROOT);
+  // The sentence espeak was given. The test asks whether the words that were in the audio came back.
+  String[] expected={"quick","brown","fox","lazy","dog"};
+  int found=0;StringBuilder missing=new StringBuilder();
+  for(String w:expected){if(heard.contains(w))found++;else missing.append(w).append(' ');}
+  android.util.Log.i("MOOCUTMEASURE","known speech: heard \""+heard.trim()+"\" words="+found+"/"+expected.length+" missing="+missing.toString().trim());
+  Assert.assertTrue("only "+found+" of the "+expected.length+" words in the audio came back; missing: "+missing+" (heard: "+heard.trim()+")",found>=3);
+ }
+
  @Test public void timelineShowsPlayheadTime() throws Exception {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
