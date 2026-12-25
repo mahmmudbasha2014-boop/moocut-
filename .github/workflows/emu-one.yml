@@ -64,6 +64,10 @@ jobs:
             # Compile before anything else: two runs on 23 and 24 Dec spent ten minutes booting an
             # emulator only to die on a missing semicolon. This fails in about a minute instead.
             ./gradlew -Pci compileDebugAndroidTestJavaWithJavac --no-daemon > /tmp/compile.log 2>&1 || { echo "COMPILE FAILED"; grep -E "error:|error;" /tmp/compile.log | head -20; tail -20 /tmp/compile.log; exit 1; }
+            # which text-to-speech engines this image has, and whether any of them can speak Arabic: the
+            # recogniser cannot be judged on espeak's synthetic voice alone.
+            adb shell pm list packages 2>/dev/null | grep -i tts || echo "no tts package on the image"
+            adb shell settings get secure tts_default_synth 2>/dev/null || true
             adb logcat -c
             # a real length: five and a half minutes of 320x240 video, generated here, pushed into the
             # app's own cache so the test can open it without any storage permission
