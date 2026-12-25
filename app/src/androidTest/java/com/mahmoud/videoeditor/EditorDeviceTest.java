@@ -2545,8 +2545,10 @@ public class EditorDeviceTest {
   *  make - that one compares the transcript with itself, which proves consistency and not hearing. */
  @Test public void captionFromKnownSpeechUsesTheWordsItHeard() throws Exception {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
-  Uri known=mediaByName(app,"speech_known.mp4");
-  Assert.assertNotNull("the known-sentence fixture was not on the device as a video named speech_known.mp4",known);
+  // A real human recitation of a known ayah, committed as an 83 KB asset: espeak's synthetic Arabic came back
+  // as 'أبيت تقاك لأسامك' (0 of 3 words), which measures the synthesiser and not the app.
+  final File in=stage("speech_quran.mp4");
+  final Uri known=Uri.fromFile(in);
   final java.util.List<String>[] got=new java.util.List[]{null};
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
@@ -2573,11 +2575,13 @@ public class EditorDeviceTest {
   Assert.assertNotNull("the recogniser produced no cue from the known sentence",got[0]);
   StringBuilder all=new StringBuilder();
   for(String t:got[0]){all.append(t.split("\\|")[1]).append(' ');android.util.Log.i("MOOCUTMEASURE","known speech cue "+t);}
-  // The app recognises Arabic only (params.language="ar" in asr.cpp), so the known sentence is Arabic:
-  // "القطة تأكل السمك" - the cat eats the fish. Measured with an English sentence first, the recogniser
-  // answered in Arabic gibberish, which is what forcing a language does to speech in another one.
-  String heard=all.toString().replaceAll("[\\u064B-\\u0652\\u0640]","").toLowerCase(java.util.Locale.ROOT);
-  String[] expected={"قطة","تأكل","سمك"};
+  // The first ayah of Al-Fatiha: «بسم الله الرحمن الرحيم». The words are known before the run, so this asks
+  // whether the recogniser heard the audio instead of whether it agrees with itself. Diacritics and the
+  // alef forms are stripped before comparing, because the recogniser writes them its own way.
+  String heard=all.toString().replaceAll("[\\u064B-\\u0652\\u0640]","")
+      .replace('أ','ا').replace('إ','ا').replace('آ','ا').replace('ٱ','ا')
+      .toLowerCase(java.util.Locale.ROOT);
+  String[] expected={"بسم","الله","الرحمن","الرحيم"};
   int found=0;StringBuilder missing=new StringBuilder();
   for(String w:expected){if(heard.contains(w))found++;else missing.append(w).append(' ');}
   android.util.Log.i("MOOCUTMEASURE","known speech: heard \""+heard.trim()+"\" words="+found+"/"+expected.length+" missing="+missing.toString().trim());
