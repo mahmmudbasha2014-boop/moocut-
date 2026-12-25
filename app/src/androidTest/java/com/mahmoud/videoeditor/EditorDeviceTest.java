@@ -2572,12 +2572,15 @@ public class EditorDeviceTest {
   Assert.assertNotNull("the recogniser produced no cue from the known sentence",got[0]);
   StringBuilder all=new StringBuilder();
   for(String t:got[0]){all.append(t.split("\\|")[1]).append(' ');android.util.Log.i("MOOCUTMEASURE","known speech cue "+t);}
-  String heard=all.toString().toLowerCase(java.util.Locale.ROOT);
-  String[] expected={"quick","brown","fox","lazy","dog"};
+  // The app recognises Arabic only (params.language="ar" in asr.cpp), so the known sentence is Arabic:
+  // "القطة تأكل السمك" - the cat eats the fish. Measured with an English sentence first, the recogniser
+  // answered in Arabic gibberish, which is what forcing a language does to speech in another one.
+  String heard=all.toString().replaceAll("[\\u064B-\\u0652\\u0640]","").toLowerCase(java.util.Locale.ROOT);
+  String[] expected={"قطة","تأكل","سمك"};
   int found=0;StringBuilder missing=new StringBuilder();
   for(String w:expected){if(heard.contains(w))found++;else missing.append(w).append(' ');}
   android.util.Log.i("MOOCUTMEASURE","known speech: heard \""+heard.trim()+"\" words="+found+"/"+expected.length+" missing="+missing.toString().trim());
-  Assert.assertTrue("only "+found+" of the "+expected.length+" words in the audio came back; missing: "+missing+" (heard: "+heard.trim()+")",found>=3);
+  Assert.assertTrue("only "+found+" of the "+expected.length+" words in the Arabic sentence came back; missing: "+missing+" (heard: "+heard.trim()+")",found>=2);
  }
 
  @Test public void timelineShowsPlayheadTime() throws Exception {
