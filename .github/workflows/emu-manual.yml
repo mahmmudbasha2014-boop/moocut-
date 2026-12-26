@@ -28,13 +28,21 @@ jobs:
           sdkmanager --install "platform-tools" "emulator" "system-images;android-33;google_apis;x86_64" > /tmp/sdk.log 2>&1 || true
           ls -d "${ANDROID_HOME}/system-images/android-33/google_apis/x86_64" || { tail -40 /tmp/sdk.log; echo "the system image is not on disk"; exit 1; }
           adb version
-          # 3. the AVD: the evidence is preview.ini.
+          # 3. the AVD: the evidence is its config.ini, wherever avdmanager decided to put it. On this runner
+          #    it went to /home/runner/.config/.android/avd, not $HOME/.android/avd, so the check has to read
+          #    the path avdmanager reports instead of assuming one. That is what attempt 3 (51918586118) got
+          #    wrong: the AVD existed and the emulator could not see it.
           echo no | avdmanager create avd -n preview -k "system-images;android-33;google_apis;x86_64" -d pixel_5 --force
-          ls -l "${HOME}/.android/avd/preview.ini" || { avdmanager list avd; echo "the AVD was not created"; exit 1; }
+          avdmanager list avd
+          AVD_PATH=$(avdmanager list avd | awk '/Path:/{print $2; exit}')
+          [ -f "${AVD_PATH}/config.ini" ] || { echo "no config.ini at ${AVD_PATH}"; exit 1; }
+          echo "ANDROID_AVD_HOME=$(dirname "${AVD_PATH}")" >> "${GITHUB_ENV}"
+          echo "the AVD is at ${AVD_PATH}"
       - name: Start the emulator and wait for a booted device
         run: |
           set -x
           export PATH="${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator:${PATH}"
+          emulator -list-avds || true
           nohup emulator -avd preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel auto > /tmp/emu.log 2>&1 &
           adb start-server
           adb wait-for-device
