@@ -107,9 +107,44 @@ public class MainActivity extends Activity {
    return out;
   }catch(Throwable t){return src;}
  }
- private void showFrame(long ms){final Uri u=source;if(u==null)return;final boolean keyOn=chromaOnNow();final float[] keyCol=chromaKeyNow();final float keyTol=chromaToleranceNow();final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>720){b=android.graphics.Bitmap.createScaledBitmap(b,720,Math.max(1,b.getHeight()*720/b.getWidth()),true);}if(b!=null&&keyOn)b=ChromaKeyCpu.apply(b,keyCol,keyTol);
+ /** The still frame on the export's canvas: the rotation, the aspect the person picked and the fit, so the
+  *  picture on screen is the picture the file gets (G3). The export does it with media3's
+  *  ScaleAndRotateTransformation and then Presentation.createForAspectRatio: the docs say the rotation keeps
+  *  every pixel and changes the frame's width and height, and the aspect layout crops the frame or adds black
+  *  bars, while the quality step only changes resolution. So the shape here is rotation, then aspect, then
+  *  fit, which is FrameFit's arithmetic and is measured on the host.
+  *  The canvas keeps the frame's own pixels where it can, so the preview is not an upscaled blur: a 1280x720
+  *  frame cropped to 9:16 comes out 405x720, one source pixel per canvas pixel. */
+ private android.graphics.Bitmap fitToCanvas(android.graphics.Bitmap src){
+  if(src==null)return null;
+  int deg=Math.max(0,Math.min(3,rotSpin==null?0:rotSpin.getSelectedItemPosition()))*90;
+  float[] ratios={0,9f/16f,1f,16f/9f};
+  float aspect=ratios[Math.max(0,Math.min(3,ratioSpin==null?0:ratioSpin.getSelectedItemPosition()))];
+  boolean crop=fitPos!=1; // the export's fit mode: 1 is LAYOUT_SCALE_TO_FIT, anything else crops
+  int[] r=FrameFit.rotated(src.getWidth(),src.getHeight(),deg);
+  int base=aspect>0?Math.round(Math.min(r[1],r[0]/aspect)):r[1];
+  base=Math.max(2,Math.min(1080,base));
+  int[] c=FrameFit.canvas(r[0],r[1],aspect,base);
+  if(c[0]<=0||c[1]<=0)return src;
+  float[] p=FrameFit.placement(r[0],r[1],c[0],c[1],crop);
+  try{
+   android.graphics.Bitmap out=android.graphics.Bitmap.createBitmap(c[0],c[1],android.graphics.Bitmap.Config.ARGB_8888);
+   android.graphics.Canvas cv=new android.graphics.Canvas(out);
+   cv.drawColor(Color.BLACK);
+   android.graphics.Matrix m=new android.graphics.Matrix();
+   m.postRotate(deg);
+   if(deg==90)m.postTranslate(r[0],0);else if(deg==180)m.postTranslate(r[0],r[1]);else if(deg==270)m.postTranslate(0,r[1]);
+   float sx=p[6]/p[2],sy=p[7]/p[3];
+   m.postScale(sx,sy);
+   m.postTranslate(p[4]-p[0]*sx,p[5]-p[1]*sy);
+   cv.drawBitmap(src,m,new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+   return out;
+  }catch(Throwable t){return src;}
+ }
+ private void showFrame(long ms){final Uri u=source;if(u==null)return;final boolean keyOn=chromaOnNow();final float[] keyCol=chromaKeyNow();final float keyTol=chromaToleranceNow();final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>1280){b=android.graphics.Bitmap.createScaledBitmap(b,1280,Math.max(1,b.getHeight()*1280/b.getWidth()),true);}if(b!=null&&keyOn)b=ChromaKeyCpu.apply(b,keyCol,keyTol);
     // The mask is drawn by the same renderer the export uses, at the still frame's own size: a preview that
     // is built by a second implementation of the shape is a preview that can disagree with the file.
+    if(b!=null)b=fitToCanvas(b);
     if(b!=null)b=maskOnStill(b);}catch(Exception e){frameRet=null;frameRetUri=null;}final android.graphics.Bitmap f=b;if(f==null&&seq==frameSeq.get()){runOnUiThread(()->{if(!isDestroyed()&&source==u&&!previewing)status.setText("مش قادر أجيب صورة من الفيديو ده على الموبايل. التايم لاين والقص ممكن ما يظهروش صح.");});}if(f==null||seq!=frameSeq.get())return;runOnUiThread(()->{if(!isDestroyed()&&source==u){previewFrame=f;thumb.setImageBitmap(f);applyPreviewColor();refreshCaptionPreview();refreshTitlePreview();refreshFilterCardFrames();}});});}
  void showEditorForTest(int i){android.graphics.Bitmap[] tb=new android.graphics.Bitmap[10];for(int k=0;k<10;k++){tb[k]=android.graphics.Bitmap.createBitmap(60,120,android.graphics.Bitmap.Config.ARGB_8888);tb[k].eraseColor(Color.rgb(40+k*18,90,160-k*10));}enterEditor();duration=32000;{float[] wv=new float[1600];for(int q=0;q<wv.length;q++)wv[q]=(float)(-52+46*Math.abs(Math.sin(q/9.0))*(0.35+0.65*Math.abs(Math.sin(q/57.0))));bar.setWave(wv,32000);lanes.clear();lanes.add(new VideoLanes.Lane("content://test/overlay",2500,6000,0));bar.setLanes(lanes,duration);}bar.setDuration(32000);bar.setRange(4000,24000);bar.setThumbs(tb);bar.setAudio("music.m4a",12000);bar.setPlayhead(8000);start.setText("4");end.setText("24");timecode.setText(clock(8000)+" / "+clock(32000));status.setText("اسحب المقبضين على الشريط لتحديد الجزء.");holes.clear();holes.add(new long[]{11000,14000});updateHoleUi();titleText.setText("");setReady(true);showPanel(i);}
  private final java.util.ArrayDeque<String[]> undoSt=new java.util.ArrayDeque<>(),redoSt=new java.util.ArrayDeque<>(); private String[] committed=new String[]{"0","0"}; private Button undoBtn,redoBtn;
@@ -459,6 +494,8 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  /** Soft edge width for the mask, 0 (hard) to 100 (very soft). Keeps the slider and label in sync when a project is restored. */
  /** Device-test hook: pick the mask shape from the real spinner (its items are not views in the tree). */
  void setMaskShapeForTest(int i){if(maskSpin!=null)maskSpin.setSelection(i);}
+ /** The canvas the preview draws on: the aspect, the rotation and the fit the export will use. */
+ void setFrameShapeForTest(int ratioPos,int rotPos,int fitPos){if(ratioSpin!=null)ratioSpin.setSelection(ratioPos);if(rotSpin!=null)rotSpin.setSelection(rotPos);if(fitSpin!=null)fitSpin.setSelection(fitPos);}
   void applyMaskFeather(int pct){featherPct=Math.max(0,Math.min(100,pct));if(featherBar!=null)featherBar.setProgress(featherPct);if(featherLabel!=null)featherLabel.setText("نعومة الحواف: "+featherPct+"٪");refreshMask();}
  void updateTrimInfo(){if(trimInfo==null)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);trimInfo.setText("الجزء المختار: من "+seconds(r.startMs)+" إلى "+seconds(r.endMs)+" ثانية ("+seconds(r.endMs-r.startMs)+" ثانية)");}catch(Exception e){trimInfo.setText("");}}
  private void applyTrim(String[] v){syncing=true;start.setText(v[0]);end.setText(v[1]);syncing=false;try{TrimRange r=TrimRange.parse(v[0],v[1],duration);bar.setRange(r.startMs,r.endMs);bar.setPlayhead(r.startMs);lastHeadMs=r.startMs;showFrame(r.startMs);}catch(Exception ignored){}updateTrimInfo();discardOutput();}

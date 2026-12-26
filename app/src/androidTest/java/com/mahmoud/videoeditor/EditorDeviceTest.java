@@ -2628,6 +2628,43 @@ public class EditorDeviceTest {
   }
  }
 
+ /** The still frame has to be on the canvas the export writes: the aspect the person picked and the turn
+  *  they picked. This measures the still's own shape, so it does not need an export to fail loudly when the
+  *  preview goes back to drawing the decoder's frame as it came out (G3). */
+ @Test public void thePreviewShowsTheAspectAndTheTurnTheFileGets() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   waitForClip(s);
+   // 9:16, no turn, crop: the still must be portrait whatever shape the source is.
+   s.onActivity((MainActivity a)->a.setFrameShapeForTest(1,0,0));
+   s.onActivity((MainActivity a)->a.showStillForTest(1000));
+   Thread.sleep(1500);
+   final Bitmap[] shot={null};s.onActivity((MainActivity a)->{shot[0]=a.previewBitmapForTest();});
+   Assert.assertNotNull("the preview has no still frame",shot[0]);
+   int pw=shot[0].getWidth(),ph=shot[0].getHeight();
+   double aspect=pw/(double)ph;
+   android.util.Log.i("MOOCUTMEASURE","preview canvas 9:16 crop: "+pw+"x"+ph+" aspect="+aspect);
+   Assert.assertTrue("the preview is not portrait: "+pw+"x"+ph,pw<ph);
+   Assert.assertTrue("the preview aspect is "+aspect+", not 9:16",Math.abs(aspect-9.0/16.0)<=0.03);
+   shot[0].recycle();
+   // a quarter turn with the aspect left alone: the still must be portrait too, because the file is.
+   s.onActivity((MainActivity a)->a.setFrameShapeForTest(0,1,0));
+   s.onActivity((MainActivity a)->a.showStillForTest(1000));
+   Thread.sleep(1500);
+   final Bitmap[] turned={null};s.onActivity((MainActivity a)->{turned[0]=a.previewBitmapForTest();});
+   Assert.assertNotNull("the preview has no still frame after the turn",turned[0]);
+   int tw=turned[0].getWidth(),th=turned[0].getHeight();
+   android.util.Log.i("MOOCUTMEASURE","preview canvas turned 90: "+tw+"x"+th);
+   Assert.assertTrue("the turned preview is still landscape: "+tw+"x"+th,tw<th);
+   turned[0].recycle();
+  }
+ }
+
  @Test public void timelineShowsPlayheadTime() throws Exception {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
