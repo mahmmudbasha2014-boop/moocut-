@@ -18,9 +18,14 @@ jobs:
           ./gradlew -Pci assembleDebug assembleDebugAndroidTest --no-daemon
       - name: Start the AVD by hand
         run: |
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "system-images;android-33;google_apis;x86_64" "emulator" > /tmp/sdk.log 2>&1 || tail -20 /tmp/sdk.log
-          echo "no" | "${ANDROID_HOME}/cmdline-tools/latest/bin/avdmanager" create avd -n preview -k "system-images;android-33;google_apis;x86_64" -d pixel_5 --force
-          nohup "${ANDROID_HOME}/emulator/emulator" -avd preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+          set -x
+          export PATH="${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator:${ANDROID_HOME}/cmdline-tools/latest/bin:${PATH}"
+          ls -l /dev/kvm || echo "no /dev/kvm on this runner"
+          sdkmanager --install "platform-tools" "emulator" "system-images;android-33;google_apis;x86_64" > /tmp/sdk.log 2>&1 || tail -30 /tmp/sdk.log
+          adb version || { tail -30 /tmp/sdk.log; exit 1; }
+          echo "no" | avdmanager create avd -n preview -k "system-images;android-33;google_apis;x86_64" -d pixel_5 --force
+          accel="-accel auto"; [ -e /dev/kvm ] || accel="-accel off"
+          nohup emulator -avd preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect $accel > /tmp/emu.log 2>&1 &
           adb start-server
           booted=0
           for i in $(seq 1 90); do
@@ -32,6 +37,7 @@ jobs:
           if [ "$booted" != "1" ]; then tail -60 /tmp/emu.log; echo "the emulator never booted"; exit 1; fi
       - name: Run the preview test
         run: |
+          export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           adb shell am instrument -w -e class com.mahmoud.videoeditor.EditorDeviceTest#thePreviewShowsTheAspectAndTheTurnTheFileGets com.mahmoud.videoeditor.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.txt
@@ -39,6 +45,7 @@ jobs:
       - name: Pull the frames the test wrote
         if: always()
         run: |
+          export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
           mkdir -p frames
           adb shell ls -l /sdcard/Android/data/com.mahmoud.videoeditor/files/frames/ || true
           adb pull /sdcard/Android/data/com.mahmoud.videoeditor/files/frames/ frames/ || true
