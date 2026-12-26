@@ -1,0 +1,54 @@
+name: emu-manual
+# The emulator-runner action has died before gradle started twice (runs 51910797549, 51911834042: no
+# "Starting N tests", no artifacts). This starts the AVD by hand, installs the two APKs and runs one test,
+# then pulls the frames the test wrote so the preview can be looked at instead of described.
+on: [workflow_dispatch]
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the app and the test APK
+        run: |
+          chmod +x gradlew
+          ./gradlew -Pci assembleDebug assembleDebugAndroidTest --no-daemon
+      - name: Start the AVD by hand
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "system-images;android-33;google_apis;x86_64" "emulator" > /tmp/sdk.log 2>&1 || tail -20 /tmp/sdk.log
+          echo "no" | "${ANDROID_HOME}/cmdline-tools/latest/bin/avdmanager" create avd -n preview -k "system-images;android-33;google_apis;x86_64" -d pixel_5 --force
+          nohup "${ANDROID_HOME}/emulator/emulator" -avd preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+          adb start-server
+          booted=0
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then booted=1; echo "booted after $((i*5))s"; break; fi
+            sleep 5
+          done
+          adb devices
+          echo "boot_completed=$booted"
+          if [ "$booted" != "1" ]; then tail -60 /tmp/emu.log; echo "the emulator never booted"; exit 1; fi
+      - name: Run the preview test
+        run: |
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -e class com.mahmoud.videoeditor.EditorDeviceTest#thePreviewShowsTheAspectAndTheTurnTheFileGets com.mahmoud.videoeditor.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.txt
+          grep -q "OK (" /tmp/instrument.txt
+      - name: Pull the frames the test wrote
+        if: always()
+        run: |
+          mkdir -p frames
+          adb shell ls -l /sdcard/Android/data/com.mahmoud.videoeditor/files/frames/ || true
+          adb pull /sdcard/Android/data/com.mahmoud.videoeditor/files/frames/ frames/ || true
+          adb exec-out screencap -p > frames/screen.png || true
+          ls -la frames
+      - name: The emulator's own log
+        if: always()
+        run: tail -40 /tmp/emu.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-frames
+          path: frames/**

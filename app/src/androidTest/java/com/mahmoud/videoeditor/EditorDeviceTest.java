@@ -2647,6 +2647,7 @@ public class EditorDeviceTest {
    final Bitmap[] shot={null};s.onActivity((MainActivity a)->{shot[0]=a.previewBitmapForTest();});
    Assert.assertNotNull("the preview has no still frame",shot[0]);
    int pw=shot[0].getWidth(),ph=shot[0].getHeight();
+   saveFrame(shot[0],"preview_9x16");
    double aspect=pw/(double)ph;
    android.util.Log.i("MOOCUTMEASURE","preview canvas 9:16 crop: "+pw+"x"+ph+" aspect="+aspect);
    Assert.assertTrue("the preview is not portrait: "+pw+"x"+ph,pw<ph);
@@ -2658,11 +2659,24 @@ public class EditorDeviceTest {
    Thread.sleep(1500);
    final Bitmap[] turned={null};s.onActivity((MainActivity a)->{turned[0]=a.previewBitmapForTest();});
    Assert.assertNotNull("the preview has no still frame after the turn",turned[0]);
+   saveFrame(turned[0],"preview_turned90");
    int tw=turned[0].getWidth(),th=turned[0].getHeight();
    android.util.Log.i("MOOCUTMEASURE","preview canvas turned 90: "+tw+"x"+th);
    Assert.assertTrue("the turned preview is still landscape: "+tw+"x"+th,tw<th);
    turned[0].recycle();
   }
+ }
+
+ /** The frame the person sees, written where adb can pull it: a test that only prints numbers leaves the
+  *  one thing that matters — the picture — unseen. */
+ private static void saveFrame(Bitmap b,String name){
+  try{
+   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+   java.io.File dir=new java.io.File(app.getExternalFilesDir(null),"frames");dir.mkdirs();
+   java.io.File out=new java.io.File(dir,name+".png");
+   try(java.io.FileOutputStream o=new java.io.FileOutputStream(out)){b.compress(Bitmap.CompressFormat.PNG,100,o);}
+   android.util.Log.i("MOOCUTMEASURE","frame written: "+out.getAbsolutePath()+" "+b.getWidth()+"x"+b.getHeight());
+  }catch(Exception e){android.util.Log.e("MOOCUTMEASURE","could not write "+name,e);}
  }
 
  @Test public void timelineShowsPlayheadTime() throws Exception {
