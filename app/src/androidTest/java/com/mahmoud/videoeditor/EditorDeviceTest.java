@@ -2507,12 +2507,12 @@ public class EditorDeviceTest {
    Thread.sleep(2500);
    // The model comes through the app's own download button: 77 MB cannot live in the repo, and this is the
    // path a person takes, size and hash check included.
-   if(!ModelStore.ready(app.getFilesDir())){
+   if(!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app))){
     s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
     long dl=System.currentTimeMillis()+600000;
-    while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir()))Thread.sleep(2000);
+    while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)))Thread.sleep(2000);
    }
-   Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir()));
+   Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)));
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"١) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
    // the recogniser runs on the phone: wait for cues to appear rather than for a fixed number of seconds
    java.util.List<String> texts=new java.util.ArrayList<>();
@@ -2556,12 +2556,12 @@ public class EditorDeviceTest {
    Thread.sleep(1500);
    // The model comes through the app's own download button: 77 MB cannot live in the repo, and this is the
    // path a person takes, hash and size check included.
-   if(!ModelStore.ready(app.getFilesDir())){
+   if(!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app))){
     s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
     long dl=System.currentTimeMillis()+600000;
-    while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir()))Thread.sleep(2000);
+    while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)))Thread.sleep(2000);
    }
-   Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir()));
+   Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)));
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(known));});
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
@@ -2600,12 +2600,12 @@ public class EditorDeviceTest {
   final java.util.List<String>[] got=new java.util.List[]{null};
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   if(!ModelStore.ready(app.getFilesDir())){
+   if(!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app))){
     s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
     long dl=System.currentTimeMillis()+600000;
-    while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir()))Thread.sleep(2000);
+    while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)))Thread.sleep(2000);
    }
-   Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir()));
+   Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)));
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(known));});
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}

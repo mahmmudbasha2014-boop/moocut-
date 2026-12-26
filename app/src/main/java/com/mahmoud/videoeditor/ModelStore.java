@@ -3,7 +3,7 @@ import java.io.*;
 import java.security.*;
 /** The speech models the app can use, each hash-verified on import or one-time in-app download.
  *
- *  <p>Two sizes: base is the default - it is downloaded once, on first use, and keeps the APK small; small is
+ *  <p>Two sizes: small is the default since 26 Dec - it is downloaded once, on first use; base is
  *  the "higher quality" choice in the settings for anyone who wants it. A wrong or half file is refused here,
  *  with the size and the hash, before the recogniser ever sees it. */
 final class ModelStore {
@@ -25,7 +25,9 @@ final class ModelStore {
   *  not in LocalAsr, because LocalAsr loads the native library in its static initialiser and every host test
   *  that touched it died with UnsatisfiedLinkError. */
  static Model chosen(android.content.Context c){
-  return c.getSharedPreferences("asr",0).getBoolean("highQuality",false)?SMALL:BASE;
+  // small is the default since 26 Dec: base heard the words but broke letters (9 of 15 on a known
+  // recitation, run 51988380142), and a caption that misreads letters is worse than a bigger download.
+  return c.getSharedPreferences("asr",0).getBoolean("highQuality",true)?SMALL:BASE;
  }
  static boolean ready(File dir){return ready(dir,BASE);}
  static boolean ready(File dir,Model m){File f=new File(dir,m.file);return f.isFile()&&f.length()==m.size;}

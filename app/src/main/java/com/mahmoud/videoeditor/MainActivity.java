@@ -940,14 +940,14 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   box.addView(text("لغة الكلام في الفيديو",15,0xffcbd5e1));
   asrLangSpin=setting(box,"لغة الكلام في الفيديو",new String[]{"عربي","إنجليزي","تلقائي"});
   asrLangSpin.setSelection(0);
-  // base is the default: downloaded once on first use, so the APK stays small. The higher quality model is
-  // there for anyone who wants it, and it says its own size before it starts.
+  // small is the default since 26 Dec: base broke letters on a known recitation (9 of 15, run 51988380142).
+  // Each size says its own size before it starts, so the download is never a surprise.
   asrQualitySpin=setting(box,"جودة الكابشن",new String[]{"عادي (١٤٨ ميجا)","أعلى (٤٨٨ ميجا)"});
-  asrQualitySpin.setSelection(getSharedPreferences("asr",0).getBoolean("highQuality",false)?1:0);
+  asrQualitySpin.setSelection(getSharedPreferences("asr",0).getBoolean("highQuality",true)?1:0);
   asrQualitySpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
    public void onNothingSelected(android.widget.AdapterView<?> p){}
    public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){
-    boolean high=pos==1;if(getSharedPreferences("asr",0).getBoolean("highQuality",false)==high)return;
+    boolean high=pos==1;if(getSharedPreferences("asr",0).getBoolean("highQuality",true)==high)return;
     getSharedPreferences("asr",0).edit().putBoolean("highQuality",high).apply();
     if(modelStatus!=null)modelStatus.setText(modelReadyText());
     if(modelBox!=null)modelBox.setVisibility(ModelStore.ready(getFilesDir(),ModelStore.chosen(MainActivity.this))?View.GONE:View.VISIBLE);
