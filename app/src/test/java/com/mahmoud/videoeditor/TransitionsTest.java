@@ -13,7 +13,9 @@ public class TransitionsTest {
     long[] lengths = {4000, 4000, 4000};
     assertEquals("three four second segments", 12000, Transitions.totalMs(lengths, 0));
     assertArrayEquals(new long[] {0, 4000, 8000}, Transitions.starts(lengths, 0));
-    assertEquals("nothing to overlap", 0, Transitions.overlaps(lengths, 0).length + 0);
+    // two joins still exist, they just take nothing: the array is {0, 0}, not empty (this assertion said
+    // "length 0" and failed in unit run 51924750197 — my expectation was wrong, not the code).
+    assertArrayEquals("two joins, each taking nothing", new long[] {0, 0}, Transitions.overlaps(lengths, 0));
   }
 
   @Test public void aHalfSecondTransitionShortensTheWholeByEveryJoin() {
