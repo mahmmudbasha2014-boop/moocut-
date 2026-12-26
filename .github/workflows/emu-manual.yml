@@ -20,6 +20,9 @@ jobs:
         run: |
           set -x
           export PATH="${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator:${ANDROID_HOME}/cmdline-tools/latest/bin:${PATH}"
+          # KVM access is part of the setup, not a per-run workaround: without it the emulator refuses x86_64
+          # with "This user doesn't have permissions to use KVM (/dev/kvm)" and never boots.
+          sudo chmod 666 /dev/kvm || sudo gpasswd -a "$USER" kvm || true
           ls -l /dev/kvm
           # 1. licences: the evidence is the licence file, not the exit code.
           ( yes | sdkmanager --licenses > /tmp/lic.log 2>&1 ) || true
