@@ -122,9 +122,8 @@ public class MainActivity extends Activity {
   float aspect=ratios[Math.max(0,Math.min(3,ratioSpin==null?0:ratioSpin.getSelectedItemPosition()))];
   boolean crop=fitPos!=1; // the export's fit mode: 1 is LAYOUT_SCALE_TO_FIT, anything else crops
   int[] r=FrameFit.rotated(src.getWidth(),src.getHeight(),deg);
-  int base=aspect>0?Math.round(Math.min(r[1],r[0]/aspect)):r[1];
-  base=Math.max(2,Math.min(1080,base));
-  int[] c=FrameFit.canvas(r[0],r[1],aspect,base);
+  int[] c=FrameFit.canvasForFrame(src.getWidth(),src.getHeight(),deg,aspect);
+  if(c[1]>1080){c=FrameFit.canvas(r[0],r[1],aspect,1080);}
   if(c[0]<=0||c[1]<=0)return src;
   float[] p=FrameFit.placement(r[0],r[1],c[0],c[1],crop);
   try{

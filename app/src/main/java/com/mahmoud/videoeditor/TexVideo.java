@@ -114,6 +114,47 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
 
   public void stopPlayback() { pendingStart = false; release(); }
 
+  /* ==================================================================================================
+     UNVERIFIED — the player's canvas and its rotation matrix.
+     This is written but NOT called by anything yet, on purpose. The arithmetic it uses (FrameFit) is measured
+     on the host, but the TextureView transform below cannot be checked without a device, and every emulator
+     run on 26 Dec died before a test started. A matrix like this that is only reasoned about is exactly the
+     "green unit, wrong picture on the phone" case: it stays unwired and marked until a frame is seen.
+     What it will do once wired: lay the player out in the export's canvas box (the aspect the person picked,
+     the turn they picked), and transform the texture so the frame is turned and cropped or fitted inside that
+     box instead of being letterboxed at its own aspect.
+     ================================================================================================== */
+  private int canvasDeg, canvasAspectSet;
+  private float canvasAspect;
+  private boolean canvasCrop;
+
+  /** UNVERIFIED, not wired: the box and the turn the player should draw in. */
+  public void setCanvas(int degrees, float aspect, boolean crop) {
+    canvasDeg = ((degrees % 360) + 360) % 360;
+    canvasAspect = aspect;
+    canvasAspectSet = 1;
+    canvasCrop = crop;
+    fit();
+  }
+
+  /** UNVERIFIED, not wired: the transform that turns the frame inside the canvas box and crops or fits it. */
+  private void applyCanvasTransform(int cw, int ch) {
+    if (canvasAspectSet == 0 || vw <= 0 || vh <= 0 || cw <= 0 || ch <= 0) return;
+    int[] r = FrameFit.rotated(vw, vh, canvasDeg);
+    float[] place = FrameFit.placement(r[0], r[1], cw, ch, canvasCrop);
+    float s = place[6] / (float) r[0];
+    android.graphics.Matrix m = new android.graphics.Matrix();
+    // undo the stretch the view applies to the content, then turn it and scale it about the box's middle
+    m.setScale(vw / (float) cw, vh / (float) ch);
+    android.graphics.Matrix scale = new android.graphics.Matrix();
+    scale.setScale(s, s, cw / 2f, ch / 2f);
+    android.graphics.Matrix turn = new android.graphics.Matrix();
+    turn.setRotate(canvasDeg, cw / 2f, ch / 2f);
+    m.postConcat(scale);
+    m.postConcat(turn);
+    tv.setTransform(m);
+  }
+
   @Override protected void onSizeChanged(int w, int h, int ow, int oh) { super.onSizeChanged(w, h, ow, oh); fit(); }
 
   private void fit() {

@@ -36,6 +36,18 @@ final class FrameFit {
   }
 
   /**
+   * The canvas for a frame at the export's settings, at a size that keeps the frame's own pixels: the box the
+   * still frame and the player both draw in. The base is the frame's own height, or its width over the aspect
+   * when the aspect asks for a taller canvas, so neither side is upscaled.
+   */
+  static int[] canvasForFrame(int vw, int vh, int degrees, float aspect) {
+    int[] r = rotated(vw, vh, degrees);
+    if (r[0] <= 0 || r[1] <= 0) return new int[] {0, 0};
+    int base = aspect > 0 ? Math.round(Math.min(r[1], r[0] / aspect)) : r[1];
+    return canvas(r[0], r[1], aspect, Math.max(2, base));
+  }
+
+  /**
    * The part of the rotated frame that ends up on the canvas, and where it is drawn.
    *
    * <p>Returns {srcX, srcY, srcW, srcH, dstX, dstY, dstW, dstH} in pixels. Cropping keeps the whole canvas and

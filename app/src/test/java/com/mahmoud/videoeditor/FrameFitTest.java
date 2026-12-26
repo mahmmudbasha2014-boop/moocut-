@@ -37,6 +37,22 @@ public class FrameFitTest {
     assertEquals("a square canvas is as wide as it is high", square[0], square[1]);
   }
 
+  /** The box a preview draws in: the aspect at the frame's own pixel size, so nothing is upscaled. A 1280x720
+   *  frame on a 9:16 canvas keeps its 720 lines and becomes 405 wide (rounded to even); a quarter turn makes it
+   *  720x1280 with the aspect left alone. */
+  @Test public void theCanvasForAFrameKeepsTheFramesOwnPixels() {
+    int[] portrait = FrameFit.canvasForFrame(1280, 720, 0, PORTRAIT);
+    System.out.println("MOOCUTFIT box 1280x720 on 9:16 = " + portrait[0] + "x" + portrait[1]);
+    assertEquals("the frame's own height is kept", 720, portrait[1]);
+    assertTrue("the box is narrower than the frame: " + portrait[0] + " of 1280", portrait[0] < 1280);
+    int[] turned = FrameFit.canvasForFrame(1280, 720, 90, 0f);
+    assertEquals("a quarter turn makes the box portrait", 720, turned[0]);
+    assertEquals("and keeps the frame's long side", 1280, turned[1]);
+    int[] own = FrameFit.canvasForFrame(1280, 720, 0, 0f);
+    assertEquals("the aspect left alone is the frame's own", 1280, own[0]);
+    assertEquals(720, own[1]);
+  }
+
   /** Cropping keeps the whole canvas and cuts the frame down to what covers it: no bars, and the share of
    *  the frame that stays is the canvas aspect over the frame aspect. */
   @Test public void croppingKeepsTheCanvasAndCutsTheFrame() {
