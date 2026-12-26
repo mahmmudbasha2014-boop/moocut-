@@ -23,9 +23,12 @@ final class MaskGeometry {
       return dx * dx + dy * dy <= r * r;
     }
     if (kind == 2) {
+      /* Each edge is scaled about the frame's middle: middle + (edge - middle) * scale. The middle was
+         added twice here, so at scale 1 the top edge sat at 201.6 on a 640x360 frame instead of 21.6 and
+         the rounded rectangle showed only its bottom half (unit run 51912992213, 153 tests 2 failed). */
       float inset = m * 0.06f;
-      float left = cx + (-w / 2f + inset - cx) * s + cx, right = cx + (w / 2f - inset - cx) * s + cx;
-      float top = cy + (inset + (h - m) / 2f - cy) * s + cy, bottom = cy + (h - inset - (h - m) / 2f - cy) * s + cy;
+      float left = cx + (inset - cx) * s, right = cx + (w - inset - cx) * s;
+      float top = cy + (inset + (h - m) / 2f - cy) * s, bottom = cy + (h - inset - (h - m) / 2f - cy) * s;
       float r = m * 0.14f * s;
       if (x < left || x > right || y < top || y > bottom) return false;
       float qx = Math.max(left + r - x, Math.max(0, x - (right - r)));
