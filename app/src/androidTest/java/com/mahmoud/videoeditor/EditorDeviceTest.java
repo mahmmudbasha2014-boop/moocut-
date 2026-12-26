@@ -2590,6 +2590,44 @@ public class EditorDeviceTest {
   Assert.assertTrue("only "+found+" of the "+expected.length+" words in the Arabic sentence came back; missing: "+missing+" (heard: "+heard.trim()+")",found>=2);
  }
 
+ /** The mask must be visible before the export, not only in the file. The preview frame and a frame of the
+  *  exported file are the same moment measured the same way: the share that is black, and the average
+  *  brightness difference between the two. A preview that hides the mask shows the whole picture and the
+  *  numbers disagree; a preview that draws its own shape disagrees on the edges. */
+ @Test public void previewShowsTheMaskLikeTheFile() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(app.getCacheDir(),"maskpreview.mp4");out.delete();
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   waitForClip(s);
+   s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
+   s.onActivity((MainActivity a)->a.showStillForTest(1000));
+   Thread.sleep(1500);
+   final Bitmap[] shot={null};s.onActivity((MainActivity a)->{shot[0]=a.previewBitmapForTest();});
+   Assert.assertNotNull("the preview has no still frame",shot[0]);
+   final Bitmap previewBmp=shot[0].copy(Bitmap.Config.ARGB_8888,false);
+   final int pw=previewBmp.getWidth(),ph=previewBmp.getHeight();
+   double preview=blackShare(previewBmp);
+   saveExport(s,out);
+   MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
+   Bitmap f=r.getFrameAtTime(1000000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();
+   Assert.assertNotNull("no frame in the exported file",f);
+   double file=blackShare(f);
+   Bitmap same=Bitmap.createScaledBitmap(f,pw,ph,true);f.recycle();
+   double diff=meanLumaDiff(same,previewBmp,pw,ph);same.recycle();previewBmp.recycle();
+   android.util.Log.i("MOOCUTMEASURE","mask preview: preview_black="+preview+" file_black="+file+" mean_diff="+diff);
+   // A circle mask leaves most of the frame black in both. Measured below is filled in from the run, not guessed.
+   Assert.assertTrue("the preview does not show the mask: "+preview+" black against "+file+" in the file",
+     Math.abs(preview-file)<=0.10);
+   Assert.assertTrue("the preview and the file differ by "+diff+" levels on average",diff<=30);
+  }
+ }
+
  @Test public void timelineShowsPlayheadTime() throws Exception {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
