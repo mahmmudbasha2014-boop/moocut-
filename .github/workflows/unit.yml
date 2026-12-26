@@ -19,6 +19,16 @@ jobs:
             echo "attempt $attempt failed"; sleep $((attempt * 30))
           done
           echo "host tests failed"; exit 1
+      - name: How many tests ran
+        if: always()
+        run: |
+          f=app/build/reports/tests/testDebugUnitTest/index.html
+          if [ -f "$f" ]; then
+            n=$(grep -o -E '<div class="counter">[0-9]+</div>' "$f" | head -3 | grep -o -E '[0-9]+' | paste -sd/ -)
+            echo "host tests (tests/failures/ignored): $n"
+          else
+            echo "host tests: no report, so no number — this run proves nothing"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
