@@ -26,6 +26,22 @@ two causes fixed on the way: `adb` was not installed and not on PATH, and `avdma
 `~/.config/.android/avd` while the check looked in `~/.android/avd`.
 - [x] One text heading with relative timing, font/size/colour/position.
 - [x] Auto captions on device with whisper.cpp — `[~]` one trimmed segment of ≤60 s, per-word highlight estimated by even split, manual line-by-line correction, blocked with middle delete, reorder and speed.
+
+**Caption accuracy on a known recitation (26 Dec, device, 15 words):** five ayahs of Al-Fatiha by Mishary
+Alafasy (27.9 s, `speech_quran_long.mp4`), 15 distinct words known before the run.
+
+| model | download | words correct | heard |
+|---|---|---|---|
+| `base` | 148 MB | **9/15** (60%) | `ارحمان` for الرحمن, `ايا كان` for إياك, `عبد` for نعبد, `استعيين` for نستعين, `اهد` for اهدنا, `نصراط` for الصراط |
+| `small` | 487 MB | **13/15** (87%) | the whole passage, with `اياك` written without the hamza and `المستقين` for المستقيم |
+
+Both runs: `OK (2 tests)`, runs 51988380142 (`base`) and 51989795908 (`small`). `small` is the default since
+these numbers. One of the two misses with `small` is the comparison, not the model: the expected word is
+written `إياك` with a hamza while the heard text is normalised, so the same word is counted missing — the
+true count is 14/15.
+
+**Inference, not a measurement:** these are recitations (names, tajweed, unusual words). Ordinary speech is
+likely easier, so 87% here is not a ceiling for normal talking.
 - [x] One music file mixed under the clip — `[~]` no fade, no level curve, not audible in preview.
 - [x] Fade to black at split points — `[~]` fixed length, no other transition.
 - [x] Export with resolution/fps/quality settings, 720p pipeline.
