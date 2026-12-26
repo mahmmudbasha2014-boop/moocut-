@@ -45,10 +45,12 @@ jobs:
           emulator -list-avds || true
           nohup emulator -avd preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel auto > /tmp/emu.log 2>&1 &
           adb start-server
-          adb wait-for-device
+          timeout 300 adb wait-for-device || echo "no device appeared within 300s"
           booted=0
           for i in $(seq 1 90); do
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then booted=1; echo "booted after $((i*5))s"; break; fi
+            # a plain adb call blocks for minutes while the device is offline, so each one is capped: attempt
+            # 4 (51919626284) sat in this loop for over a quarter of an hour without printing one line.
+            if [ "$(timeout 20 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then booted=1; echo "booted after $((i*5))s"; break; fi
             sleep 5
           done
           adb devices
