@@ -2593,6 +2593,13 @@ public class EditorDeviceTest {
  /** Caption accuracy on a recitation whose words are known before the run: five ayahs of Al-Fatiha by Mishary
   *  Alafasy (27.9 s, committed as a 367 KB asset), 15 distinct words. The first fixture was one ayah of four
   *  words, which cannot answer "how many out of ten", so this one can. Logs words=N/15 and the heard text. */
+ /** The same reduction the heard text gets, so a word and its own spelling compare equal. */
+ private static String normWord(String w){
+  return w.replaceAll("[\\u064B-\\u0652\\u0640]","")
+      .replace('أ','ا').replace('إ','ا').replace('آ','ا').replace('ٱ','ا')
+      .toLowerCase(java.util.Locale.ROOT);
+ }
+
  @Test public void captionAccuracyOnKnownRecitation() throws Exception {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File in=stage("speech_quran_long.mp4");
@@ -2626,7 +2633,9 @@ public class EditorDeviceTest {
       .toLowerCase(java.util.Locale.ROOT);
   String[] expected={"الحمد","لله","رب","العالمين","الرحمن","الرحيم","مالك","يوم","الدين","إياك","نعبد","نستعين","اهدنا","الصراط","المستقيم"};
   int found=0;StringBuilder missing=new StringBuilder();
-  for(String w:expected){if(heard.contains(w))found++;else missing.append(w).append(' ');}
+  // The expected word is normalised exactly like the heard text. Without this, «إياك» with a hamza was counted
+  // missing against a heard «اياك» and the score came out lower than the truth (13/15 in run 51989795908).
+  for(String w:expected){if(heard.contains(normWord(w)))found++;else missing.append(w).append(' ');}
   android.util.Log.i("MOOCUTMEASURE","known recitation: heard \""+heard.trim()+"\"");
   android.util.Log.i("MOOCUTMEASURE","known recitation words="+found+"/"+expected.length+" missing="+missing.toString().trim());
   // the count is the deliverable; the assert only fails when the run heard almost nothing at all
