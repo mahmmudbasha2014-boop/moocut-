@@ -16,17 +16,28 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew -Pci assembleDebug assembleDebugAndroidTest --no-daemon
-      - name: Start the AVD by hand
+      - name: Licences, image, AVD — each one checked on disk
         run: |
           set -x
           export PATH="${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator:${ANDROID_HOME}/cmdline-tools/latest/bin:${PATH}"
-          ls -l /dev/kvm || echo "no /dev/kvm on this runner"
-          sdkmanager --install "platform-tools" "emulator" "system-images;android-33;google_apis;x86_64" > /tmp/sdk.log 2>&1 || tail -30 /tmp/sdk.log
-          adb version || { tail -30 /tmp/sdk.log; exit 1; }
-          echo "no" | avdmanager create avd -n preview -k "system-images;android-33;google_apis;x86_64" -d pixel_5 --force
-          accel="-accel auto"; [ -e /dev/kvm ] || accel="-accel off"
-          nohup emulator -avd preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect $accel > /tmp/emu.log 2>&1 &
+          ls -l /dev/kvm
+          # 1. licences: the evidence is the licence file, not the exit code.
+          ( yes | sdkmanager --licenses > /tmp/lic.log 2>&1 ) || true
+          ls -l "${ANDROID_HOME}/licenses/" || { tail -30 /tmp/lic.log; echo "no licence files were written"; exit 1; }
+          # 2. the image: the evidence is its directory on disk.
+          sdkmanager --install "platform-tools" "emulator" "system-images;android-33;google_apis;x86_64" > /tmp/sdk.log 2>&1 || true
+          ls -d "${ANDROID_HOME}/system-images/android-33/google_apis/x86_64" || { tail -40 /tmp/sdk.log; echo "the system image is not on disk"; exit 1; }
+          adb version
+          # 3. the AVD: the evidence is preview.ini.
+          echo no | avdmanager create avd -n preview -k "system-images;android-33;google_apis;x86_64" -d pixel_5 --force
+          ls -l "${HOME}/.android/avd/preview.ini" || { avdmanager list avd; echo "the AVD was not created"; exit 1; }
+      - name: Start the emulator and wait for a booted device
+        run: |
+          set -x
+          export PATH="${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator:${PATH}"
+          nohup emulator -avd preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel auto > /tmp/emu.log 2>&1 &
           adb start-server
+          adb wait-for-device
           booted=0
           for i in $(seq 1 90); do
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then booted=1; echo "booted after $((i*5))s"; break; fi
@@ -34,7 +45,7 @@ jobs:
           done
           adb devices
           echo "boot_completed=$booted"
-          if [ "$booted" != "1" ]; then tail -60 /tmp/emu.log; echo "the emulator never booted"; exit 1; fi
+          if [ "$booted" != "1" ]; then tail -60 /tmp/emu.log; echo "the device never finished booting"; exit 1; fi
       - name: Run the preview test
         run: |
           export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
