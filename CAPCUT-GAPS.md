@@ -33,12 +33,11 @@ Alafasy (27.9 s, `speech_quran_long.mp4`), 15 distinct words known before the ru
 | model | download | words correct | heard |
 |---|---|---|---|
 | `base` | 148 MB | **9/15** (60%) | `ارحمان` for الرحمن, `ايا كان` for إياك, `عبد` for نعبد, `استعيين` for نستعين, `اهد` for اهدنا, `نصراط` for الصراط |
-| `small` | 487 MB | **13/15** (87%) | the whole passage, with `اياك` written without the hamza and `المستقين` for المستقيم |
+| `small` | 487 MB | **14/15** (93%) | the whole passage; the only miss is `المستقين` for المستقيم |
 
-Both runs: `OK (2 tests)`, runs 51988380142 (`base`) and 51989795908 (`small`). `small` is the default since
-these numbers. One of the two misses with `small` is the comparison, not the model: the expected word is
-written `إياك` with a hamza while the heard text is normalised, so the same word is counted missing — the
-true count is 14/15.
+Both runs: `OK (2 tests)`, runs 51988380142 (`base`) and 51991872489 (`small`, after the comparison was
+fixed in bbd2a40). The first `small` run read 13/15 because the expected word `إياك` carried a hamza while the
+heard text was normalised; both sides are reduced the same way now, so the number is 14/15.
 
 **Inference, not a measurement:** these are recitations (names, tajweed, unusual words). Ordinary speech is
 likely easier, so 87% here is not a ceiling for normal talking.
