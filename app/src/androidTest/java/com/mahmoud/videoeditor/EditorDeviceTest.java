@@ -2590,6 +2590,49 @@ public class EditorDeviceTest {
   Assert.assertTrue("only "+found+" of the "+expected.length+" words in the Arabic sentence came back; missing: "+missing+" (heard: "+heard.trim()+")",found>=2);
  }
 
+ /** Caption accuracy on a recitation whose words are known before the run: five ayahs of Al-Fatiha by Mishary
+  *  Alafasy (27.9 s, committed as a 367 KB asset), 15 distinct words. The first fixture was one ayah of four
+  *  words, which cannot answer "how many out of ten", so this one can. Logs words=N/15 and the heard text. */
+ @Test public void captionAccuracyOnKnownRecitation() throws Exception {
+  android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File in=stage("speech_quran_long.mp4");
+  final Uri known=Uri.fromFile(in);
+  final java.util.List<String>[] got=new java.util.List[]{null};
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   if(!ModelStore.ready(app.getFilesDir())){
+    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
+    long dl=System.currentTimeMillis()+600000;
+    while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir()))Thread.sleep(2000);
+   }
+   Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir()));
+   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(known));});
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"١) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
+   long deadline=System.currentTimeMillis()+420000;
+   while(System.currentTimeMillis()<deadline&&got[0]==null){
+    Thread.sleep(2000);
+    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);java.util.List<CaptionOverlay.Cue> l=(java.util.List<CaptionOverlay.Cue>)cf.get(a);if(!l.isEmpty()){java.util.List<String> t=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:l)t.add(c.startMs+"-"+c.endMs+"|"+c.text);got[0]=t;}}catch(Exception e){throw new RuntimeException(e);}});
+   }
+  }
+  Assert.assertNotNull("the recogniser produced no cue from the recitation",got[0]);
+  StringBuilder all=new StringBuilder();
+  for(String t:got[0])all.append(t.split("\\|")[1]).append(' ');
+  String heard=all.toString().replaceAll("[\\u064B-\\u0652\\u0640]","")
+      .replace('أ','ا').replace('إ','ا').replace('آ','ا').replace('ٱ','ا')
+      .toLowerCase(java.util.Locale.ROOT);
+  String[] expected={"الحمد","لله","رب","العالمين","الرحمن","الرحيم","مالك","يوم","الدين","إياك","نعبد","نستعين","اهدنا","الصراط","المستقيم"};
+  int found=0;StringBuilder missing=new StringBuilder();
+  for(String w:expected){if(heard.contains(w))found++;else missing.append(w).append(' ');}
+  android.util.Log.i("MOOCUTMEASURE","known recitation: heard \""+heard.trim()+"\"");
+  android.util.Log.i("MOOCUTMEASURE","known recitation words="+found+"/"+expected.length+" missing="+missing.toString().trim());
+  // the count is the deliverable; the assert only fails when the run heard almost nothing at all
+  Assert.assertTrue("only "+found+" of "+expected.length+" words came back; missing: "+missing,found>=5);
+ }
+
  /** The mask must be visible before the export, not only in the file. The preview frame and a frame of the
   *  exported file are the same moment measured the same way: the share that is black, and the average
   *  brightness difference between the two. A preview that hides the mask shows the whole picture and the
