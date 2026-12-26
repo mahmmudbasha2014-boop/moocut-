@@ -69,6 +69,14 @@ jobs:
             -e class 'com.mahmoud.videoeditor.EditorDeviceTest#thePreviewShowsTheAspectAndTheTurnTheFileGets,com.mahmoud.videoeditor.EditorDeviceTest#captionAccuracyOnKnownRecitation' \
             com.mahmoud.videoeditor.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.txt
           grep -q "OK (" /tmp/instrument.txt
+      - name: The measurements the tests logged
+        if: always()
+        run: |
+          export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
+          adb logcat -d -s MOOCUTMEASURE:V > /tmp/measure.txt || true
+          grep -E 'MOOCUTMEASURE' /tmp/measure.txt || echo "no MOOCUTMEASURE lines in logcat"
+          mkdir -p frames
+          cp /tmp/measure.txt frames/measure.txt || true
       - name: Pull the frames the test wrote
         if: always()
         run: |
