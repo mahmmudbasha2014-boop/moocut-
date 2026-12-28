@@ -97,6 +97,57 @@ public class PreviewDeviceTest {
     }
   }
 
+
+  /** The user's own path: drag the head along the trim bar and see whether the picture and the clock follow. */
+  @Test public void draggingTheTrimBarMovesTheFrameAndTheClock() throws Exception {
+    final File clip = stage("clip30.mp4");
+    try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+      Thread.sleep(1500);
+      s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
+          new Intent().setData(Uri.fromFile(clip))));
+      Thread.sleep(6000);
+
+      final int[] barBox = new int[4];
+      final String[] clockBefore = new String[1];
+      s.onActivity(a -> {
+        int[] loc = new int[2];
+        a.bar.getLocationOnScreen(loc);
+        barBox[0] = loc[0];
+        barBox[1] = loc[1];
+        barBox[2] = a.bar.getWidth();
+        barBox[3] = a.bar.getHeight();
+        clockBefore[0] = a.timecode.getText().toString();
+      });
+      log("trim bar at " + barBox[0] + "," + barBox[1] + " size " + barBox[2] + "x" + barBox[3]
+          + " clock before=" + clockBefore[0]);
+      shot("scrub_before.png");
+
+      // drag the head from a quarter of the bar to three quarters, the way a thumb would
+      int y = barBox[1] + barBox[3] / 2;
+      int x1 = barBox[0] + barBox[2] / 4;
+      int x2 = barBox[0] + barBox[2] * 3 / 4;
+      log("swipe " + x1 + "," + y + " -> " + x2 + "," + y);
+      exec("input swipe " + x1 + " " + y + " " + x2 + " " + y + " 400");
+      Thread.sleep(4000);
+
+      final String[] clockAfter = new String[1];
+      final int[] pos = new int[1];
+      s.onActivity(a -> { clockAfter[0] = a.timecode.getText().toString(); pos[0] = a.video.getCurrentPosition(); });
+      log("after the drag: clock=" + clockAfter[0] + " player position=" + pos[0]);
+      shot("scrub_after.png");
+
+      Assert.assertNotEquals("the clock did not move after the drag", clockBefore[0], clockAfter[0]);
+      Assert.assertTrue("the player did not follow the drag: " + pos[0], pos[0] > 15000);
+    }
+  }
+
+  private void exec(String shell) throws Exception {
+    try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(shell))) {
+      while (in.read() >= 0) { }
+    }
+  }
+
   @Test public void theLivePreviewPlaysPausesAndSeeks() throws Exception {
     final File clip = stage("clip30.mp4");
     log("clip " + clip.getName() + " " + clip.length() + " bytes");
