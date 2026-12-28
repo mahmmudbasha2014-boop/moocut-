@@ -22,6 +22,10 @@ public class TrimBar extends View {
  private final Rect dst=new Rect(); private final RectF rf=new RectF();
  private String selCache=""; private long selA=-1,selB=-1;
  public void setScrubListener(Scrub s){scrub=s;}
+ /** Called once when the finger lifts after a scrub, so the exact frame can be fetched without slowing the drag. */
+ public interface ScrubEnd{void onScrubEnd(long ms);}
+ private ScrubEnd scrubEnd;
+ public void setScrubEndListener(ScrubEnd s){scrubEnd=s;}
  public void setThumbs(Bitmap[] t){thumbs=t;baseDirty=true;invalidate();}
  public TrimBar(Context c){super(c);}
  public void setListener(Listener l){listener=l;}
@@ -362,7 +366,7 @@ public class TrimBar extends View {
       if(titleMover!=null)titleMover.onTitleMoved(titleA);return true;}
     if(auDrag){auDrag=false;if(audioMover!=null)audioMover.onAudioMoved(audioStartMs);return true;}
     if(laneDrag>=0){int li=laneDrag;laneDrag=-1;if(laneMover!=null)laneMover.onLaneMoved(li,lanes.get(li).startMs);return true;}
-    if(scrubbing){scrubbing=false;return true;}
+    if(scrubbing){scrubbing=false;if(scrubEnd!=null)scrubEnd.onScrubEnd(playMs);return true;}
     boolean s=dragging==1;boolean was=dragging!=0;dragging=0;if(was&&listener!=null)listener.onChanged(startMs,endMs,s,true);return was;}
   }
   return false;

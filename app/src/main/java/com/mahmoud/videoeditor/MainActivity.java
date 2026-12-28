@@ -140,7 +140,10 @@ public class MainActivity extends Activity {
    return out;
   }catch(Throwable t){return src;}
  }
- private void showFrame(long ms){final Uri u=source;if(u==null)return;final boolean keyOn=chromaOnNow();final float[] keyCol=chromaKeyNow();final float keyTol=chromaToleranceNow();final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>1280){b=android.graphics.Bitmap.createScaledBitmap(b,1280,Math.max(1,b.getHeight()*1280/b.getWidth()),true);}if(b!=null&&keyOn)b=ChromaKeyCpu.apply(b,keyCol,keyTol);
+ /** The still during a drag: the nearest keyframe, because decoding an exact frame on every move is what makes
+  *  scrubbing stutter. The exact frame is fetched once, when the finger lifts. */
+ private void showFrame(long ms){showFrame(ms,false);}
+ private void showFrame(long ms,final boolean exact){android.util.Log.i("MOOCUTMEASURE","PREVIEW frame at "+ms+" ms exact="+exact);final Uri u=source;if(u==null)return;final boolean keyOn=chromaOnNow();final float[] keyCol=chromaKeyNow();final float keyTol=chromaToleranceNow();final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,exact?MediaMetadataRetriever.OPTION_CLOSEST:MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,exact?MediaMetadataRetriever.OPTION_CLOSEST_SYNC:MediaMetadataRetriever.OPTION_CLOSEST);if(b==null)b=frameRet.getFrameAtTime();if(b!=null&&b.getWidth()>1280){b=android.graphics.Bitmap.createScaledBitmap(b,1280,Math.max(1,b.getHeight()*1280/b.getWidth()),true);}if(b!=null&&keyOn)b=ChromaKeyCpu.apply(b,keyCol,keyTol);
     // The mask is drawn by the same renderer the export uses, at the still frame's own size: a preview that
     // is built by a second implementation of the shape is a preview that can disagree with the file.
     if(b!=null)b=fitToCanvas(b);
@@ -1000,6 +1003,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   cancel.setOnClickListener(v->cancelExport());setReady(false);
  showPanel(0);
   status.setText("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.");
+  /* The moment the finger lifts the still must match the clock: during the drag the picture is the nearest
+   keyframe, which on a long GOP sat 3 s behind the clock (00:23 on screen with the frame's own 20). */
+  bar.setScrubEndListener(ms->{if(source==null||exporting)return;showFrame(ms,true);});
   bar.setScrubListener(ms->{android.util.Log.i("MOOCUTMEASURE","PREVIEW scrub ms="+ms);lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
   bar.setListener((s0,e0,movedStart,fin)->{
    // the two time fields are only written when the drag ends: writing them on every move fired

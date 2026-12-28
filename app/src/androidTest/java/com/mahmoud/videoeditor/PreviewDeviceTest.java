@@ -166,8 +166,17 @@ public class PreviewDeviceTest {
       log("the drag left the playhead at " + lastScrub + " ms");
       shot("scrub_after.png");
 
+      Thread.sleep(2500);
+      String exacts = execCapture("logcat -d -s MOOCUTMEASURE:V | grep 'exact=true' | tail -1");
+      log("last exact frame line: " + exacts.trim());
+      int ea = exacts.indexOf("at ");
+      long exactMs = ea < 0 ? -1 : Long.parseLong(exacts.substring(ea + 3).trim().split("\\s+")[0]);
+      log("the exact frame was fetched for " + exactMs + " ms");
+      shot("scrub_settled.png");
+
       Assert.assertTrue("no scrub reached the app", lastScrub >= 0);
       Assert.assertTrue("the playhead did not follow the drag: " + lastScrub, lastScrub > 15000);
+      Assert.assertTrue("the drag ended without an exact frame: " + exactMs, exactMs > 15000);
     }
   }
 
