@@ -138,9 +138,20 @@ public class PreviewDeviceTest {
       log("up sent after " + (System.currentTimeMillis() - t0) + " ms");
       Thread.sleep(3000);
 
+      // read with a bound: run 52286973946 sent the gesture in 295 ms and then blocked inside onActivity for
+      // the rest of the 600 s cap, so a hung main thread must show up as a line, not as a dead job.
       final String[] clockAfter = new String[1];
       final int[] pos = new int[1];
-      s.onActivity(a -> { clockAfter[0] = a.timecode.getText().toString(); pos[0] = a.video.getCurrentPosition(); });
+      final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+      log("about to read the clock and the position");
+      new Thread(() -> {
+        try { s.onActivity(a -> { clockAfter[0] = a.timecode.getText().toString(); pos[0] = a.video.getCurrentPosition(); }); }
+        catch (Throwable t) { log("the read threw " + t); }
+        latch.countDown();
+      }, "read-after-drag").start();
+      boolean answered = latch.await(30, java.util.concurrent.TimeUnit.SECONDS);
+      log("main thread answered=" + answered + " clock=" + clockAfter[0] + " player position=" + pos[0]);
+      if (!answered) { shot("scrub_after.png"); Assert.fail("the main thread did not answer within 30 s after the drag"); }
       log("after the drag: clock=" + clockAfter[0] + " player position=" + pos[0]);
       shot("scrub_after.png");
 

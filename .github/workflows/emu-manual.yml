@@ -87,6 +87,8 @@ jobs:
           rc=$?
           echo "instrument exit=$rc"
           adb logcat -d -s MOOCUTMEASURE:V | grep PREVIEW | tee -a /tmp/instrument.txt || true
+          # a hung main thread shows up as an ANR or a slow dispatch, not as a test line
+          adb logcat -d | grep -E 'ANR in|Reason: |Slow (dispatch|operation)|Input dispatching timed out' | tail -20 || true
           adb exec-out screencap -p > /tmp/after-test.png || true
           [ "$rc" = "0" ] && grep -q "OK (" /tmp/instrument.txt
       - name: The measurements the tests logged
