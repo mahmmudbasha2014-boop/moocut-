@@ -50,6 +50,14 @@ public class MainActivity extends Activity {
  ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private Spinner asrLangSpin,asrQualitySpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private int fitPos=0; private Spinner fitSpin; private int transitionPos=0; private int transitionMs=500; private Spinner transitionSpin; private TextView transitionLabel; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
  private static final char[] AR_DIGITS={'\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'};
  static String arDigits(String s){if(s==null)return null;StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c>='0'&&c<='9')b.append(AR_DIGITS[c-'0']);else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
+ /** The clock, and how much of the clip is selected. The denominator is the whole clip, which a reader can
+  *  take for the length of what will be saved; the selection is the number that decides the file's length. */
+ private String clockLine(long pos){
+  String line=clock(pos)+" / "+clock(duration);
+  long sel=bar==null?0:Math.max(0,bar.endMs()-bar.startMs());
+  if(duration>0&&sel>0&&sel<duration-100)line+=" (مختار "+arDigits(String.format(Locale.US,"%.1f",sel/1000.0))+" ث)";
+  return line;
+ }
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
  private String clockMs(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d.%03d",s/60,s%60,ms%1000);}
  private void loadStrip(final Uri u,final long dur){final int n=10;new Thread(()->{MediaMetadataRetriever r=new MediaMetadataRetriever();android.graphics.Bitmap[] t=new android.graphics.Bitmap[n];try{r.setDataSource(this,u);for(int i=0;i<n;i++){if(isDestroyed()||source!=u)return;android.graphics.Bitmap f=r.getFrameAtTime(dur*1000L*i/n,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(f!=null){int h=120,w=Math.max(1,f.getWidth()*h/Math.max(1,f.getHeight()));t[i]=android.graphics.Bitmap.createScaledBitmap(f,w,h,true);}}}catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}runOnUiThread(()->{if(!isDestroyed()&&source==u)bar.setThumbs(t);});},"strip").start();}
@@ -379,7 +387,7 @@ public class MainActivity extends Activity {
   video.onPrepared=()->{video.setVolume(previewVol(c.vol));};
   video.setVideoURI(c.uri);
   thumb.setVisibility(View.VISIBLE);thumb.setImageDrawable(null);showFrame(c.inMs);loadStrip(c.uri,duration);
-  timecode.setText(clock(0)+" / "+clock(duration));
+  timecode.setText(clockLine(0));
   refreshSegment();updateTrimInfo();updateTitleSpan();resetHistory();discardOutput();setReady(true);
   updateClipInfo();renderClipsPanel();syncClipVol();
  }
@@ -1013,14 +1021,14 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      (run 52313765583: "frame at 23869 ms exact=true" logged, no "decoded ... exact=true"). Cancelling the
      pending one is what lets the exact frame win. */
   bar.setScrubEndListener(ms->{lastExactMs=ms;pendingThumbMs=-1;if(source==null||exporting)return;showFrame(ms,true);});
-  bar.setScrubListener(ms->{android.util.Log.i("MOOCUTMEASURE","PREVIEW scrub ms="+ms);lastScrubMs=ms;lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
+  bar.setScrubListener(ms->{android.util.Log.i("MOOCUTMEASURE","PREVIEW scrub ms="+ms);lastScrubMs=ms;lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clockLine(ms));});
   bar.setListener((s0,e0,movedStart,fin)->{
    // the two time fields are only written when the drag ends: writing them on every move fired
    // several text watchers per frame, each one parsing the range again
    if(fin){syncing=true;start.setText(seconds(s0));end.setText(seconds(e0));syncing=false;}
    if(trimInfo!=null)trimInfo.setText("الجزء المختار: من "+seconds(s0)+" إلى "+seconds(e0)+" ثانية ("+seconds(e0-s0)+" ثانية)");
    seekPreviewThrottled(movedStart?s0:Math.max(s0,e0-300));bar.setPlayhead(movedStart?s0:e0);
-   if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));timecode.setText(clock(movedStart?s0:e0)+" / "+clock(duration));}
+   if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));timecode.setText(clockLine(movedStart?s0:e0));}
    if(fin)commitTrim();});
   Button notices=button("الخطوط والمكتبات وتراخيصها",box);notices.setOnClickListener(v->showLicenses());
   android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){if(!exporting&&!saving)discardOutput();}public void afterTextChanged(android.text.Editable e){}};
