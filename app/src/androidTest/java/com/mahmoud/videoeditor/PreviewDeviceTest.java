@@ -294,7 +294,10 @@ public class PreviewDeviceTest {
 
       // grab the end handle near the right edge and pull it back to about 60% of the strip
       int y = box[1] + box[3] / 2;
-      int from = box[0] + box[2] - 12;
+      /* 45 px inside the right edge, not 12: a touch that close to the edge is the system back gesture, and
+         run 52346450077 dragged the handle and left the app in the same gesture - the screenshot came back as
+         the launcher while the assertion still passed. The handle is still within its 24 dp touch radius. */
+      int from = box[0] + box[2] - 45;
       int to = box[0] + (int) (box[2] * 0.60f);
       log("trim gesture " + from + "," + y + " -> " + to + "," + y);
       exec("input motionevent DOWN " + from + " " + y);
@@ -304,7 +307,11 @@ public class PreviewDeviceTest {
 
       String after = MainActivity.lastClockLine;
       log("clip line after the trim: " + after);
+      String top = execCapture("dumpsys activity top");
+      boolean inApp = top.contains("com.mahmoud.videoeditor");
+      log("the app is in front after the gesture: " + inApp);
       shot("trim_after.png");
+      Assert.assertTrue("the app left the foreground during the gesture, so the screenshot is not of the editor", inApp);
 
       Assert.assertTrue("the trim did not shorten the selection: " + after, after.contains("مختار"));
       Assert.assertNotEquals("the line did not change after the trim", before[0], after);
