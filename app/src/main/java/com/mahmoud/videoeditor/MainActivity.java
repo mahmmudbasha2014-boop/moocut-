@@ -1008,7 +1008,11 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   status.setText("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.");
   /* The moment the finger lifts the still must match the clock: during the drag the picture is the nearest
    keyframe, which on a long GOP sat 3 s behind the clock (00:23 on screen with the frame's own 20). */
-  bar.setScrubEndListener(ms->{lastExactMs=ms;if(source==null||exporting)return;showFrame(ms,true);});
+  /* The throttled still scheduled during the drag fires after the finger is up and takes the sequence number,
+     so the exact frame queued before it was dropped by the seq guard and the keyframe stayed on screen
+     (run 52313765583: "frame at 23869 ms exact=true" logged, no "decoded ... exact=true"). Cancelling the
+     pending one is what lets the exact frame win. */
+  bar.setScrubEndListener(ms->{lastExactMs=ms;pendingThumbMs=-1;if(source==null||exporting)return;showFrame(ms,true);});
   bar.setScrubListener(ms->{android.util.Log.i("MOOCUTMEASURE","PREVIEW scrub ms="+ms);lastScrubMs=ms;lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
   bar.setListener((s0,e0,movedStart,fin)->{
    // the two time fields are only written when the drag ends: writing them on every move fired
