@@ -81,6 +81,22 @@ public class PreviewDeviceTest {
     return null;
   }
 
+
+  /** Longest the main thread went without running a posted runnable, in ms. A stall is the UI freezing. */
+  private static final class Stall implements Runnable {
+    volatile long worst = 0;
+    volatile boolean run = true;
+    private long last = android.os.SystemClock.uptimeMillis();
+
+    @Override public void run() {
+      long now = android.os.SystemClock.uptimeMillis();
+      long gap = now - last;
+      if (gap > worst) worst = gap;
+      last = now;
+      if (run) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this, 50);
+    }
+  }
+
   @Test public void theLivePreviewPlaysPausesAndSeeks() throws Exception {
     final File clip = stage("clip30.mp4");
     log("clip " + clip.getName() + " " + clip.length() + " bytes");
@@ -135,11 +151,16 @@ public class PreviewDeviceTest {
       Assert.assertFalse("the preview kept playing after pause", stillPlaying[0]);
       Assert.assertTrue("the position moved while paused: " + p3[0] + " -> " + p4[0], Math.abs(p4[0] - p3[0]) < 250);
 
-      // 3. seek far away, then play again, so the second shot is the player showing a different frame
+      // 3. seek far away. A probe posted to the main looper every 50ms records the longest gap, so a frozen
+      //    UI is a number here instead of a guess.
+      final Stall probe = new Stall();
+      new android.os.Handler(android.os.Looper.getMainLooper()).post(probe);
       s.onActivity(a -> a.video.seekTo(20000));
       Thread.sleep(1500);
       final int[] p5 = {0};
       s.onActivity(a -> p5[0] = a.video.getCurrentPosition());
+      probe.run = false;
+      log("main-thread worst gap around the seek: " + probe.worst + " ms");
       log("after seeking to 20000 the position is " + p5[0]);
       Assert.assertTrue("the seek did not land near 20000: " + p5[0], Math.abs(p5[0] - 20000) < 1500);
       // The picture at the seeked position, through the app's own frame path. No second click of the play
