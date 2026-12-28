@@ -18,3 +18,19 @@ jobs:
           # testDebugUnitTest had failed with one broken assertion
           set -o pipefail
           ./gradlew -Pci assembleDebug testDebugUnitTest --no-daemon 2>&1 | tail -80
+      - name: How many tests ran
+        if: always()
+        run: |
+          # Gradle only prints a count when something fails, and a green run that cannot say how many tests it
+          # ran is not proof that the tests ran at all.
+          python3 - <<'PY'
+          import glob, re
+          t = f = e = s = 0
+          for path in glob.glob('app/build/test-results/**/*.xml', recursive=True):
+              head = open(path, encoding='utf-8', errors='replace').read(2000)
+              m = re.search(r'tests="(\d+)".*?skipped="(\d+)".*?failures="(\d+)".*?errors="(\d+)"', head, re.S)
+              if m:
+                  t += int(m.group(1)); s += int(m.group(2)); f += int(m.group(3)); e += int(m.group(4))
+          print(f"unit tests: {t} run, {f} failed, {e} errors, {s} skipped")
+          raise SystemExit(1 if (f or e or t == 0) else 0)
+          PY
