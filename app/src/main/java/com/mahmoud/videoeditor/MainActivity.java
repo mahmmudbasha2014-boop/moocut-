@@ -1031,7 +1031,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    if(fin){syncing=true;start.setText(seconds(s0));end.setText(seconds(e0));syncing=false;}
    if(trimInfo!=null)trimInfo.setText("الجزء المختار: من "+seconds(s0)+" إلى "+seconds(e0)+" ثانية ("+seconds(e0-s0)+" ثانية)");
    seekPreviewThrottled(movedStart?s0:Math.max(s0,e0-300));bar.setPlayhead(movedStart?s0:e0);
-   if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));timecode.setText(clockLine(movedStart?s0:e0));}
+   /* While a handle is being dragged the clock has to show the handle's own time, and the moment the finger
+      lifts it goes back to the playhead's. Both numbers come from one place now: the drag used to leave the
+      clock on a value that disagreed with the handle it had just placed (00:17 against 18.0 s). */
+   if(!fin)lastHeadMs=movedStart?s0:e0;
+   if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));}
+   timecode.setText(clockLine(fin?lastHeadMs:(movedStart?s0:e0)));
    if(fin)commitTrim();});
   Button notices=button("الخطوط والمكتبات وتراخيصها",box);notices.setOnClickListener(v->showLicenses());
   android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){if(!exporting&&!saving)discardOutput();}public void afterTextChanged(android.text.Editable e){}};

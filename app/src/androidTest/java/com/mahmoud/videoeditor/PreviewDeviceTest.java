@@ -188,6 +188,29 @@ public class PreviewDeviceTest {
     return bos.toString("UTF-8");
   }
 
+  private static String ascii(String s) {
+    StringBuilder b = new StringBuilder();
+    for (char c : s.toCharArray()) {
+      if (c >= '٠' && c <= '٩') b.append((char) ('0' + (c - '٠')));
+      else b.append(c);
+    }
+    return b.toString();
+  }
+
+  /** The mm:ss at the start of the clock line, in seconds. */
+  private static long secondsOf(String line) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{2}):(\\d{2})").matcher(ascii(line));
+    if (!m.find()) return -1;
+    return Long.parseLong(m.group(1)) * 60 + Long.parseLong(m.group(2));
+  }
+
+  /** The number after «مختار», in seconds. */
+  private static long selectedSecondsOf(String line) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("مختار\\s+(\\d+(?:\\.\\d+)?)").matcher(ascii(line));
+    if (!m.find()) return -1;
+    return Math.round(Double.parseDouble(m.group(1)));
+  }
+
   private void exec(String shell) throws Exception {
     try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(
         InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(shell))) {
@@ -308,6 +331,9 @@ public class PreviewDeviceTest {
       log("handle at " + handleX + " (ppm=" + ppm + " left=" + left + ")");
       exec("input motionevent DOWN " + from + " " + y);
       exec("input motionevent MOVE " + to + " " + y);
+      Thread.sleep(1500);
+      String during = MainActivity.lastClockLine;
+      log("clip line while the handle is held: " + during);
       exec("input motionevent UP " + to + " " + y);
       Thread.sleep(4000);
 
@@ -320,6 +346,13 @@ public class PreviewDeviceTest {
       Assert.assertTrue("the app left the foreground during the gesture, so the screenshot is not of the editor", inApp);
 
       Assert.assertTrue("the trim did not shorten the selection: " + after, after.contains("مختار"));
+      /* The clock and the selection in the same line must agree: a line reading 00:17 with 18.0 s selected is
+         the handle placed at one time and the clock saying another. */
+      long clockSec = secondsOf(during);
+      long selSec = selectedSecondsOf(during);
+      log("while held: clock " + clockSec + " s, selection " + selSec + " s");
+      Assert.assertTrue("the clock says " + clockSec + " s while the handle sits at " + selSec + " s",
+          Math.abs(clockSec - selSec) <= 1);
       Assert.assertNotEquals("the line did not change after the trim", before[0], after);
     }
   }
