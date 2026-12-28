@@ -47,4 +47,13 @@ public class ExportGateTest {
     assertFalse(ExportGate.lengthOk(5759, 5759 + 200));
     assertTrue(ExportGate.lengthOk(7261, expect));
   }
+
+  @Test public void aLengthThatCouldNotBeReadIsRefused() {
+    // The finished file's length is now read off the main thread. When that read fails the app passes -1 to
+    // the gate, so the gate is what stands between an unchecked file and the save button.
+    long expect = ExportGate.compositionMs(4000, null);
+    assertFalse("an unreadable length must be refused", ExportGate.lengthOk(-1, expect));
+    assertFalse("a zero length must be refused", ExportGate.lengthOk(0, expect));
+    assertTrue("a readable length still passes", ExportGate.lengthOk(4000, expect));
+  }
 }

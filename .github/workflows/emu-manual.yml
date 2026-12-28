@@ -21,7 +21,11 @@ jobs:
       - name: Build the app and the test APK
         run: |
           chmod +x gradlew
-          ./gradlew -Pci assembleDebug assembleDebugAndroidTest --no-daemon
+          # The unit tests run here too: the export gate's own rules are host tests, and a change to the
+          # gate has to show it still refuses what it used to refuse.
+          ./gradlew -Pci assembleDebug assembleDebugAndroidTest testDebugUnitTest --no-daemon
+          echo "==== unit tests ===="
+          find app/build/test-results -name '*.xml' -exec grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' {} \; | head -20
       - name: Licences, image, AVD — each one checked on disk
         run: |
           set -x

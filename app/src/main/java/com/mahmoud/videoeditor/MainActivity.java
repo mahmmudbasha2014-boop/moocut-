@@ -1493,7 +1493,20 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    if(twoPass)wanted=12000000;
    if(wanted>0){try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(wanted).build()).build());}catch(Exception ignored){}}
    transformer=tb.addListener(new Transformer.Listener(){
-    @Override public void onCompleted(Composition c,ExportResult result){if(pass2Speed>0){float s2=pass2Speed;pass2Speed=0;startSpeedPass(s2,this);return;}if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);if(progressLabel!=null)progressLabel.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);String dur="";try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(output.getAbsolutePath());long d=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();
+    @Override public void onCompleted(Composition c,ExportResult result){if(pass2Speed>0){float s2=pass2Speed;pass2Speed=0;startSpeedPass(s2,this);return;}if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;cutout=null;exporting=false;transformer=null;progress.setVisibility(View.GONE);if(progressLabel!=null)progressLabel.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);save.setVisibility(View.VISIBLE);
+    /* The finished file's length is read off the main thread. Same file, same retriever, same key as before:
+       the gate has to see the identical number it always saw. If the read fails d stays -1 and the gate
+       refuses the file - a failed read must never pass. */
+    final java.io.File outFile=output;
+    new Thread(()->{
+      long len=-1;String err=null;
+      try{len=ExportDuration.read(outFile);}catch(Exception e){err=String.valueOf(e);}
+      final long dF=len;final String errF=err;
+      runOnUiThread(()->{
+        if(isDestroyed())return;
+        String dur="";final long d=dF;
+        if(errF!=null)android.util.Log.i("MOOCUTGATE","export length unreadable: "+errF);
+        try{
      /* The export must be the length of the part that was selected. A file that comes out shorter
         is wrong, and a wrong file must never reach the save step. */
      if(!twoPass){long[] laneEnds=new long[lanes.size()];
@@ -1506,7 +1519,10 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       android.util.Log.i("MOOCUTGATE","exportMs="+d+" compositionMs="+expect+" baseMs="+(r.endMs-r.startMs)+" laneEnds="+java.util.Arrays.toString(laneEnds)
         +" r="+r.startMs+".."+r.endMs+" srcDuration="+duration+" bytes="+output.length()+" lanes="+lanes.size()+" cues="+cues.size()+" music="+(music!=null)+" sp="+sp);
       if(!ExportGate.lengthOk(d,expect)){lastExportError="length "+d+" expected "+expect;output.delete();output=null;save.setVisibility(View.GONE);status.setText("الملف المصدَّر مدته "+seconds(d)+" ثانية والمطلوب "+seconds(expect)+" ثانية. اترفض ومش هيتحفظ — جرّب تاني.");return;}}
-     dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");}
+     dur=" مدة الملف الناتج: "+seconds(d)+" ثانية (الفيديو الأصلي "+seconds(duration)+"). حجم الملف: "+sizeText(output.length())+".";}catch(Exception ignored){}status.setText("التصدير خلص."+dur+" اضغط حفظ نسخة MP4 واختار مكانها. لسه متحفظتش في ملفاتك.");
+      });
+    },"export-length").start();
+  }
     @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;lastExportError="onError "+ex.errorCode+" "+ex.getMessage();android.util.Log.e("MOOCUTEXPORT","code="+ex.errorCode+" msg="+ex.getMessage(),ex.getCause()!=null?ex.getCause():ex);cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
    }).build();
    lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);exportStartedMs=System.currentTimeMillis();status.setText("جاري التصدير…");
@@ -1974,15 +1990,24 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     try{tb.setEncoderFactory(new androidx.media3.transformer.DefaultEncoderFactory.Builder(MainActivity.this).setRequestedVideoEncoderSettings(new androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(12000000).build()).build());}catch(Exception ignored){}
     tb.addListener(new Transformer.Listener(){
      @Override public void onCompleted(Composition c,ExportResult r){
-      long got=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(out.getAbsolutePath());got=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
-      long tol=Math.max(300,want/20);
-      android.util.Log.i("MOOCUTSPEED","seg "+at[0]+" want="+want+" got="+got+" bytes="+out.length());
-      if(got<=0||Math.abs(got-want)>tol){
-       out.delete();speedPrepassFail("مقطع "+TrimBar.ar(String.valueOf(at[0]+1))+" طلع "+seconds(got)+" ثانية بدل "+seconds(want)+" بعد السرعة. وقفت التصدير بدل ما أجمّع ملف غلط.");
-       return;
-      }
-      prepassTemps.add(out);done.add(new Clips.Seg(Uri.fromFile(out),0,got,sg.vol));
-      progress.setProgress((int)(100L*(at[0]+1)/segs.size()));at[0]++;handler.post(speedPrepassNext);
+      /* The segment's length is read off the main thread. got stays -1 when the read fails, and the check
+         below already refuses anything that is not positive - a failed read must never pass. */
+      final java.io.File segOut=out;
+      new Thread(()->{
+       long g=-1;try{g=ExportDuration.read(segOut);}catch(Exception ignored){}
+       final long got=g;
+       runOnUiThread(()->{
+        if(isDestroyed())return;
+        long tol=Math.max(300,want/20);
+        android.util.Log.i("MOOCUTSPEED","seg "+at[0]+" want="+want+" got="+got+" bytes="+out.length());
+        if(got<=0||Math.abs(got-want)>tol){
+         out.delete();speedPrepassFail("مقطع "+TrimBar.ar(String.valueOf(at[0]+1))+" طلع "+seconds(got)+" ثانية بدل "+seconds(want)+" بعد السرعة. وقفت التصدير بدل ما أجمّع ملف غلط.");
+         return;
+        }
+        prepassTemps.add(out);done.add(new Clips.Seg(Uri.fromFile(out),0,got,sg.vol));
+        progress.setProgress((int)(100L*(at[0]+1)/segs.size()));at[0]++;handler.post(speedPrepassNext);
+       });
+      },"speed-length").start();
      }
      @Override public void onError(Composition c,ExportResult r,ExportException ex){
       out.delete();speedPrepassFail(ExportHints.message(ex.errorCode)+" (مقطع "+TrimBar.ar(String.valueOf(at[0]+1))+")");
