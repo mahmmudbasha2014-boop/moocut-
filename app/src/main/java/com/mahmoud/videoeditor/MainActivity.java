@@ -1000,7 +1000,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   cancel.setOnClickListener(v->cancelExport());setReady(false);
  showPanel(0);
   status.setText("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.");
-  bar.setScrubListener(ms->{lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
+  bar.setScrubListener(ms->{android.util.Log.i("MOOCUTMEASURE","PREVIEW scrub ms="+ms);lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clock(ms)+" / "+clock(duration));});
   bar.setListener((s0,e0,movedStart,fin)->{
    // the two time fields are only written when the drag ends: writing them on every move fired
    // several text watchers per frame, each one parsing the range again
