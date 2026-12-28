@@ -101,7 +101,8 @@ public class PreviewDeviceTest {
   /** The user's own path: drag the head along the trim bar and see whether the picture and the clock follow. */
   @Test public void draggingTheTrimBarMovesTheFrameAndTheClock() throws Exception {
     final File clip = stage("clip30.mp4");
-    try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+    {
+      ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
       Thread.sleep(1500);
       s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
           new Intent().setData(Uri.fromFile(clip))));
@@ -159,20 +160,13 @@ public class PreviewDeviceTest {
       // instrumentation queue to go idle, and with the editor's own animations on screen it never does
       // (runs 52286973946, 52289974394, 52293239888 answered=false while the main thread sat idle in
       // MessageQueue.nativePollOnce). The app logs every scrub, so logcat is the honest source here.
-      // UiAutomation.executeShellCommand does not run a shell: it splits the string on spaces, so a pipe
-      // reaches logcat as an argument and the read comes back empty (run 52302913231, "last scrub line: ").
-      // The whole log comes back and the last matching line is picked here instead.
-      String scrubs = execCapture("logcat -d -s MOOCUTMEASURE:V -t 400");
-      long lastScrub = -1;
-      for (String line : scrubs.split("\n")) if (line.contains("scrub ms=")) lastScrub = Long.parseLong(line.substring(line.indexOf("ms=") + 3).trim().split("\\s+")[0]);
-      log("the drag left the playhead at " + lastScrub + " ms");
-      shot("scrub_after.png");
-
-      Thread.sleep(2500);
-      String exacts = execCapture("logcat -d -s MOOCUTMEASURE:V -t 400");
-      long exactMs = -1;
-      for (String line : exacts.split("\n")) if (line.contains("exact=true")) exactMs = Long.parseLong(line.substring(line.indexOf("at ") + 3).trim().split("\\s+")[0]);
-      log("the exact frame was fetched for " + exactMs + " ms");
+      // Read the app's own fields: same process, no main-thread round trip, no log parsing. Both of the other
+      // routes failed for their own reasons: ActivityScenario.onActivity waits for an idle queue that the
+      // editor never reaches (runs 52286973946, 52289974394, 52293239888, 52305093151) and the shell log read
+      // came back empty even when the app had logged the line.
+      long lastScrub = MainActivity.lastScrubMs;
+      long exactMs = MainActivity.lastExactMs;
+      log("the drag left the playhead at " + lastScrub + " ms and the exact frame was fetched for " + exactMs + " ms");
       shot("scrub_settled.png");
 
       Assert.assertTrue("no scrub reached the app", lastScrub >= 0);
