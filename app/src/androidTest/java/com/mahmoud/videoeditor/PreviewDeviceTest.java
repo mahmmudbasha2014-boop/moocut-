@@ -294,12 +294,18 @@ public class PreviewDeviceTest {
 
       // grab the end handle near the right edge and pull it back to about 60% of the strip
       int y = box[1] + box[3] / 2;
-      /* 45 px inside the right edge, not 12: a touch that close to the edge is the system back gesture, and
-         run 52346450077 dragged the handle and left the app in the same gesture - the screenshot came back as
-         the launcher while the assertion still passed. The handle is still within its 24 dp touch radius. */
-      int from = box[0] + box[2] - 45;
-      int to = box[0] + (int) (box[2] * 0.60f);
-      log("trim gesture " + from + "," + y + " -> " + to + "," + y);
+      /* The handle is placed from the bar's own mapping, not by guessing an offset from the edge: a touch
+         45 px inside the edge missed it (run 52349035207 scrubbed to 00:30 instead of trimming) and a touch
+         12 px inside was in the system back gesture (run 52346450077 left the app). */
+      float dens = InstrumentationRegistry.getInstrumentation().getTargetContext()
+          .getResources().getDisplayMetrics().density;
+      float durMs = 30000f;
+      float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
+      float left = (box[2] - durMs * ppm) / 2f;
+      int handleX = box[0] + (int) (left + durMs * ppm + 7 * dens);
+      int from = handleX;
+      int to = box[0] + (int) (left + durMs * ppm * 0.60f);
+      log("handle at " + handleX + " (ppm=" + ppm + " left=" + left + ")");
       exec("input motionevent DOWN " + from + " " + y);
       exec("input motionevent MOVE " + to + " " + y);
       exec("input motionevent UP " + to + " " + y);
