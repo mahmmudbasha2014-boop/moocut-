@@ -159,18 +159,19 @@ public class PreviewDeviceTest {
       // instrumentation queue to go idle, and with the editor's own animations on screen it never does
       // (runs 52286973946, 52289974394, 52293239888 answered=false while the main thread sat idle in
       // MessageQueue.nativePollOnce). The app logs every scrub, so logcat is the honest source here.
-      String scrubs = execCapture("logcat -d -s MOOCUTMEASURE:V | grep 'scrub ms=' | tail -1");
-      log("last scrub line: " + scrubs.trim());
-      int at = scrubs.indexOf("ms=");
-      long lastScrub = at < 0 ? -1 : Long.parseLong(scrubs.substring(at + 3).trim().split("\\s+")[0]);
+      // UiAutomation.executeShellCommand does not run a shell: it splits the string on spaces, so a pipe
+      // reaches logcat as an argument and the read comes back empty (run 52302913231, "last scrub line: ").
+      // The whole log comes back and the last matching line is picked here instead.
+      String scrubs = execCapture("logcat -d -s MOOCUTMEASURE:V -t 400");
+      long lastScrub = -1;
+      for (String line : scrubs.split("\n")) if (line.contains("scrub ms=")) lastScrub = Long.parseLong(line.substring(line.indexOf("ms=") + 3).trim().split("\\s+")[0]);
       log("the drag left the playhead at " + lastScrub + " ms");
       shot("scrub_after.png");
 
       Thread.sleep(2500);
-      String exacts = execCapture("logcat -d -s MOOCUTMEASURE:V | grep 'exact=true' | tail -1");
-      log("last exact frame line: " + exacts.trim());
-      int ea = exacts.indexOf("at ");
-      long exactMs = ea < 0 ? -1 : Long.parseLong(exacts.substring(ea + 3).trim().split("\\s+")[0]);
+      String exacts = execCapture("logcat -d -s MOOCUTMEASURE:V -t 400");
+      long exactMs = -1;
+      for (String line : exacts.split("\n")) if (line.contains("exact=true")) exactMs = Long.parseLong(line.substring(line.indexOf("at ") + 3).trim().split("\\s+")[0]);
       log("the exact frame was fetched for " + exactMs + " ms");
       shot("scrub_settled.png");
 
