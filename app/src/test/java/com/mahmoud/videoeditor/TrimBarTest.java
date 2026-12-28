@@ -77,8 +77,8 @@ public class TrimBarTest {
   Assert.assertEquals(150000,moved[0],600);
   new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-lane-long.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
   // the clip must start and end exactly at the strip's edges, and the playhead must sit on the same scale
-  Assert.assertEquals(30*d3,left,1f);
-  Assert.assertEquals(1080-30*d3,left+dur*ppm,1f);
+  Assert.assertEquals(TrimBar.SIDE_INSET_DP*d3,left,1f);
+  Assert.assertEquals(1080-TrimBar.SIDE_INSET_DP*d3,left+dur*ppm,1f);
   java.lang.reflect.Method tk=TrimBar.class.getDeclaredMethod("tickMs");tk.setAccessible(true);
   Assert.assertEquals(30000L,tk.invoke(b));
   b.setDuration(20000);Assert.assertEquals(5000L,tk.invoke(b));
