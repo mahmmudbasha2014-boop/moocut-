@@ -2,25 +2,42 @@ package com.mahmoud.videoeditor;
 
 import android.content.Context;
 import android.graphics.SurfaceTexture;
-import android.media.MediaPlayer;
 import android.net.Uri;
-import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
-import android.view.Surface;
 import android.view.TextureView;
 import android.widget.FrameLayout;
 
-/** Preview player drawn in the normal view tree (TextureView), so screen recorders and overlays always see the frames. Same small API as VideoView. */
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
+import androidx.media3.exoplayer.ExoPlayer;
+
+/**
+ * Preview player drawn in the normal view tree (TextureView), so screen recorders and overlays always see the
+ * frames. Same small API as VideoView.
+ *
+ * The engine is ExoPlayer, not MediaPlayer. On the emulator image the platform player cannot open a data source
+ * at all (`setDataSource failed: status=0x80000000`) while ExoPlayer's MediaCodec path with a software fallback
+ * decodes the same file - measured on matube, 28 Dec 2026: a 6 s clip played to 0:06/0:06 with
+ * c2.goldfish.h264.decoder doing the work. A preview that cannot open the file is not a preview.
+ */
 public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureListener {
   private final TextureView tv;
-  private MediaPlayer mp;
-  private Surface surface;
+  private ExoPlayer exo;
   private Uri uri;
   private boolean prepared, pendingStart;
   private int pendingSeek = 0, vw = 0, vh = 0;
   private float vol = 1f;
-  private MediaPlayer.OnErrorListener errorListener;
-  private MediaPlayer.OnPreparedListener preparedListener;
+  private final Handler main = new Handler(Looper.getMainLooper());
+
+  /** Called on the main thread once the file is ready to show. */
+  public Runnable onPrepared;
+  /** Called on the main thread when the file cannot be opened or decoded. */
+  public Runnable onError;
+  public Runnable onSize;
 
   public TexVideo(Context c) {
     super(c);
@@ -35,16 +52,14 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
     pt.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(m)));
     tv.setLayerType(LAYER_TYPE_HARDWARE, pt);
   }
-  public int videoW(){return vw;}
-  public int videoH(){return vh;}
-  public Runnable onSize;
-  public void setOnErrorListener(MediaPlayer.OnErrorListener l) { errorListener = l; }
-  public void setOnPreparedListener(MediaPlayer.OnPreparedListener l) { preparedListener = l; }
+
+  public int videoW() { return vw; }
+  public int videoH() { return vh; }
 
   /** Preview volume, 0 to 1. Set before or after the file is opened. */
   public void setVolume(float v) {
     vol = Math.max(0f, Math.min(1f, v));
-    if (mp != null) { try { mp.setVolume(vol, vol); } catch (Exception ignored) {} }
+    if (exo != null) { try { exo.setVolume(vol); } catch (Exception ignored) { } }
   }
 
   public void setVideoURI(Uri u) {
@@ -54,62 +69,74 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
 
   private void open() {
     release();
-    if (uri == null || surface == null) return;
+    if (uri == null || !tv.isAvailable()) return;
     try {
-      MediaPlayer m = new MediaPlayer();
-      mp = m;
-      m.setDataSource(getContext(), uri);
-      m.setVolume(vol, vol);
-      m.setSurface(surface);
-      m.setOnVideoSizeChangedListener((p, w, h) -> { vw = w; vh = h; fit(); if(onSize!=null)onSize.run(); });
-      m.setOnPreparedListener(p -> {
-        prepared = true;
-        vw = p.getVideoWidth(); vh = p.getVideoHeight(); fit(); if(onSize!=null)onSize.run();
-        if (pendingSeek > 0) seekNow(pendingSeek);
-        if (preparedListener != null) preparedListener.onPrepared(p);
-        if (pendingStart) { pendingStart = false; p.start(); }
+      ExoPlayer p = new ExoPlayer.Builder(getContext()).build();
+      exo = p;
+      p.setVideoTextureView(tv);
+      p.setVolume(vol);
+      p.addListener(new Player.Listener() {
+        @Override public void onVideoSizeChanged(VideoSize s) {
+          vw = s.width; vh = s.height;
+          fit();
+          if (onSize != null) onSize.run();
+        }
+
+        @Override public void onPlaybackStateChanged(int state) {
+          if (state == Player.STATE_READY) {
+            prepared = true;
+            android.util.Size v = null;
+            try { v = new android.util.Size(p.getVideoSize().width, p.getVideoSize().height); } catch (Exception ignored) { }
+            if (v != null && v.getWidth() > 0) { vw = v.getWidth(); vh = v.getHeight(); }
+            fit();
+            if (onSize != null) onSize.run();
+            if (pendingSeek > 0) { p.seekTo(pendingSeek); }
+            if (onPrepared != null) onPrepared.run();
+            if (pendingStart) { pendingStart = false; p.play(); }
+          }
+        }
+
+        @Override public void onPlayerError(PlaybackException e) {
+          prepared = false;
+          android.util.Log.e("moocut", "preview: cannot play " + uri + " -> " + e);
+          if (onError != null) onError.run();
+        }
       });
-      m.setOnErrorListener((p, w, x) -> {
-        prepared = false;
-        return errorListener != null && errorListener.onError(p, w, x);
-      });
-      m.prepareAsync();
+      p.setMediaItem(MediaItem.fromUri(uri));
+      p.prepare();
     } catch (Exception e) {
       prepared = false;
-      if (errorListener != null) errorListener.onError(null, 1, 0);
+      android.util.Log.e("moocut", "preview: cannot open " + uri + " -> " + e);
+      if (onError != null) onError.run();
     }
   }
 
   private void release() {
     prepared = false;
-    if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; }
-  }
-
-  private void seekNow(int ms) {
-    if (Build.VERSION.SDK_INT >= 26) mp.seekTo(ms, MediaPlayer.SEEK_CLOSEST); else mp.seekTo(ms);
+    if (exo != null) { try { exo.release(); } catch (Exception ignored) { } exo = null; }
   }
 
   public void seekTo(int ms) {
     pendingSeek = ms;
-    if (prepared && mp != null) { try { seekNow(ms); } catch (Exception ignored) { } }
+    if (prepared && exo != null) { try { exo.seekTo(ms); } catch (Exception ignored) { } }
   }
 
   public int getCurrentPosition() {
-    if (prepared && mp != null) { try { return mp.getCurrentPosition(); } catch (Exception ignored) { } }
+    if (prepared && exo != null) { try { return (int) exo.getCurrentPosition(); } catch (Exception ignored) { } }
     return pendingSeek;
   }
 
   public boolean isPlaying() {
-    try { return prepared && mp != null && mp.isPlaying(); } catch (Exception e) { return false; }
+    try { return prepared && exo != null && exo.isPlaying(); } catch (Exception e) { return false; }
   }
 
   public void start() {
-    if (prepared && mp != null) { try { mp.start(); } catch (Exception ignored) { } } else pendingStart = true;
+    if (prepared && exo != null) { try { exo.play(); } catch (Exception ignored) { } } else pendingStart = true;
   }
 
   public void pause() {
     pendingStart = false;
-    if (prepared && mp != null) { try { if (mp.isPlaying()) mp.pause(); } catch (Exception ignored) { } }
+    if (prepared && exo != null) { try { exo.pause(); } catch (Exception ignored) { } }
   }
 
   public void stopPlayback() { pendingStart = false; release(); }
@@ -167,7 +194,6 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
   }
 
   @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
-    surface = new Surface(st);
     int pos = pendingSeek;
     open();
     pendingSeek = pos;
@@ -176,7 +202,6 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
   @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
     pendingSeek = getCurrentPosition(); pendingStart = false;
     release();
-    if (surface != null) { surface.release(); surface = null; }
     return true;
   }
   @Override public void onSurfaceTextureUpdated(SurfaceTexture st) { }

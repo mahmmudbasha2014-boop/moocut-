@@ -369,8 +369,8 @@ public class MainActivity extends Activity {
   bar.setDuration(duration);bar.setRange(c.inMs,c.outMs);bar.setPlayhead(c.inMs);lastHeadMs=c.inMs;
   scanWave(c.uri,duration);if(bar!=null)bar.setLanes(currentLanes(),duration);
   start.setText(seconds(c.inMs));end.setText(seconds(c.outMs));
-  video.setOnErrorListener((mp,w,x)->{previewing=false;thumb.setVisibility(View.VISIBLE);status.setText("المعاينة المباشرة مش شغالة على الفيديو ده، لكن الإطار ظاهر ممكن تقص بيه. لو التصدير فشل جرّب فيديو MP4 تاني.");return true;});
-  video.setOnPreparedListener(p->{float pv=previewVol(c.vol);p.setVolume(pv,pv);});
+  video.onError=()->{previewing=false;thumb.setVisibility(View.VISIBLE);status.setText("المعاينة المباشرة مش شغالة على الفيديو ده، لكن الإطار ظاهر ممكن تقص بيه. لو التصدير فشل جرّب فيديو MP4 تاني.");};
+  video.onPrepared=()->{video.setVolume(previewVol(c.vol));};
   video.setVideoURI(c.uri);
   thumb.setVisibility(View.VISIBLE);thumb.setImageDrawable(null);showFrame(c.inMs);loadStrip(c.uri,duration);
   timecode.setText(clock(0)+" / "+clock(duration));
