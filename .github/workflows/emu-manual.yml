@@ -99,16 +99,17 @@ jobs:
         if: always()
         run: |
           export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
-          adb root || true
+          timeout 60 adb root || true
           sleep 3
-          adb shell 'ls -l /data/anr/ 2>/dev/null' || true
+          timeout 60 adb shell 'ls -l /data/anr/ 2>/dev/null' || true
           adb shell 'cat /data/anr/traces.txt 2>/dev/null' | sed -n '1,400p' || true
           adb shell 'cat /data/anr/anr_* 2>/dev/null' | grep -A 40 -E '^"main" prio|^main"' | head -120 || true
       - name: The measurements the tests logged
         if: always()
         run: |
           export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
-          adb logcat -d -s MOOCUTMEASURE:V > /tmp/measure.txt || true
+          # a device that is gone makes `adb logcat -d` wait forever: run 52356741008 sat in this step
+          timeout 90 adb logcat -d -s MOOCUTMEASURE:V > /tmp/measure.txt || true
           grep -E 'MOOCUTMEASURE' /tmp/measure.txt || echo "no MOOCUTMEASURE lines in logcat"
           mkdir -p frames
           cp /tmp/measure.txt frames/measure.txt || true
