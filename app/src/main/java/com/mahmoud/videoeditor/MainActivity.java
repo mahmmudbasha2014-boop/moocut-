@@ -415,7 +415,12 @@ public class MainActivity extends Activity {
   }
  }
  void updateMusicInfo(){if(musicInfo!=null)musicInfo.setText(music==null?"مفيش ملف صوت مضاف.":"ملف الصوت: "+musicName);
-  if(bar!=null){if(music==null)bar.setAudio("",0);else{long md=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}bar.setAudio(musicName,md,musicStartMs);}}}
+  if(bar!=null){if(music==null)bar.setAudio("",0);else{
+   // The music file's duration is read off the main thread: opening a file is I/O, and this runs when a
+   // track is added or its start is dragged. The bar gets the number when it is ready.
+   final Uri mu=music;
+   new Thread(()->{long md=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,mu);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
+    final long fmd=md;runOnUiThread(()->{if(isDestroyed()||bar==null||!mu.equals(music))return;bar.setAudio(musicName,fmd,musicStartMs);});},"music-duration").start();}}}
  TextView trimInfo,splitUndo; final java.util.ArrayList<Long> splits=new java.util.ArrayList<>();
  void refreshSegment(){if(bar==null)return;updateClipInfo();bar.setSplits(splits);long[] sg=segAt(lastHeadMs);bar.setSegment(splits.isEmpty()?-1:sg[0],splits.isEmpty()?-1:sg[1]);if(splitUndo!=null){splitUndo.setText(splits.isEmpty()?"":"↶ تراجع عن آخر قسم ("+splits.size()+" قسم)");}}
  long[] segAt(long pos){long a=bar.startMs(),b=bar.endMs();for(long s:splits){if(s<=pos&&s>a)a=s;if(s>pos&&s<b)b=s;}return new long[]{a,b};}
