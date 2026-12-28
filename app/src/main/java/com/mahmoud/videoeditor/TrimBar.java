@@ -106,7 +106,12 @@ public class TrimBar extends View {
  /** The left edge of the visible window, in clip time, while zoomed in. */
  private float panMs = 0f;
  /** The unzoomed scale: the whole clip fits the width, like a normal editor timeline. */
- private float fitPpm(){float fit=(getWidth()-60*d)/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
+ /* The strip keeps clear of the screen edges. The handles sit 7 dp outside the strip, so with the old 30 dp
+    per side an end handle sat 23 dp from the edge - inside the system back gesture on a phone with a wide
+    gesture inset, and a drag from there both moved the handle and left the app (run 52346450077). 48 dp per
+    side puts the handle 41 dp in, clear of the gesture, and the strip still spans the same width. */
+ static final float SIDE_INSET_DP = 48f;
+ private float fitPpm(){float fit=(getWidth()-2*SIDE_INSET_DP*d)/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
  private float ppm(){return fitPpm()*zoom;}
  private void clampPan(){float viewMs=getWidth()/Math.max(0.0001f,ppm());panMs=Math.max(0f,Math.min(Math.max(0f,duration-viewMs),panMs));}
  /** Zoom around a point on screen: the moment under that point stays under it, so the person does not lose

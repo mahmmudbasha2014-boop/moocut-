@@ -80,7 +80,7 @@ public class TrimBarLanesTest {
     c.drawColor(0xff0f172a);
     b.draw(c);
     float d = density();
-    float ppm = Math.min(400 * d / 1000f, (1080 - 60 * d) / 10000f), left = (1080 - 10000 * ppm) / 2f;
+    float ppm = Math.min(400 * d / 1000f, (1080 - 2 * TrimBar.SIDE_INSET_DP * d) / 10000f), left = (1080 - 10000 * ppm) / 2f;
     float oTop = 20 * d + 40 * d + 3 * d + 16 * d + 3 * d + 18 * d + 3 * d;
     int row1 = (int) (oTop + 8 * d), row2 = (int) (oTop + 19 * d + 8 * d);
     int lane1OnRow1 = 0, lane2OnRow1 = 0, lane1OnRow2 = 0, lane2OnRow2 = 0;
@@ -112,7 +112,7 @@ public class TrimBarLanesTest {
       movedTo[0] = startMs;
     });
     float d = density();
-    float ppm = Math.min(400 * d / 1000f, (1080 - 60 * d) / 10000f), left = (1080 - 10000 * ppm) / 2f;
+    float ppm = Math.min(400 * d / 1000f, (1080 - 2 * TrimBar.SIDE_INSET_DP * d) / 10000f), left = (1080 - 10000 * ppm) / 2f;
     float oTop = 20 * d + 40 * d + 3 * d + 16 * d + 3 * d + 18 * d + 3 * d;
     float row2 = oTop + 19 * d + 8 * d;
     float from = left + 6500 * ppm, to = left + 7500 * ppm;

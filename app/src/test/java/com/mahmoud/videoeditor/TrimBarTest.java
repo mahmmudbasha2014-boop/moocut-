@@ -18,7 +18,7 @@ public class TrimBarTest {
   b.setListener((s,e,ms,f)->{got[0]=s;got[1]=e;calls[0]++;fin[0]=f;});
   b.setDuration(10000);b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));b.layout(0,0,1080,b.getMeasuredHeight());
   // same mapping the bar uses: the whole clip is fitted to the width, capped at 36 px per second
-  float d3=3f,ppm=Math.min(400*d3/1000f,(1080-60*d3)/10000f),left=(1080-10000*ppm)/2f;
+  float d3=3f,ppm=Math.min(400*d3/1000f,(1080-2*TrimBar.SIDE_INSET_DP*d3)/10000f),left=(1080-10000*ppm)/2f;
   java.util.function.LongFunction<Float> xOf=ms->left+ms*ppm;
   b.setPlayhead(0);
   // start handle sits just left of x(0); drag it to 2000ms
@@ -60,7 +60,7 @@ public class TrimBarTest {
   float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
   Assert.assertEquals((int)(145*d3),b.getHeight());
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
-  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur),left=(1080-dur*ppm)/2f;
+  float ppm=Math.min(400*d3/1000f,(1080-2*TrimBar.SIDE_INSET_DP*d3)/dur),left=(1080-dur*ppm)/2f;
   float xa=left+120000*ppm,xb=left+150000*ppm;
   float oTop=(20*d3+40*d3+3*d3+16*d3+3*d3+18*d3+3*d3),y=oTop+8*d3;
   int inside=0,outside=0;
@@ -107,7 +107,7 @@ public class TrimBarTest {
   b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
   b.layout(0,0,1080,b.getMeasuredHeight());
   float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
-  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur),left=(1080-dur*ppm)/2f;
+  float ppm=Math.min(400*d3/1000f,(1080-2*TrimBar.SIDE_INSET_DP*d3)/dur),left=(1080-dur*ppm)/2f;
   float y=(20*d3+40*d3+3*d3+16*d3+3*d3)+9*d3;   // middle of the audio row
   long t=SystemClock.uptimeMillis();
   // drag far past the end: the block must stop with its tail on the last moment of the clip
@@ -137,7 +137,7 @@ public class TrimBarTest {
   for(int x=1080-6;x<1080;x++)for(int y=(int)(1*d3);y<(int)(17*d3);y++){int p=bmp.getPixel(x,y);if(((p>>16)&0xff)>0xc0&&((p>>8)&0xff)>0xc0&&(p&0xff)>0xc0)lightAtEdge++;}
   Assert.assertEquals("badge text runs off the right edge",0,lightAtEdge);
   java.lang.reflect.Method ls=TrimBar.class.getDeclaredMethod("labelStep");ls.setAccessible(true);
-  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur);
+  float ppm=Math.min(400*d3/1000f,(1080-2*TrimBar.SIDE_INSET_DP*d3)/dur);
   Assert.assertTrue("labels collide on a one hour clip",((Long)ls.invoke(b))*ppm>=30*d3);
   new File("/tmp/proj/visual").mkdirs();try(FileOutputStream f=new FileOutputStream("/tmp/proj/visual/trimbar-badge-long.png")){bmp.compress(Bitmap.CompressFormat.PNG,100,f);}
  }
@@ -149,7 +149,7 @@ public class TrimBarTest {
   b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
   b.layout(0,0,1080,b.getMeasuredHeight());
   float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
-  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur),left=(1080-dur*ppm)/2f;
+  float ppm=Math.min(400*d3/1000f,(1080-2*TrimBar.SIDE_INSET_DP*d3)/dur),left=(1080-dur*ppm)/2f;
   float y=(20*d3+40*d3+3*d3+16*d3+3*d3+18*d3+3*d3)+8*d3;   // inside the text row
   long t=SystemClock.uptimeMillis();
   MotionEvent dn=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,left+12000*ppm,y,0);b.dispatchTouchEvent(dn);dn.recycle();
@@ -183,7 +183,7 @@ public class TrimBarTest {
   b.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
   b.layout(0,0,1080,b.getMeasuredHeight());
   float d3=RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
-  float ppm=Math.min(400*d3/1000f,(1080-60*d3)/dur),left=(1080-dur*ppm)/2f;
+  float ppm=Math.min(400*d3/1000f,(1080-2*TrimBar.SIDE_INSET_DP*d3)/dur),left=(1080-dur*ppm)/2f;
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
   float y=(20*d3+40*d3+3*d3+16*d3+3*d3+18*d3+3*d3)+8*d3;
   int hit=0;for(int x=(int)(left+1000*ppm);x<(int)(left+1900*ppm);x++){if(bmp.getPixel(x,(int)y)==0xff8b5cf6)hit++;}
