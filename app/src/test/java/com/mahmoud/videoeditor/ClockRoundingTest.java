@@ -13,10 +13,10 @@ import org.junit.Test;
  */
 public class ClockRoundingTest {
   @Test public void theHandleSecondAndTheSelectedSecondAgree() {
-    long[] positions = {17960, 17999, 18000, 18049, 499, 999, 1000, 1049, 23669, 23869};
+    long[] positions = {17960, 17999, 18000, 18049, 499, 999, 1000, 1049, 23669, 23869, 23640, 23499, 99949};
     for (long ms : positions) {
       String sel = MainActivity.selText(ms);              // e.g. "18.0"
-      String clock = MainActivity.clockRound(ms);         // e.g. "00:18"
+      String clock = MainActivity.clockSel(ms);            // e.g. "00:18"
       long selSec = Long.parseLong(sel.split("\\.")[0]);
       long clockSec = Long.parseLong(clock.substring(3)) + 60L * Long.parseLong(clock.substring(0, 2));
       assertEquals("at " + ms + " ms the clock " + clock + " disagrees with the selection " + sel, selSec, clockSec);
@@ -26,7 +26,7 @@ public class ClockRoundingTest {
   /** The floor is still what the playhead uses: a running player must not show the next second early. */
   @Test public void thePlayheadClockStillFloors() {
     assertEquals("00:17", MainActivity.clock(17960));
-    assertEquals("00:18", MainActivity.clockRound(17960));
+    assertEquals("00:18", MainActivity.clockSel(17960));
     assertEquals("00:00", MainActivity.clock(999));
   }
 }

@@ -61,17 +61,21 @@ public class MainActivity extends Activity {
   * and the log line "00:17 / 00:30 (مختار ١٨٫٠ ث)". Rounding both the same way is the fix; a tolerance in the
   * test would have kept the defect. */
  private String clockLine(long pos,boolean roundSec){
-  String line=(roundSec?clockRound(pos):clock(pos))+" / "+clock(duration);
+  String line=(roundSec?clockSel(pos):clock(pos))+" / "+clock(duration);
   long sel=bar==null?0:Math.max(0,bar.endMs()-bar.startMs());
   if(duration>0&&sel>0&&sel<duration-100)line+=" (مختار "+arDigits(selText(sel))+" ث)";
   lastClockLine=line;
   return line;
  }
- static String clockRound(long ms){long s=Math.round(ms/1000.0);return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
+ /* الساعة وقت سحب المقبض بتتقرا من نفس الرقم اللي المختار بيعرضه: نقرّب لعُشر الثانية الأول (نفس تقريب
+    «مختار ١٨٫٠ ث») وبعدين ناخد الثانية الصح. لو قرّبنا للثانية على طول، ٢٣٫٦٦٩ بتطلع ٢٤ والمختار ٢٣٫٧ —
+    نفس التناقض اللي التست شافه على الجهاز. */
+ static long selTenths(long ms){return Math.round(ms/100.0);}
+ static String clockSel(long ms){long s=selTenths(ms)/10;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
  static String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
  /** The selected length as the clock line prints it: one decimal, rounded. Kept next to the clock so a test can
   *  prove the two formatters agree on the same millisecond value instead of trusting the comment above. */
- static String selText(long ms){return String.format(Locale.US,"%.1f",ms/1000.0);}
+ static String selText(long ms){long t=selTenths(ms);return (t/10)+"."+(t%10);}
  private String clockMs(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d.%03d",s/60,s%60,ms%1000);}
  private void loadStrip(final Uri u,final long dur){final int n=10;new Thread(()->{MediaMetadataRetriever r=new MediaMetadataRetriever();android.graphics.Bitmap[] t=new android.graphics.Bitmap[n];try{r.setDataSource(this,u);for(int i=0;i<n;i++){if(isDestroyed()||source!=u)return;android.graphics.Bitmap f=r.getFrameAtTime(dur*1000L*i/n,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(f!=null){int h=120,w=Math.max(1,f.getWidth()*h/Math.max(1,f.getHeight()));t[i]=android.graphics.Bitmap.createScaledBitmap(f,w,h,true);}}}catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}runOnUiThread(()->{if(!isDestroyed()&&source==u)bar.setThumbs(t);});},"strip").start();}
  /* True while a handle is held. The scrub callback also fires during a handle drag (the preview seek goes
