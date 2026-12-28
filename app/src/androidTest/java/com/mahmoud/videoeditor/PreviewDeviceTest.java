@@ -122,13 +122,21 @@ public class PreviewDeviceTest {
           + " clock before=" + clockBefore[0]);
       shot("scrub_before.png");
 
-      // drag the head from a quarter of the bar to three quarters, the way a thumb would
+      // one deterministic gesture: down, one move, up. `input swipe` spends a variable amount of time and the
+      // emulator coalesces its moves, so the playhead ended mid-way (run 52283503127: 89 px of 529, 83 s spent
+      // inside the swipe). `input motionevent` sends exactly the events asked for.
       int y = barBox[1] + barBox[3] / 2;
       int x1 = barBox[0] + barBox[2] / 4;
       int x2 = barBox[0] + barBox[2] * 3 / 4;
-      log("swipe " + x1 + "," + y + " -> " + x2 + "," + y);
-      exec("input swipe " + x1 + " " + y + " " + x2 + " " + y + " 400");
-      Thread.sleep(4000);
+      log("gesture down " + x1 + "," + y + " move/up " + x2 + "," + y);
+      long t0 = System.currentTimeMillis();
+      exec("input motionevent DOWN " + x1 + " " + y);
+      log("down sent after " + (System.currentTimeMillis() - t0) + " ms");
+      exec("input motionevent MOVE " + x2 + " " + y);
+      log("move sent after " + (System.currentTimeMillis() - t0) + " ms");
+      exec("input motionevent UP " + x2 + " " + y);
+      log("up sent after " + (System.currentTimeMillis() - t0) + " ms");
+      Thread.sleep(3000);
 
       final String[] clockAfter = new String[1];
       final int[] pos = new int[1];
