@@ -31,8 +31,14 @@ public class TrimBarTest {
   final long[] sc={-1};b.setScrubListener(m->sc[0]=m);
   touch(b,MotionEvent.ACTION_DOWN,xOf.apply(5000L));
   Assert.assertEquals("a touch must put the head under the finger",5000,sc[0],60);
+  /* The time axis runs left to right, so a finger moving left must take the head to an earlier moment. This
+     assertion used to expect the opposite (a leftward drag landing at 8000), which is the inverted sign that
+     shipped: on the device a drag to the right sent the playhead to 0 (run 52281410930). Both directions are
+     checked now, so a sign flip fails here instead of on a phone. */
   touch(b,MotionEvent.ACTION_MOVE,xOf.apply(5000L)-3000*ppm);touch(b,MotionEvent.ACTION_UP,xOf.apply(5000L)-3000*ppm);
-  Assert.assertEquals("dragging 3000 ms left from 5000 lands at 8000",8000,sc[0],60);
+  Assert.assertEquals("dragging 3000 ms left from 5000 lands at 2000",2000,sc[0],60);
+  touch(b,MotionEvent.ACTION_DOWN,xOf.apply(5000L));touch(b,MotionEvent.ACTION_MOVE,xOf.apply(5000L)+3000*ppm);touch(b,MotionEvent.ACTION_UP,xOf.apply(5000L)+3000*ppm);
+  Assert.assertEquals("dragging 3000 ms right from 5000 lands at 8000",8000,sc[0],60);
   Assert.assertEquals(2000,got[0],30);
   // end handle drag (playhead now 3000): grab the end handle at 10000 and pull it back to 7000
   touch(b,MotionEvent.ACTION_DOWN,xOf.apply(10000L)+7*d3);touch(b,MotionEvent.ACTION_MOVE,xOf.apply(7000L));touch(b,MotionEvent.ACTION_UP,xOf.apply(7000L));
