@@ -167,6 +167,9 @@ public class PreviewDeviceTest {
       long lastScrub = MainActivity.lastScrubMs;
       long exactMs = MainActivity.lastExactMs;
       log("the drag left the playhead at " + lastScrub + " ms and the exact frame was fetched for " + exactMs + " ms");
+      // lastExactMs is set when the exact frame is asked for; the bitmap lands later on frameExec. The shot has
+      // to wait for it, or it photographs the keyframe from the drag (run 52308405105: 20 on screen, clock 00:23).
+      Thread.sleep(3000);
       shot("scrub_settled.png");
 
       Assert.assertTrue("no scrub reached the app", lastScrub >= 0);
