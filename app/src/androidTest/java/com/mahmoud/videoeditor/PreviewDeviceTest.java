@@ -154,8 +154,13 @@ public class PreviewDeviceTest {
       if (!answered) {
         // ask the runtime for every thread's stack: SIGQUIT writes them to /data/anr, and the job dumps that
         // file, so the blocked frame is read instead of guessed
-        exec("kill -3 " + android.os.Process.myPid());
-        Thread.sleep(6000);
+        // the runner lives inside the app's own process, so the main thread's stack is one call away: no root,
+        // no /data/anr file, no guess (the SIGQUIT route wrote nothing the job could read: /data/anr was empty)
+        for (java.util.Map.Entry<Thread, StackTraceElement[]> en : Thread.getAllStackTraces().entrySet()) {
+          if (!"main".equals(en.getKey().getName())) continue;
+          log("main thread state=" + en.getKey().getState());
+          for (StackTraceElement el : en.getValue()) log("  at " + el);
+        }
         shot("scrub_after.png");
         Assert.fail("the main thread did not answer within 30 s after the drag");
       }
