@@ -341,7 +341,10 @@ public class TrimBar extends View {
     if(txDrag){long len=Math.max(100,titleB-titleA);long lo=startMs,hi=Math.max(startMs,endMs-len);
       long q=txDragStart+(long)((ex-txDragX)/ppm());q=Math.max(lo,Math.min(hi,q));if(q!=titleA){long shift=q-titleA;titleA=q;titleB=q+len;baseDirty=true;invalidate();}return true;}
     if(auDrag){long len=Math.max(100,Math.min(audioMs>0?audioMs:duration,duration-auDragStart));long q=LaneGap.clampStart(audioStartMs+(long)((ex-auDragX)/ppm()),duration,len);if(q!=audioStartMs){audioStartMs=q;baseDirty=true;invalidate();}return true;}
-    if(scrubbing){long q=Math.max(0,Math.min(duration,Math.round(playMs-(ex-lastX)/ppm())));lastX=ex;playMs=q;invalidate();if(scrub!=null)scrub.onScrub(q);return true;}
+    /* The time axis runs left to right (x(ms)=left()+ms*ppm()), so a finger moving right must add to the
+       playhead. It subtracted, and every drag longer than the current position clamped to 0: a 529 px drag
+       from 7.5 s on a 30 s clip landed at 0 (run 52281410930, clock 00:00 / 00:30, position 0). */
+    if(scrubbing){long q=Math.max(0,Math.min(duration,Math.round(playMs+(ex-lastX)/ppm())));lastX=ex;playMs=q;invalidate();if(scrub!=null)scrub.onScrub(q);return true;}
     long t=ms(ex);
     if(dragging==1)startMs=Math.min(t,endMs-MIN_MS);else if(dragging==2)endMs=Math.max(t,startMs+MIN_MS);else return false;
     startMs=Math.max(0,startMs);endMs=Math.min(duration,endMs);
