@@ -352,7 +352,7 @@ public class PreviewDeviceTest {
       long selSec = selectedSecondsOf(during);
       log("while held: clock " + clockSec + " s, selection " + selSec + " s");
       Assert.assertTrue("the clock says " + clockSec + " s while the handle sits at " + selSec + " s",
-          Math.abs(clockSec - selSec) <= 1);
+          clockSec == selSec);
       Assert.assertNotEquals("the line did not change after the trim", before[0], after);
     }
   }

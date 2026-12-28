@@ -1024,8 +1024,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      (run 52313765583: "frame at 23869 ms exact=true" logged, no "decoded ... exact=true"). Cancelling the
      pending one is what lets the exact frame win. */
   bar.setScrubEndListener(ms->{lastExactMs=ms;pendingThumbMs=-1;if(source==null||exporting)return;showFrame(ms,true);});
-  bar.setScrubListener(ms->{android.util.Log.i("MOOCUTMEASURE","PREVIEW scrub ms="+ms);lastScrubMs=ms;lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);timecode.setText(clockLine(ms));});
-  bar.setListener((s0,e0,movedStart,fin)->{
+  bar.setScrubListener(ms->{android.util.Log.i("MOOCUTMEASURE","PREVIEW scrub ms="+ms);lastScrubMs=ms;lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);if(!handleDrag)timecode.setText(clockLine(ms));});
+  /* True while a handle is held. The scrub callback also fires during a handle drag (the preview seek goes
+    through it), and it used to write its own time into the clock: the line read 00:17 with 18.0 s selected. */
+ private boolean handleDrag=false;
+ bar.setListener((s0,e0,movedStart,fin)->{
+   handleDrag=!fin;
    // the two time fields are only written when the drag ends: writing them on every move fired
    // several text watchers per frame, each one parsing the range again
    if(fin){syncing=true;start.setText(seconds(s0));end.setText(seconds(e0));syncing=false;}
