@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
   return b.toString();
  }
  private final Handler handler=new Handler(Looper.getMainLooper());
- TrimBar bar; private boolean syncing=false; private LinearLayout editor; private TexVideo video; TextView status,metadata; EditText start,end;
+ TrimBar bar; private boolean syncing=false; private LinearLayout editor; TexVideo video; TextView status,metadata; EditText start,end;
  private Button choose,preview,export,save,cancel; private ProgressBar progress;
  private Spinner filter,fontPicker;
  private Button transcribe,importModel; private TextView modelStatus; private ProgressBar modelProgress; private boolean importing=false; private Thread importThread;
