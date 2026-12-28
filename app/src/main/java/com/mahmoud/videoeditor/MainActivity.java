@@ -64,6 +64,9 @@ public class MainActivity extends Activity {
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
  private String clockMs(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d.%03d",s/60,s%60,ms%1000);}
  private void loadStrip(final Uri u,final long dur){final int n=10;new Thread(()->{MediaMetadataRetriever r=new MediaMetadataRetriever();android.graphics.Bitmap[] t=new android.graphics.Bitmap[n];try{r.setDataSource(this,u);for(int i=0;i<n;i++){if(isDestroyed()||source!=u)return;android.graphics.Bitmap f=r.getFrameAtTime(dur*1000L*i/n,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(f!=null){int h=120,w=Math.max(1,f.getWidth()*h/Math.max(1,f.getHeight()));t[i]=android.graphics.Bitmap.createScaledBitmap(f,w,h,true);}}}catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}runOnUiThread(()->{if(!isDestroyed()&&source==u)bar.setThumbs(t);});},"strip").start();}
+ /* True while a handle is held. The scrub callback also fires during a handle drag (the preview seek goes
+    through it), and it used to write its own time into the clock: the line read 00:17 with 18.0 s selected. */
+ private boolean handleDrag=false;
  long lastHeadMs=0; private long lastTickMs=-1000; private boolean playingShown=false; private MediaMetadataRetriever frameRet; private Uri frameRetUri;
  /** While a handle is dragged the frame is decoded at most every 140 ms, and only the newest
   *  position is decoded, so a fast drag cannot queue up work that then stalls the UI. */
@@ -1025,10 +1028,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      pending one is what lets the exact frame win. */
   bar.setScrubEndListener(ms->{lastExactMs=ms;pendingThumbMs=-1;if(source==null||exporting)return;showFrame(ms,true);});
   bar.setScrubListener(ms->{android.util.Log.i("MOOCUTMEASURE","PREVIEW scrub ms="+ms);lastScrubMs=ms;lastHeadMs=ms;refreshSegment();refreshCaptionPreview();refreshTitlePreview();if(source==null||exporting)return;video.pause();previewing=false;seekPreviewThrottled(ms);thumb.setVisibility(View.VISIBLE);showFrameThrottled(ms);if(!handleDrag)timecode.setText(clockLine(ms));});
-  /* True while a handle is held. The scrub callback also fires during a handle drag (the preview seek goes
-    through it), and it used to write its own time into the clock: the line read 00:17 with 18.0 s selected. */
- private boolean handleDrag=false;
- bar.setListener((s0,e0,movedStart,fin)->{
+  bar.setListener((s0,e0,movedStart,fin)->{
    handleDrag=!fin;
    // the two time fields are only written when the drag ends: writing them on every move fired
    // several text watchers per frame, each one parsing the range again
