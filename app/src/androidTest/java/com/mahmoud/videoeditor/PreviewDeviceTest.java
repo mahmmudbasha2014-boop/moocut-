@@ -59,8 +59,30 @@ public class PreviewDeviceTest {
     android.util.Log.i("MOOCUTMEASURE", "PREVIEW " + s);
   }
 
+
+  /** Presses the app's own play/pause button, found by its glyph, so the app's tick runs. */
+  private static void clickPlay(MainActivity a) {
+    android.view.View b = byGlyph(a.getWindow().getDecorView());
+    if (b != null) b.performClick();
+  }
+
+  private static android.view.View byGlyph(android.view.View v) {
+    if (v instanceof android.widget.TextView) {
+      CharSequence t = ((android.widget.TextView) v).getText();
+      if (t != null && (t.toString().equals("\u25B6") || t.toString().equals("\u23F8"))) return v;
+    }
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) {
+        android.view.View r = byGlyph(g.getChildAt(i));
+        if (r != null) return r;
+      }
+    }
+    return null;
+  }
+
   @Test public void theLivePreviewPlaysPausesAndSeeks() throws Exception {
-    final File clip = stage("clip_timecode.mp4");
+    final File clip = stage("clip30.mp4");
     log("clip " + clip.getName() + " " + clip.length() + " bytes");
     try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
       Thread.sleep(1500);
@@ -75,9 +97,11 @@ public class PreviewDeviceTest {
       }
       Thread.sleep(2500);
 
-      // 1. play from the start
-      s.onActivity(a -> { a.video.seekTo(0); a.video.start(); });
-      Thread.sleep(2000);
+      // 1. play the way a person does: press the play button, so the app's own tick runs and hides the
+      //    still-frame thumbnail. Calling video.start() directly leaves that thumbnail on top of the
+      //    surface, and a screenshot then shows the thumbnail - which is not the same thing as the player.
+      s.onActivity(a -> { a.video.seekTo(0); clickPlay(a); });
+      Thread.sleep(2500);
       final int[] p1 = {0};
       final boolean[] playing = {false};
       final int[] size = {0, 0};
@@ -99,7 +123,7 @@ public class PreviewDeviceTest {
       Assert.assertTrue("the position did not advance: " + p1[0] + " -> " + p2[0], p2[0] > p1[0] + 800);
 
       // 2. pause: the position must stop
-      s.onActivity(a -> a.video.pause());
+      s.onActivity(a -> { clickPlay(a); });
       Thread.sleep(400);
       final int[] p3 = {0};
       s.onActivity(a -> p3[0] = a.video.getCurrentPosition());
@@ -111,14 +135,21 @@ public class PreviewDeviceTest {
       Assert.assertFalse("the preview kept playing after pause", stillPlaying[0]);
       Assert.assertTrue("the position moved while paused: " + p3[0] + " -> " + p4[0], Math.abs(p4[0] - p3[0]) < 250);
 
-      // 3. seek: the position must land where it was asked, and the picture must change
-      s.onActivity(a -> a.video.seekTo(5200));
+      // 3. seek far away, then play again, so the second shot is the player showing a different frame
+      s.onActivity(a -> a.video.seekTo(20000));
       Thread.sleep(1500);
       final int[] p5 = {0};
       s.onActivity(a -> p5[0] = a.video.getCurrentPosition());
-      log("after seeking to 5200 the position is " + p5[0]);
+      log("after seeking to 20000 the position is " + p5[0]);
+      s.onActivity(a -> clickPlay(a));
+      Thread.sleep(2000);
+      final int[] p6 = {0};
+      final boolean[] playing2 = {false};
+      s.onActivity(a -> { p6[0] = a.video.getCurrentPosition(); playing2[0] = a.video.isPlaying(); });
+      log("playing after the seek: " + p6[0] + " isPlaying=" + playing2[0]);
       shot("preview_seeked.png");
-      Assert.assertTrue("the seek did not land near 5200: " + p5[0], Math.abs(p5[0] - 5200) < 900);
+      Assert.assertTrue("the seek did not land near 20000: " + p5[0], Math.abs(p5[0] - 20000) < 1500);
+      Assert.assertTrue("the preview is not playing after the seek", playing2[0]);
     }
   }
 }
