@@ -136,7 +136,24 @@ public class PreviewDeviceTest {
       log("move sent after " + (System.currentTimeMillis() - t0) + " ms");
       exec("input motionevent UP " + x2 + " " + y);
       log("up sent after " + (System.currentTimeMillis() - t0) + " ms");
+      // sample the main thread while it is busy: the read below answered after 11.1 s in run 52295726688, so the
+      // stack has to be taken while the work is happening, not after it has finished
+      final boolean[] sampling = {true};
+      Thread sampler = new Thread(() -> {
+        for (int i = 0; i < 20 && sampling[0]; i++) {
+          for (java.util.Map.Entry<Thread, StackTraceElement[]> en : Thread.getAllStackTraces().entrySet()) {
+            if (!"main".equals(en.getKey().getName())) continue;
+            StackTraceElement[] st = en.getValue();
+            StringBuilder b = new StringBuilder("sample " + i + " state=" + en.getKey().getState() + " frames=" + st.length);
+            for (int k = 0; k < Math.min(4, st.length); k++) b.append(" | ").append(st[k]);
+            log(b.toString());
+          }
+          try { Thread.sleep(400); } catch (InterruptedException ie) { return; }
+        }
+      }, "main-sampler");
+      sampler.start();
       Thread.sleep(3000);
+      sampling[0] = false;
 
       // read with a bound: run 52286973946 sent the gesture in 295 ms and then blocked inside onActivity for
       // the rest of the 600 s cap, so a hung main thread must show up as a line, not as a dead job.
