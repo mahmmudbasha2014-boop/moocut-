@@ -2,7 +2,13 @@ name: emu-manual
 # The emulator-runner action has died before gradle started twice (runs 51910797549, 51911834042: no
 # "Starting N tests", no artifacts). This starts the AVD by hand, installs the two APKs and runs one test,
 # then pulls the frames the test wrote so the preview can be looked at instead of described.
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      test_class:
+        description: 'Test to run, e.g. com.mahmoud.videoeditor.PreviewDeviceTest#draggingTheTrimBarMovesTheFrameAndTheClock'
+        required: false
+        default: 'com.mahmoud.videoeditor.PreviewDeviceTest#theLivePreviewPlaysPausesAndSeeks'
 jobs:
   preview:
     runs-on: ubuntu-latest
@@ -72,8 +78,11 @@ jobs:
           # with no line of output. The instrument call is capped, and whatever the test logged is printed
           # either way, so a hang still leaves the numbers behind.
           set +e
-          timeout 420 adb shell am instrument -w \
-            -e class 'com.mahmoud.videoeditor.PreviewDeviceTest#theLivePreviewPlaysPausesAndSeeks' \
+          # pipefail: without it `rc` is tee's status, so a run killed at the cap read as exit=0 and the gate
+          # below failed with no summary line. That is what made run 52279183851 red while its numbers were fine.
+          set -o pipefail
+          timeout 600 adb shell am instrument -w \
+            -e class '${{ inputs.test_class }}' \
             com.mahmoud.videoeditor.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.txt
           rc=$?
           echo "instrument exit=$rc"
