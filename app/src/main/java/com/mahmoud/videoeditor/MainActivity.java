@@ -1096,7 +1096,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private String seconds(long ms){return arDigits(String.format(Locale.US,"%.3f",ms/1000.0));}
  private int loadId=0; private Thread loadThread;
  /** Reads the clip's own audio in the background so its waveform can be drawn on the timeline. */
- void scanWave(final Uri u,final long dur){bar.setWave(null,0);bar.setNoAudio(false);if(u==null||dur<=0)return;new Thread(()->{float[] lv=null;try{lv=AudioScan.levels(this,u,0,dur);}catch(Exception ignored){}final float[] f=lv;runOnUiThread(()->{if(isDestroyed()||source!=u||bar==null)return;if(f==null||f.length==0){bar.setNoAudio(true);return;}if(f!=null&&f.length>0){float mn=0f,mx=-200f;for(float z:f){if(z<mn)mn=z;if(z>mx)mx=z;}StringBuilder sb=new StringBuilder("n="+f.length+" min="+Math.round(mn)+" max="+Math.round(mx)+" first50:");for(int i=0;i<Math.min(50,f.length);i++)sb.append(' ').append(Math.round(f[i]));android.util.Log.i("MOOCUTWAVE",sb.toString());bar.setWave(f,dur);}});},"wave").start();}
+ void scanWave(final Uri u,final long dur){bar.setWave(null,0);bar.setNoAudio(false);if(u==null||dur<=0)return;new Thread(()->{try{probeAudioTrack(u);}catch(Exception ignored){}float[] lv=null;try{lv=AudioScan.levels(this,u,0,dur);}catch(Exception ignored){}final float[] f=lv;runOnUiThread(()->{if(isDestroyed()||source!=u||bar==null)return;if(f==null||f.length==0){bar.setNoAudio(true);return;}if(f!=null&&f.length>0){float mn=0f,mx=-200f;for(float z:f){if(z<mn)mn=z;if(z>mx)mx=z;}StringBuilder sb=new StringBuilder("n="+f.length+" min="+Math.round(mn)+" max="+Math.round(mx)+" first50:");for(int i=0;i<Math.min(50,f.length);i++)sb.append(' ').append(Math.round(f[i]));android.util.Log.i("MOOCUTWAVE",sb.toString());bar.setWave(f,dur);}});},"wave").start();}
  void load(Uri uri,String oldStart,String oldEnd){
   if(exporting||saving||transcribing||importing||combining){status.setText("استنى لحد ما العملية الحالية تخلص، وبعدها اختار الفيديو.");return;}
   final int id=++loadId;if(loadThread!=null)loadThread.interrupt();
@@ -1880,7 +1880,14 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   return items;
  }
  /** Whether this file carries an audio track at all. */
+ /** The audio-track answer per file, filled on the waveform thread so the export never reads on the main
+  *  thread for it. A miss still reads inline: correct, just not fast. */
+ private final java.util.concurrent.ConcurrentHashMap<String,Boolean> audioTrackCache=new java.util.concurrent.ConcurrentHashMap<>();
  private boolean hasAudioTrack(Uri u){
+  Boolean cached=audioTrackCache.get(u.toString());if(cached!=null)return cached;
+  boolean answer=probeAudioTrack(u);audioTrackCache.put(u.toString(),answer);return answer;
+ }
+ private boolean probeAudioTrack(Uri u){
   android.media.MediaExtractor ex=new android.media.MediaExtractor();
   try(android.content.res.AssetFileDescriptor afd=getContentResolver().openAssetFileDescriptor(u,"r")){
    if(afd==null)return true;
@@ -2144,13 +2151,24 @@ private final Runnable progressTick=new Runnable(){public void run(){
   },"copy-clips").start();
  }
  @Override protected void onPause(){super.onPause();saveProject();}
- @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(req==MODEL){importSpeechModel(uri);return;}if(req==MUSIC){try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}music=uri;musicName="";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())musicName=c.getString(0);}catch(Exception ignored){}if(musicName==null||musicName.isEmpty())musicName="ملف صوت";musicStartMs=0;updateMusicInfo();discardOutput();status.setText("اتضاف ملف الصوت. هيتخلط في الملف المُصدَّر.");return;}if(req==OVERLAY){long len=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,uri);len=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
-   if(len<=0){status.setText("مش عارف أقرا طول الفيديو ده. جرّب ملف تاني.");return;}
-   long laneStart=LaneGap.clampStart(lastHeadMs,duration,len),laneLen=Math.min(len,Math.max(100,duration-laneStart));
-   VideoLanes.Lane lane=new VideoLanes.Lane(uri.toString(),laneStart,laneLen,0);
-   if(!VideoLanes.add(lanes,lane)){status.setText(VideoLanes.fullText()+" — شيل واحد الأول.");return;}
-   laneSel=lanes.size()-1;syncLanes();discardOutput();updateOverlayInfo();
-   status.setText("اتضاف المسار "+TrimBar.ar(String.valueOf(lanes.size()))+": "+seconds(laneLen)+" ثانية من "+clock(laneStart)+".");return;}
+ @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(req==MODEL){importSpeechModel(uri);return;}if(req==MUSIC){try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}music=uri;musicName="";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())musicName=c.getString(0);}catch(Exception ignored){}if(musicName==null||musicName.isEmpty())musicName="ملف صوت";musicStartMs=0;updateMusicInfo();discardOutput();status.setText("اتضاف ملف الصوت. هيتخلط في الملف المُصدَّر.");return;}if(req==OVERLAY){
+   /* The overlay's length is read off its file: on the main thread that is a file read in the middle of a
+      screen change, so it happens on its own thread and the lane is added when the answer comes back. */
+   final Uri overlayUri=uri;
+   new Thread(()->{
+    long len=0;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,overlayUri);len=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
+    final long lenF=len;
+    runOnUiThread(()->{
+     if(isDestroyed())return;
+     if(lenF<=0){status.setText("مش عارف أقرا طول الفيديو ده. جرّب ملف تاني.");return;}
+     long laneStart=LaneGap.clampStart(lastHeadMs,duration,lenF),laneLen=Math.min(lenF,Math.max(100,duration-laneStart));
+     VideoLanes.Lane lane=new VideoLanes.Lane(overlayUri.toString(),laneStart,laneLen,0);
+     if(!VideoLanes.add(lanes,lane)){status.setText(VideoLanes.fullText()+" — شيل واحد الأول.");return;}
+     laneSel=lanes.size()-1;syncLanes();discardOutput();updateOverlayInfo();
+     status.setText("اتضاف المسار "+TrimBar.ar(String.valueOf(lanes.size()))+": "+seconds(laneLen)+" ثانية من "+clock(laneStart)+".");
+    });
+   },"overlay-len").start();
+   return;}
   if(req==PICK){java.util.ArrayList<Uri> picked=null;try{picked=data.getParcelableArrayListExtra(GalleryActivity.EXTRA_URIS);}catch(Exception ignored){}if(picked==null||picked.isEmpty()){picked=new java.util.ArrayList<>();picked.add(uri);}for(Uri u:picked){try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}}copyThenLoad(picked);}else if(req==SAVE&&output!=null){save.setEnabled(false);saving=true;setReady(false);status.setText("جاري حفظ النسخة…");File f=output;new Thread(()->{boolean ok=false;try(InputStream in=new FileInputStream(f);OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException();byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);ok=true;}catch(Exception ignored){try{getContentResolver().delete(uri,null,null);}catch(Exception ignored2){}}boolean success=ok;runOnUiThread(()->{saving=false;if(isDestroyed())return;setReady(source!=null);save.setEnabled(true);status.setText(success?"تم حفظ نسخة MP4 في المكان اللي اخترته. افتحها وراجع الصورة والصوت.":"الحفظ ماكملش. جرّب مكان تاني واتأكد من المساحة المتاحة.");});}).start();}}
  @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("title",titleText.getText().toString());out.putString("titleStart",titleStart.getText().toString());out.putString("titleEnd",titleEnd.getText().toString());out.putInt("titleSize",titleSize.getSelectedItemPosition());out.putInt("titleColor",titleColor.getSelectedItemPosition());out.putInt("titlePosition",titlePosition.getSelectedItemPosition());out.putBoolean("titleBg",titleBackground.isChecked());if(source!=null){out.putString("source",source.toString());out.putString("start",start.getText().toString());out.putString("end",end.getText().toString());}}
  @Override protected void onStop(){super.onStop();video.pause();previewing=false;if(exporting)cancelExport();}
