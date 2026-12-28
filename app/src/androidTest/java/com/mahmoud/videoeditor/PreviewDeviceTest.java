@@ -151,7 +151,14 @@ public class PreviewDeviceTest {
       }, "read-after-drag").start();
       boolean answered = latch.await(30, java.util.concurrent.TimeUnit.SECONDS);
       log("main thread answered=" + answered + " clock=" + clockAfter[0] + " player position=" + pos[0]);
-      if (!answered) { shot("scrub_after.png"); Assert.fail("the main thread did not answer within 30 s after the drag"); }
+      if (!answered) {
+        // ask the runtime for every thread's stack: SIGQUIT writes them to /data/anr, and the job dumps that
+        // file, so the blocked frame is read instead of guessed
+        exec("kill -3 " + android.os.Process.myPid());
+        Thread.sleep(6000);
+        shot("scrub_after.png");
+        Assert.fail("the main thread did not answer within 30 s after the drag");
+      }
       log("after the drag: clock=" + clockAfter[0] + " player position=" + pos[0]);
       shot("scrub_after.png");
 

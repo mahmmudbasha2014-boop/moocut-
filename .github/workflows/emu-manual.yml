@@ -91,6 +91,15 @@ jobs:
           adb logcat -d | grep -E 'ANR in|Reason: |Slow (dispatch|operation)|Input dispatching timed out' | tail -20 || true
           adb exec-out screencap -p > /tmp/after-test.png || true
           [ "$rc" = "0" ] && grep -q "OK (" /tmp/instrument.txt
+      - name: Where the main thread was when it stopped answering
+        if: always()
+        run: |
+          export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
+          adb root || true
+          sleep 3
+          adb shell 'ls -l /data/anr/ 2>/dev/null' || true
+          adb shell 'cat /data/anr/traces.txt 2>/dev/null' | sed -n '1,400p' || true
+          adb shell 'cat /data/anr/anr_* 2>/dev/null' | grep -A 40 -E '^"main" prio|^main"' | head -120 || true
       - name: The measurements the tests logged
         if: always()
         run: |
