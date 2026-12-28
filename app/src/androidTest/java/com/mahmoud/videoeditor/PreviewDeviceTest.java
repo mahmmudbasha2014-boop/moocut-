@@ -40,13 +40,19 @@ public class PreviewDeviceTest {
     return out;
   }
 
+  /** Screenshots go where the workflow pulls them from: the app's own files/frames directory. */
   private void shot(String name) throws Exception {
+    Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    File dir = new File(app.getExternalFilesDir(null), "frames");
+    dir.mkdirs();
+    File f = new File(dir, name);
     try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
-            .executeShellCommand("screencap -p /sdcard/Download/" + name))) {
+            .executeShellCommand("screencap -p " + f.getAbsolutePath()))) {
       while (in.read() >= 0) { }
     }
     Thread.sleep(600);
+    log("wrote " + f.getAbsolutePath() + " " + f.length() + " bytes");
   }
 
   private void log(String s) {
@@ -77,7 +83,13 @@ public class PreviewDeviceTest {
       final int[] size = {0, 0};
       s.onActivity(a -> { p1[0] = a.video.getCurrentPosition(); playing[0] = a.video.isPlaying(); size[0] = a.video.videoW(); size[1] = a.video.videoH(); });
       log("playing=" + playing[0] + " position=" + p1[0] + " size=" + size[0] + "x" + size[1]);
+      final int[] beforeShot = {0};
+      s.onActivity(a -> beforeShot[0] = a.video.getCurrentPosition());
       shot("preview_playing.png");
+      final int[] afterShot = {0};
+      final boolean[] stillOn = {false};
+      s.onActivity(a -> { afterShot[0] = a.video.getCurrentPosition(); stillOn[0] = a.video.isPlaying(); });
+      log("during the shot: " + beforeShot[0] + " -> " + afterShot[0] + " isPlaying=" + stillOn[0]);
 
       Thread.sleep(2000);
       final int[] p2 = {0};
