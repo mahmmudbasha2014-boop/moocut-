@@ -52,10 +52,13 @@ public class MainActivity extends Activity {
  static String arDigits(String s){if(s==null)return null;StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c>='0'&&c<='9')b.append(AR_DIGITS[c-'0']);else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
  /** The clock, and how much of the clip is selected. The denominator is the whole clip, which a reader can
   *  take for the length of what will be saved; the selection is the number that decides the file's length. */
+ /** The last line the clock showed. The device test reads it directly: same process, no main-thread trip. */
+ static volatile String lastClockLine="";
  private String clockLine(long pos){
   String line=clock(pos)+" / "+clock(duration);
   long sel=bar==null?0:Math.max(0,bar.endMs()-bar.startMs());
   if(duration>0&&sel>0&&sel<duration-100)line+=" (مختار "+arDigits(String.format(Locale.US,"%.1f",sel/1000.0))+" ث)";
+  lastClockLine=line;
   return line;
  }
  private String clock(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}

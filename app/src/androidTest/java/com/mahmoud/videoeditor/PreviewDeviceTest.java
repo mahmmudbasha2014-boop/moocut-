@@ -268,4 +268,46 @@ public class PreviewDeviceTest {
       shot("preview_seeked.png");
     }
   }
+
+  /** A trimmed selection must say how much is selected: the clock's denominator is the whole clip, and a
+   *  reader can take it for the length of the file that will be saved. This test is separate from the drag
+   *  one on purpose: the drag test has to keep proving what it proved before. */
+  @Test public void aTrimmedSelectionSaysHowMuchIsSelected() throws Exception {
+    final File clip = stage("clip30.mp4");
+    {
+      ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+      Thread.sleep(1500);
+      s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
+          new Intent().setData(Uri.fromFile(clip))));
+      Thread.sleep(6000);
+
+      final int[] box = new int[4];
+      final String[] before = new String[1];
+      s.onActivity(a -> {
+        int[] loc = new int[2];
+        a.bar.getLocationOnScreen(loc);
+        box[0] = loc[0]; box[1] = loc[1]; box[2] = a.bar.getWidth(); box[3] = a.bar.getHeight();
+        before[0] = MainActivity.lastClockLine;
+      });
+      log("clip line before any trim: " + before[0]);
+      shot("trim_before.png");
+
+      // grab the end handle near the right edge and pull it back to about 60% of the strip
+      int y = box[1] + box[3] / 2;
+      int from = box[0] + box[2] - 12;
+      int to = box[0] + (int) (box[2] * 0.60f);
+      log("trim gesture " + from + "," + y + " -> " + to + "," + y);
+      exec("input motionevent DOWN " + from + " " + y);
+      exec("input motionevent MOVE " + to + " " + y);
+      exec("input motionevent UP " + to + " " + y);
+      Thread.sleep(4000);
+
+      String after = MainActivity.lastClockLine;
+      log("clip line after the trim: " + after);
+      shot("trim_after.png");
+
+      Assert.assertTrue("the trim did not shorten the selection: " + after, after.contains("مختار"));
+      Assert.assertNotEquals("the line did not change after the trim", before[0], after);
+    }
+  }
 }
