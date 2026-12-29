@@ -96,7 +96,9 @@ public class TrimBar extends View {
  public long startMs(){return startMs;}public long endMs(){return endMs;}
  /** Text in the bubble above the playhead: mm:ss of the current position. */
  static String ar(String v){if(v==null)return null;StringBuilder b=new StringBuilder(v.length());for(int i=0;i<v.length();i++){char c=v.charAt(i);if(c>='0'&&c<='9')b.append((char)('\u0660'+(c-'0')));else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
- String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;return (ms/60000)+":"+String.format(java.util.Locale.US,"%02d",(ms/1000)%60);}
+ /* الشريحة بتقرا نفس ثانية الساعة: التقريب للنقطة الواحدة بدل القص. ١٩٫٩٨٧ ث كانت بتطلع
+    «0:19» على الشريحة و«00:20» على الساعة في نفس الصورة. */
+ String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;long s=Math.round(ms/1000.0);return (s/60)+":"+String.format(java.util.Locale.US,"%02d",s%60);}
  /* The whole clip always fits the width, like a normal editor timeline: a bar that cannot show the end of
     the clip is not a timeline. Very short clips are capped so they do not stretch to a silly scale. */
  /** How far in the strip can be pinched. The whole clip is 1; at the top a second is about a tenth of the
