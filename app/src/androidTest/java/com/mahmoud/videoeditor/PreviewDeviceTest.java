@@ -356,4 +356,48 @@ public class PreviewDeviceTest {
       Assert.assertNotEquals("the line did not change after the trim", before[0], after);
     }
   }
+
+  /* لقطة تتبعت لمحمود لازم الرقم المحروق جوّه الفريم يتفق مع الساعة من غير شرح.
+     الإمولاتور بيرجّع أقرب keyframe (used=SYNC)، فلو وقفنا المقبض على ٢٠٫٠ ث بالظبط
+     الفريم المعروض هو اللي عنده ٢٠، والساعة بتقول ٠٠:٢٠ — يتفقوا. */
+  @Test public void aTrimToAKeyframeKeepsTheBurnedNumberAndTheClockTogether() throws Exception {
+    final File clip = stage("clip30.mp4");
+    ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    Thread.sleep(1500);
+    s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
+        new Intent().setData(Uri.fromFile(clip))));
+    Thread.sleep(6000);
+
+    final int[] box = new int[4];
+    s.onActivity(a -> {
+      int[] loc = new int[2];
+      a.bar.getLocationOnScreen(loc);
+      box[0] = loc[0]; box[1] = loc[1]; box[2] = a.bar.getWidth(); box[3] = a.bar.getHeight();
+    });
+    int y = box[1] + box[3] / 2;
+    float dens = InstrumentationRegistry.getInstrumentation().getTargetContext()
+        .getResources().getDisplayMetrics().density;
+    float durMs = 30000f;
+    float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
+    float left = (box[2] - durMs * ppm) / 2f;
+    int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
+    int to = box[0] + (int) (left + durMs * ppm * (20000f / durMs));
+    log("keyframe shot: handle from " + from + " to " + to + " (ppm=" + ppm + ")");
+    exec("input motionevent DOWN " + from + " " + y);
+    exec("input motionevent MOVE " + to + " " + y);
+    Thread.sleep(2500);
+    String during = MainActivity.lastClockLine;
+    log("keyframe shot line while held: " + during);
+    exec("input motionevent UP " + to + " " + y);
+    Thread.sleep(4000);
+    String top = execCapture("dumpsys activity top");
+    log("keyframe shot: the app is in front: " + top.contains("com.mahmoud.videoeditor"));
+    shot("trim_20s.png");
+    long clockSec = secondsOf(during);
+    long selSec = selectedSecondsOf(during);
+    log("keyframe shot: clock " + clockSec + " s, selection " + selSec + " s");
+    Assert.assertEquals("the clock and the selection disagree at the keyframe", selSec, clockSec);
+    Assert.assertEquals("the handle did not land on 20 s, so the frame shown is not the 20 s keyframe",
+        20L, selSec);
+  }
 }
