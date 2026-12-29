@@ -388,11 +388,13 @@ public class PreviewDeviceTest {
     Thread.sleep(2500);
     String during = MainActivity.lastClockLine;
     log("keyframe shot line while held: " + during);
+    /* اللقطة بتتاخد والمقبض لسه ماسك: بعد ما يسب، الساعة بترجع لموضع المشغل اللي متساب
+       ٣٠٠ مللي جوه الاختيار فبتقرا 00:19 — والرقم المحروق في الفريم 20، فيتناقضوا في الصورة. */
+    shot("trim_20s.png");
     exec("input motionevent UP " + to + " " + y);
     Thread.sleep(4000);
     String top = execCapture("dumpsys activity top");
     log("keyframe shot: the app is in front: " + top.contains("com.mahmoud.videoeditor"));
-    shot("trim_20s.png");
     long clockSec = secondsOf(during);
     long selSec = selectedSecondsOf(during);
     log("keyframe shot: clock " + clockSec + " s, selection " + selSec + " s");
