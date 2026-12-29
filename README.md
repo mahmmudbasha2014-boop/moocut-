@@ -45,3 +45,18 @@ decoded at 23869 ms exact=true used=SYNC(fallback) null=false
 يعني التطبيق طلب الفريم الدقيق، الكودك رفض، والتطبيق نزل للـkeyframe — سلوك سليم، بس الصورة اللي المستخدم شايفها بتكون من أقرب keyframe (GOP عشر ثواني في ملف الاختبار: 0 · 10 · 20 ثانية). **مقارنة بكسل على اللقطة:** `ref_key` فرق ٠٫٩٣ · `ref_exact` فرق ٢٤٫٤٢.
 
 **قاعدة:** الحكم على ميزة معاينة بإمولاتور بكودك برمجي مش حكم — الجهاز الحقيقي هو المرجع. الرقم اللي على الشاشة لازم يتقارن بمرجع من `ffmpeg` على نفس الملف، مش بالعين.
+
+## One instant, one second (29 Dec 2026)
+
+The clock, the bar's position chip and the burned-in timecode of the frame must read the same second for the same
+moment. Three separate formatters broke this in one day, each caught only by looking at a screenshot after the
+test had gone green:
+
+1. `clock(ms)` floored while the selection printed `%.1f` rounded: 17960 ms read `00:17` next to `18.0`.
+2. The playhead sat 300 ms inside the end of the selection while dragging, so the chip lagged the handle.
+3. `TrimBar.bubbleText()` floored while `clockSel(ms)` rounds: 19987 ms read `0:19` next to `00:20`.
+
+Rule: any number that describes the same moment is formatted from one rounding. A screenshot for delivery must
+have every number agree with no explanation attached; if it needs a caption to explain a mismatch, it is not
+ready to send. The emulator decodes to the nearest keyframe (`used=SYNC`), so a still frame is not evidence of
+codec accuracy; photograph at a keyframe instant when the burned number has to match.
