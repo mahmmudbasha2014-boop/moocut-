@@ -402,4 +402,54 @@ public class PreviewDeviceTest {
     Assert.assertEquals("the handle did not land on 20 s, so the frame shown is not the 20 s keyframe",
         20L, selSec);
   }
+
+  /* لقطتين في نفس الجلسة على نقطتين مختلفتين: الفريم المحروق جوّهم لازم يختلف، والساعة لازم
+     تقرا نفس الرقم. ده اللي بيثبت إن المشغل بيسحب فعلا، مش إن فيه صورة واحدة شكلها سليم. */
+  @Test public void twoKeyframesShowTwoDifferentFrames() throws Exception {
+    final File clip = stage("clip30.mp4");
+    ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    Thread.sleep(1500);
+    s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
+        new Intent().setData(Uri.fromFile(clip))));
+    Thread.sleep(6000);
+
+    final int[] box = new int[4];
+    s.onActivity(a -> {
+      int[] loc = new int[2];
+      a.bar.getLocationOnScreen(loc);
+      box[0] = loc[0]; box[1] = loc[1]; box[2] = a.bar.getWidth(); box[3] = a.bar.getHeight();
+    });
+    int y = box[1] + box[3] / 2;
+    float dens = InstrumentationRegistry.getInstrumentation().getTargetContext()
+        .getResources().getDisplayMetrics().density;
+    float durMs = 30000f;
+    float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
+    float left = (box[2] - durMs * ppm) / 2f;
+    int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
+
+    long[] targets = {10000L, 20000L};
+    String[] lines = new String[2];
+    for (int i = 0; i < targets.length; i++) {
+      int to = box[0] + (int) (left + durMs * ppm * (targets[i] / durMs));
+      exec("input motionevent DOWN " + from + " " + y);
+      exec("input motionevent MOVE " + to + " " + y);
+      Thread.sleep(2500);
+      lines[i] = MainActivity.lastClockLine;
+      log("two keyframes " + i + " target " + (targets[i] / 1000) + " s: " + lines[i]);
+      shot("trim_" + (targets[i] / 1000) + "s.png");
+      exec("input motionevent UP " + to + " " + y);
+      Thread.sleep(3000);
+      from = to;   // المقبض بقى مكانه الجديد
+    }
+    String top = execCapture("dumpsys activity top");
+    log("two keyframes: the app is in front: " + top.contains("com.mahmoud.videoeditor"));
+    Assert.assertTrue("the app left the foreground", top.contains("com.mahmoud.videoeditor"));
+    Assert.assertNotEquals("the two shots show the same moment", lines[0], lines[1]);
+    for (int i = 0; i < 2; i++) {
+      Assert.assertEquals("clock and selection disagree at target " + (targets[i] / 1000),
+          selectedSecondsOf(lines[i]), secondsOf(lines[i]));
+    }
+    Assert.assertEquals("the first shot is not 10 s", 10L, secondsOf(lines[0]));
+    Assert.assertEquals("the second shot is not 20 s", 20L, secondsOf(lines[1]));
+  }
 }
