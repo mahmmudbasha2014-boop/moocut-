@@ -1048,7 +1048,10 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    // several text watchers per frame, each one parsing the range again
    if(fin){syncing=true;start.setText(seconds(s0));end.setText(seconds(e0));syncing=false;}
    if(trimInfo!=null)trimInfo.setText("الجزء المختار: من "+seconds(s0)+" إلى "+seconds(e0)+" ثانية ("+seconds(e0-s0)+" ثانية)");
-   seekPreviewThrottled(movedStart?s0:Math.max(s0,e0-300));bar.setPlayhead(movedStart?s0:e0);
+   /* أثناء السحب المشغل بيتحرك على وقت المقبض نفسه: الـ300 مللي اللي كان بيتساب قبل نهاية
+      الاختيار كانت بتخلي شريحة الموضع على الشريط تقرا 0:19 والساعة 00:20 في نفس الصورة.
+      الـ300 مللي بترجع وقت ما الإصبع يرفع بس (تحت). */
+   seekPreviewThrottled(fin?(movedStart?s0:Math.max(s0,e0-300)):(movedStart?s0:Math.min(e0,Math.max(0,duration-1))));bar.setPlayhead(movedStart?s0:e0);
    /* While a handle is being dragged the clock has to show the handle's own time, and the moment the finger
       lifts it goes back to the playhead's. Both numbers come from one place now: the drag used to leave the
       clock on a value that disagreed with the handle it had just placed (00:17 against 18.0 s). */
