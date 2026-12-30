@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
  private long lastSeekAt=0; private long pendingSeekMs=-1; private boolean seekPosted=false;
  /** آخر فريم اتطلب مضبوط (بعد رفع الإصبع) والطريقة اللي اترسم بيها: التستات لازم تشوف
   *  المسار الحقيقي، مش تدخل من باب تاني بـexact=false وتقرا نتيجته على إنها الجواب. */
- public static volatile long lastExactMs=-1; public static volatile String lastExactUsed="";
+ public static volatile String lastExactUsed="";
  private void seekPreviewThrottled(long ms){
   long now=android.os.SystemClock.uptimeMillis();
   if(now-lastSeekAt>=140){lastSeekAt=now;video.seekTo((int)ms);return;}
