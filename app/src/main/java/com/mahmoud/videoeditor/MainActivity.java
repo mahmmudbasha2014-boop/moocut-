@@ -192,7 +192,9 @@ public class MainActivity extends Activity {
  private void buildKeyTable(final Uri u){
   if(u==null||u.equals(keyTableUri)||keyTableBusy)return;
   keyTableBusy=true;
-  new Thread(()->{
+  /* ⛔دايمون: ثريد جدول الـkeyframes بيشتغل في الخلفية، ولازم مايمنعش خروج العملية.
+     الرن اللي علّق ٦٠٠ ثانية كان السبب إن ثريد مش دايمون فضل حي بعد ما التست خلص. */
+  Thread th=new Thread(()->{
    long[] t=null;android.media.MediaExtractor ex=new android.media.MediaExtractor();
    try{ex.setDataSource(MainActivity.this,u,(java.util.Map<String,String>)null);int ti=-1;
     for(int i=0;i<ex.getTrackCount();i++){String m=ex.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME);if(m!=null&&m.startsWith("video/")){ti=i;break;}}
@@ -202,7 +204,9 @@ public class MainActivity extends Activity {
    }catch(Exception ignored){}finally{try{ex.release();}catch(Exception ignored){}}
    if(u.equals(keyTableUri)||keyTableUri==null){keyTableUri=u;keyTable=t;}
    keyTableBusy=false;
-  }).start();
+  });
+  th.setDaemon(true);
+  th.start();
  }
  /** وقت أقرب keyframe قبل ms من الجدول المحسوب. لو الجدول لسه مش جاهز بنرجّع -1 وبنكمّل الحساب
   *  في الخلفية — مش بنستنى على ثريد الرسم. */
