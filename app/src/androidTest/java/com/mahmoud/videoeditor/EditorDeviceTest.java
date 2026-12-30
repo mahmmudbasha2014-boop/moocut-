@@ -721,7 +721,9 @@ public class EditorDeviceTest {
    for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-90f*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-90f,py,0);
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
-   long deadline=System.currentTimeMillis()+10000;
+   /* الإمولاتور بيرسم الفريم المضبوط بعد ~١٠ ثوان (لأنه بيفك من أقرب keyframe قبل الطلب المضبوط)،
+    *  فالمهلة ٤٥ ثانية: قياس النتيجة مش سباق مع المهلة. */
+   long deadline=System.currentTimeMillis()+45000;
    while(System.currentTimeMillis()<deadline){
     final String[] u={""};
     s.onActivity((MainActivity a)->{u[0]=MainActivity.lastExactUsed;});
