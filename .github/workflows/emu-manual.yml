@@ -9,6 +9,10 @@ on:
         description: 'Test to run, e.g. com.mahmoud.videoeditor.PreviewDeviceTest#draggingTheTrimBarMovesTheFrameAndTheClock'
         required: false
         default: 'com.mahmoud.videoeditor.PreviewDeviceTest#theLivePreviewPlaysPausesAndSeeks'
+      test_timeout:
+        description: 'Seconds the instrument call may run. 90 while iterating on a hang, 600 for a result you keep.'
+        required: false
+        default: '600'
 jobs:
   preview:
     runs-on: ubuntu-latest
@@ -85,7 +89,7 @@ jobs:
           # pipefail: without it `rc` is tee's status, so a run killed at the cap read as exit=0 and the gate
           # below failed with no summary line. That is what made run 52279183851 red while its numbers were fine.
           set -o pipefail
-          timeout 600 adb shell am instrument -w \
+          timeout ${{ inputs.test_timeout }} adb shell am instrument -w \
             -e class '${{ inputs.test_class }}' \
             com.mahmoud.videoeditor.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.txt
           rc=$?

@@ -183,13 +183,34 @@ public class MainActivity extends Activity {
   *  same process, no main-thread round trip, no log parsing. */
  static volatile long lastScrubMs=-1,lastExactMs=-1;
  private void showFrame(long ms){showFrame(ms,false);}
- /** وقت أقرب keyframe قبل ms. لما الفريم المضبوط يفشل، ده مكان الفريم اللي اترسم فعلًا،
-  *  فالمؤشر بيتحرك ليه بدل ما يفضل على وقت مش هو اللي على الشاشة. */
- private long syncTimeFor(Uri u,long ms){
-  android.media.MediaExtractor ex=new android.media.MediaExtractor();
-  try{ex.setDataSource(this,u,(java.util.Map<String,String>)null);int ti=-1;for(int i=0;i<ex.getTrackCount();i++){String m=ex.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME);if(m!=null&&m.startsWith("video/")){ti=i;break;}}if(ti<0)return -1;ex.selectTrack(ti);ex.seekTo(Math.max(0,ms)*1000,android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC);long t=ex.getSampleTime();return t<0?-1:t/1000;}catch(Exception e){return -1;}finally{try{ex.release();}catch(Exception ignored){}}
+ /** جدول أوقات الـkeyframes للفيديو الحالي. بيتحسب مرة على ثريد لوحده وقت أول طلب،
+  *  فمسار الرسم ما بيفتحش ملف تاني وهو بيرسم — ده اللي علّق الإمولاتور ٦٠٠ ثانية. */
+ private volatile Uri keyTableUri; private volatile long[] keyTable=null; private volatile boolean keyTableBusy=false;
+ private void buildKeyTable(final Uri u){
+  if(u==null||u.equals(keyTableUri)||keyTableBusy)return;
+  keyTableBusy=true;
+  new Thread(()->{
+   long[] t=null;android.media.MediaExtractor ex=new android.media.MediaExtractor();
+   try{ex.setDataSource(MainActivity.this,u,(java.util.Map<String,String>)null);int ti=-1;
+    for(int i=0;i<ex.getTrackCount();i++){String m=ex.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME);if(m!=null&&m.startsWith("video/")){ti=i;break;}}
+    if(ti>=0){ex.selectTrack(ti);java.util.ArrayList<Long> l=new java.util.ArrayList<>();
+     while(true){long ts=ex.getSampleTime();if(ts<0)break;if((ex.getSampleFlags()&android.media.MediaExtractor.SAMPLE_FLAG_SYNC)!=0)l.add(ts/1000);if(!ex.advance())break;}
+     if(!l.isEmpty()){t=new long[l.size()];for(int i=0;i<t.length;i++)t[i]=l.get(i);}}
+   }catch(Exception ignored){}finally{try{ex.release();}catch(Exception ignored){}}
+   if(u.equals(keyTableUri)||keyTableUri==null){keyTableUri=u;keyTable=t;}
+   keyTableBusy=false;
+  }).start();
  }
- private void showFrame(long ms,final boolean exact){android.util.Log.i("MOOCUTMEASURE","PREVIEW frame at "+ms+" ms exact="+exact);if(exact){lastExactMs=ms;lastExactUsed="";lastExactSyncMs=-1;}final Uri u=source;if(u==null)return;final boolean keyOn=chromaOnNow();final float[] keyCol=chromaKeyNow();final float keyTol=chromaToleranceNow();final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}String used="none";if(exact&&!forceSyncFallback&&android.os.Build.VERSION.SDK_INT>=27){try{b=frameRet.getScaledFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST,640,360);if(b!=null)used="SCALED_CLOSEST";}catch(Exception ig){}}if(b==null)b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,(exact&&!forceSyncFallback)?MediaMetadataRetriever.OPTION_CLOSEST:MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b==null&&exact&&!forceSyncFallback){try{b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);}catch(Exception ig2){}}if(b!=null&&"none".equals(used))used=exact?"CLOSEST":"SYNC";if(b==null){b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,exact?MediaMetadataRetriever.OPTION_CLOSEST_SYNC:MediaMetadataRetriever.OPTION_CLOSEST);if(b!=null)used=exact?"SYNC(fallback)":"CLOSEST(fallback)";}if(b==null){b=frameRet.getFrameAtTime();if(b!=null)used="default";}if(exact)lastExactUsed=used;if(exact&&"SYNC(fallback)".equals(used)){try{if(frameRet!=null)frameRet.release();}catch(Exception ignored){}frameRet=null;frameRetUri=null;final long sm=syncTimeFor(u,ms);if(sm>=0)runOnUiThread(()->{lastExactSyncMs=sm;lastHeadMs=sm;bar.setPlayhead(sm);timecode.setText(clockLine(sm));});}android.util.Log.i("MOOCUTMEASURE","PREVIEW decoded at "+ms+" ms exact="+exact+" used="+used+" null="+(b==null));if(b!=null&&b.getWidth()>1280){b=android.graphics.Bitmap.createScaledBitmap(b,1280,Math.max(1,b.getHeight()*1280/b.getWidth()),true);}if(b!=null&&keyOn)b=ChromaKeyCpu.apply(b,keyCol,keyTol);
+ /** وقت أقرب keyframe قبل ms من الجدول المحسوب. لو الجدول لسه مش جاهز بنرجّع -1 وبنكمّل الحساب
+  *  في الخلفية — مش بنستنى على ثريد الرسم. */
+ private long syncTimeFor(Uri u,long ms){
+  long[] t=keyTable;
+  if(t==null||!u.equals(keyTableUri)){buildKeyTable(u);return -1;}
+  int lo=0,hi=t.length-1,ans=-1;
+  while(lo<=hi){int mid=(lo+hi)/2;if(t[mid]<=ms){ans=mid;lo=mid+1;}else hi=mid-1;}
+  return ans<0?-1:t[ans];
+ }
+ private void showFrame(long ms,final boolean exact){android.util.Log.i("MOOCUTMEASURE","PREVIEW frame at "+ms+" ms exact="+exact);if(exact){lastExactMs=ms;lastExactUsed="";lastExactSyncMs=-1;buildKeyTable(source);}final Uri u=source;if(u==null)return;final boolean keyOn=chromaOnNow();final float[] keyCol=chromaKeyNow();final float keyTol=chromaToleranceNow();final long seq=frameSeq.incrementAndGet();frameExec.execute(()->{if(seq!=frameSeq.get())return;android.graphics.Bitmap b=null;try{if(frameRet==null||!u.equals(frameRetUri)){if(frameRet!=null)try{frameRet.release();}catch(Exception ignored){}frameRet=new MediaMetadataRetriever();frameRetUri=u;frameRet.setDataSource(this,u);}String used=FramePick.NONE;if(exact&&!forceSyncFallback&&android.os.Build.VERSION.SDK_INT>=27){try{b=frameRet.getScaledFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST,640,360);if(b!=null)used=FramePick.label(1,exact,forceSyncFallback);}catch(Exception ig){}}if(b==null&&!forceSyncFallback){try{b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,exact?MediaMetadataRetriever.OPTION_CLOSEST:MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b!=null)used=FramePick.label(2,exact,forceSyncFallback);}catch(Exception ig2){}}if(b==null&&exact){try{b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);if(b!=null)used=FramePick.label(3,exact,forceSyncFallback);}catch(Exception ig3){}}if(b==null){try{b=frameRet.getFrameAtTime(Math.max(0,ms)*1000,MediaMetadataRetriever.OPTION_CLOSEST);if(b!=null)used=FramePick.CLOSEST_FALLBACK;}catch(Exception ig4){}}if(b==null){b=frameRet.getFrameAtTime();if(b!=null)used=FramePick.DEFAULT;}if(exact)lastExactUsed=used;if(exact&&FramePick.SYNC_FALLBACK.equals(used)){try{if(frameRet!=null)frameRet.release();}catch(Exception ignored){}frameRet=null;frameRetUri=null;final long sm=syncTimeFor(u,ms);if(sm>=0)runOnUiThread(()->{lastExactSyncMs=sm;lastHeadMs=sm;bar.setPlayhead(sm);timecode.setText(clockLine(sm));});}android.util.Log.i("MOOCUTMEASURE","PREVIEW decoded at "+ms+" ms exact="+exact+" used="+used+" null="+(b==null));if(b!=null&&b.getWidth()>1280){b=android.graphics.Bitmap.createScaledBitmap(b,1280,Math.max(1,b.getHeight()*1280/b.getWidth()),true);}if(b!=null&&keyOn)b=ChromaKeyCpu.apply(b,keyCol,keyTol);
     // The mask is drawn by the same renderer the export uses, at the still frame's own size: a preview that
     // is built by a second implementation of the shape is a preview that can disagree with the file.
     if(b!=null)b=fitToCanvas(b);
