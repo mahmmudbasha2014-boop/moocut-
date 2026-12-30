@@ -755,23 +755,31 @@ public class EditorDeviceTest {
     Assert.assertNotNull("editor did not open",exp[0]);
     Thread.sleep(2500);
     final int[] geo=new int[4];
+    android.util.Log.i("MOOCUTMEASURE","FB step=flag-on");
     s.onActivity((MainActivity a)->{MainActivity.forceSyncFallback=true;MainActivity.lastExactMs=-1;MainActivity.lastExactUsed="";MainActivity.lastExactSyncMs=-1;
       int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
     android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
     float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
+    android.util.Log.i("MOOCUTMEASURE","FB step=drag-start px="+px+" py="+py+" barW="+geo[2]);
     long t1=android.os.SystemClock.uptimeMillis();
     android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
     dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
     for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-90f*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
     android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-90f,py,0);
     up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
+    android.util.Log.i("MOOCUTMEASURE","FB step=drag-end");
     long deadline=System.currentTimeMillis()+45000;
+    int spins=0;
     while(System.currentTimeMillis()<deadline){
      final String[] u={""};
+     if(spins%10==0)android.util.Log.i("MOOCUTMEASURE","FB step=loop spin="+spins+" before-onActivity");
      s.onActivity((MainActivity a)->{u[0]=MainActivity.lastExactUsed;});
+     if(spins%10==0)android.util.Log.i("MOOCUTMEASURE","FB step=loop spin="+spins+" used="+u[0]);
+     spins++;
      if(!"".equals(u[0]))break;
      Thread.sleep(200);
     }
+    android.util.Log.i("MOOCUTMEASURE","FB step=loop-exit spins="+spins);
     final long[] ms={-1},sync={-1},head={-1}; final String[] u={""};
     s.onActivity((MainActivity a)->{ms[0]=MainActivity.lastExactMs;u[0]=MainActivity.lastExactUsed;sync[0]=MainActivity.lastExactSyncMs;head[0]=a.lastHeadMs;});
     android.util.Log.i("MOOCUTMEASURE","SCRUB-END-FALLBACK asked="+ms[0]+" used="+u[0]+" sync="+sync[0]+" head="+head[0]);
