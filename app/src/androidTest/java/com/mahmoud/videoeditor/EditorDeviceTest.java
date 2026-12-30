@@ -733,6 +733,7 @@ public class EditorDeviceTest {
    android.util.Log.i("MOOCUTMEASURE","SCRUB-END frame ms="+ms[0]+" used="+u[0]);
    Assert.assertTrue("رفع الإصبع ماوصلش لمسار الفريم المضبوط خالص (lastExactMs="+ms[0]+")",ms[0]>=0);
    Assert.assertTrue("الفريم اللي اترسم بعد رفع الإصبع مش مضبوط: used="+u[0],u[0].startsWith("CLOSEST")||u[0].startsWith("SCALED_CLOSEST"));
+  }
  }
  @Test public void reorderExportedFramesAreInOrder() throws Exception {
   final File in=stage("frames15.mp4");
