@@ -780,14 +780,14 @@ public class EditorDeviceTest {
      Thread.sleep(200);
     }
     android.util.Log.i("MOOCUTMEASURE","FB step=loop-exit spins="+spins);
-    final long[] ms={-1},sync={-1},head={-1}; final String[] u={""};
-    s.onActivity((MainActivity a)->{ms[0]=MainActivity.lastExactMs;u[0]=MainActivity.lastExactUsed;sync[0]=MainActivity.lastExactSyncMs;head[0]=a.lastHeadMs;});
+    final long[] ms={MainActivity.lastExactMs},sync={MainActivity.lastExactSyncMs},head={MainActivity.lastFallbackHeadMs};
+    final String[] u={MainActivity.lastExactUsed};
     android.util.Log.i("MOOCUTMEASURE","SCRUB-END-FALLBACK asked="+ms[0]+" used="+u[0]+" sync="+sync[0]+" head="+head[0]);
     Assert.assertEquals("the fallback branch did not run: used="+u[0],"SYNC(fallback)",u[0]);
     Assert.assertTrue("المؤشر مااتحركش لوقت الفريم اللي على الشاشة (sync="+sync[0]+" head="+head[0]+")",sync[0]>=0&&head[0]==sync[0]);
     Assert.assertTrue("وقت الفريم المعروض لازم يبقى قبل الوقت المطلوب: sync="+sync[0]+" asked="+ms[0],sync[0]<ms[0]);
    }finally{
-    s.onActivity((MainActivity a)->{MainActivity.forceSyncFallback=false;});
+    MainActivity.forceSyncFallback=false;
    }
   }
  }
