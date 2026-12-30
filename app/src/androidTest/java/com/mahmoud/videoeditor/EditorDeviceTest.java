@@ -742,6 +742,47 @@ public class EditorDeviceTest {
    Assert.assertTrue("مؤشر على وقت وصورة على وقت تاني: used="+u[0]+" sync="+sync[0]+" head="+head[0],drewTheAsked||toldTheTruth);
   }
  }
+ /** الفرع التاني: لما الفريم المضبوط مش متاح، اللي على الشاشة هو keyframe — فلازم المؤشر
+  *  يقف على وقته هو، مش على الوقت اللي المستخدم اختاره. الفرع ده كان مكتوب ومش متحقق. */
+ @Test public void whenTheExactFrameIsMissingTheCursorMovesToTheFrameOnScreen() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   try{
+    Thread.sleep(1500);
+    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+    final android.view.View[] exp={null};
+    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+    Assert.assertNotNull("editor did not open",exp[0]);
+    Thread.sleep(2500);
+    final int[] geo=new int[4];
+    s.onActivity((MainActivity a)->{MainActivity.forceSyncFallback=true;MainActivity.lastExactMs=-1;MainActivity.lastExactUsed="";MainActivity.lastExactSyncMs=-1;
+      int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
+    long t1=android.os.SystemClock.uptimeMillis();
+    android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
+    dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
+    for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-90f*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
+    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-90f,py,0);
+    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
+    long deadline=System.currentTimeMillis()+45000;
+    while(System.currentTimeMillis()<deadline){
+     final String[] u={""};
+     s.onActivity((MainActivity a)->{u[0]=MainActivity.lastExactUsed;});
+     if(!"".equals(u[0]))break;
+     Thread.sleep(200);
+    }
+    final long[] ms={-1},sync={-1},head={-1}; final String[] u={""};
+    s.onActivity((MainActivity a)->{ms[0]=MainActivity.lastExactMs;u[0]=MainActivity.lastExactUsed;sync[0]=MainActivity.lastExactSyncMs;head[0]=a.lastHeadMs;});
+    android.util.Log.i("MOOCUTMEASURE","SCRUB-END-FALLBACK asked="+ms[0]+" used="+u[0]+" sync="+sync[0]+" head="+head[0]);
+    Assert.assertEquals("the fallback branch did not run: used="+u[0],"SYNC(fallback)",u[0]);
+    Assert.assertTrue("المؤشر مااتحركش لوقت الفريم اللي على الشاشة (sync="+sync[0]+" head="+head[0]+")",sync[0]>=0&&head[0]==sync[0]);
+    Assert.assertTrue("وقت الفريم المعروض لازم يبقى قبل الوقت المطلوب: sync="+sync[0]+" asked="+ms[0],sync[0]<ms[0]);
+   }finally{
+    s.onActivity((MainActivity a)->{MainActivity.forceSyncFallback=false;});
+   }
+  }
+ }
  @Test public void reorderExportedFramesAreInOrder() throws Exception {
   final File in=stage("frames15.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"frames_out.mp4");out.delete();
