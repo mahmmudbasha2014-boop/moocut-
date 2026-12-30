@@ -786,9 +786,11 @@ public class EditorDeviceTest {
     Assert.assertEquals("the fallback branch did not run: used="+u[0],"SYNC(fallback)",u[0]);
     Assert.assertTrue("المؤشر مااتحركش لوقت الفريم اللي على الشاشة (sync="+sync[0]+" head="+head[0]+")",sync[0]>=0&&head[0]==sync[0]);
     Assert.assertTrue("وقت الفريم المعروض لازم يبقى قبل الوقت المطلوب: sync="+sync[0]+" asked="+ms[0],sync[0]<ms[0]);
+    android.util.Log.i("MOOCUTMEASURE","FB step=before-close");
    }finally{
     MainActivity.forceSyncFallback=false;
    }
+   android.util.Log.i("MOOCUTMEASURE","FB step=after-close");
   }
  }
  @Test public void reorderExportedFramesAreInOrder() throws Exception {
