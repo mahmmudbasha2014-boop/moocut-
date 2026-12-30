@@ -771,9 +771,9 @@ public class EditorDeviceTest {
     long deadline=System.currentTimeMillis()+45000;
     int spins=0;
     while(System.currentTimeMillis()<deadline){
-     final String[] u={""};
-     if(spins%10==0)android.util.Log.i("MOOCUTMEASURE","FB step=loop spin="+spins+" before-onActivity");
-     s.onActivity((MainActivity a)->{u[0]=MainActivity.lastExactUsed;});
+     /* قراءة مباشرة من الحقل الساكن: اللوب ده مكانه على ثريد التست، مش على الـmain.
+        لو الاستعلام نفسه كان هو اللي بيعلّق، ده بيثبت إن السبب في onActivity مش في التطبيق. */
+     final String[] u={MainActivity.lastExactUsed};
      if(spins%10==0)android.util.Log.i("MOOCUTMEASURE","FB step=loop spin="+spins+" used="+u[0]);
      spins++;
      if(!"".equals(u[0]))break;
