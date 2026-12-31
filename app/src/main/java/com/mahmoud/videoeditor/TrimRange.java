@@ -13,7 +13,7 @@ public final class TrimRange {
  }
  static String normalize(String v) {
   StringBuilder b=new StringBuilder();
-  for(char c:v.trim().toCharArray()) { int d=Character.digit(c,10); b.append(d>=0?(char)('0'+d):c=='.'||c==','?'.':c); }
+  for(char c:v.trim().toCharArray()) { int d=Character.digit(c,10); b.append(d>=0?(char)('0'+d):c=='.'||c==','||c=='\u066B'?'.':c); }
   return b.toString();
  }
 }
