@@ -71,21 +71,8 @@ jobs:
             adb shell content call --uri content://media/external --method scan_volume --arg external_primary >/dev/null 2>&1 || true
             sleep 5
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"
-            # كلاس كلاس، وكل كلاس بسقف ١٣ دقيقة: الإمولاتور لو جمّد، الرن بيفشل في ١٣ دقيقة
-            # ويقول اسم الكلاس، بدل ما يقعد ساكت ٤٨ دقيقة. أول كلاس يفشل بيوقف الباقي.
-            rm -f /tmp/inst_failed
-            for C in com.mahmoud.videoeditor.AudioScanTest com.mahmoud.videoeditor.EditorDeviceTest com.mahmoud.videoeditor.FixtureSmokeTest com.mahmoud.videoeditor.PreviewDeviceTest; do
-              echo "==== CLASS $C ===="
-              t0=$(date +%s)
-              if timeout 780 ./gradlew -Pci connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=$C; then
-                echo "==== CLASS OK $C in $(( $(date +%s)-t0 ))s ===="
-              else
-                rc=$?
-                echo "==== CLASS FAILED $C (rc=$rc) after $(( $(date +%s)-t0 ))s ====" | tee /tmp/inst_failed
-                echo "==== STOPPING: the class above failed or the emulator stopped answering ===="
-                break
-              fi
-            done
+            # سطر واحد بالعافية: الـaction بينفّذ كل سطر في sh -c لوحده، فـfor متعدد السطور بيفشل بـ"end of file unexpected".
+            rm -f /tmp/inst_failed; for C in com.mahmoud.videoeditor.AudioScanTest com.mahmoud.videoeditor.EditorDeviceTest com.mahmoud.videoeditor.FixtureSmokeTest com.mahmoud.videoeditor.PreviewDeviceTest; do echo "==== CLASS $C ===="; t0=$(date +%s); if timeout 780 ./gradlew -Pci connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=$C; then echo "==== CLASS OK $C in $(( $(date +%s)-t0 ))s ===="; else rc=$?; echo "==== CLASS FAILED $C (rc=$rc) after $(( $(date +%s)-t0 ))s ====" | tee /tmp/inst_failed; echo "==== STOPPING: the class above failed or the emulator stopped answering ===="; break; fi; done
             adb logcat -d -t 20000 | grep -i SilenceCutsNumbers | tail -2 > silence_numbers.txt 2>&1; cat silence_numbers.txt
             # Every measurement a test printed, in the run log: a passing run used to carry none of its
             # numbers, so the only way to read them was to break a test on purpose.
