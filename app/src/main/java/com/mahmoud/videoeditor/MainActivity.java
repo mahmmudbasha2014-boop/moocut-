@@ -697,6 +697,17 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   // Edge-to-edge insets on Android 15.
   root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);root.addView(outer,new FrameLayout.LayoutParams(-1,-1));
+  /* شريط الأدوات السفلي كان بيتحط تحت شريط التنقل بتاع النظام (قِيس على الإمولاتور: آخره ٢٢٧٤ والشاشة ٢١٣٨).
+     بنقيس الفرق بين ارتفاع الجذر والمنطقة الظاهرة، ونحطه حشو تحت الشريط — والقياس ده بيسيب حالته صح
+     حتى لو الـinsets اشتغلت لوحدها (الفرق بيبقى صفر وقتها). */
+  root.post(()->{
+   try{
+    android.graphics.Rect vis=new android.graphics.Rect();root.getWindowVisibleDisplayFrame(vis);
+    int[] rl=new int[2];root.getLocationOnScreen(rl);
+    int gap=(rl[1]+root.getHeight())-vis.bottom;
+    if(toolBarWrap!=null&&gap>0)toolBarWrap.setPadding(0,0,0,dp(4)+gap);
+   }catch(Exception ignored){}
+  });
   status=text("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(12),dp(16),dp(6));status.setBackgroundColor(0xff0F151D);status.setMaxLines(2);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
   FrameLayout content=new FrameLayout(this);contentBox=content;outer.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout box;

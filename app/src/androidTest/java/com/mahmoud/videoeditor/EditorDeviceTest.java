@@ -3446,7 +3446,7 @@ public class EditorDeviceTest {
    Assert.assertNotNull("editor screen did not appear after picking a video",exp[0]);
    Thread.sleep(3000);shot("ui_editor.png");
    // layout proof: the tool bar sits fully on screen, below the timeline, not on top of it
-   final int[] m={-1,-1,-1,-1,-1};
+   final int[] m={-1,-1,-1,-1,-1,-1};
    s.onActivity((MainActivity a)->{
     android.view.View decor=a.getWindow().getDecorView();
     android.view.View trim=findType(decor,TrimBar.class);
@@ -3461,6 +3461,12 @@ public class EditorDeviceTest {
     m[3]=a.getResources().getDisplayMetrics().heightPixels;
     m[4]=trim==null?0:trim.getHeight();
     android.util.Log.i("MOOCUTMEASURE","BAR screen="+m[3]+" timelineBottom="+m[0]+" barTop="+m[1]+" barBottom="+m[2]+" barH="+(tb==null?-1:tb.getHeight())+" vis="+(tb==null?-1:tb.getVisibility()));
+    /* آخر صف أزرار بيلمسه المستخدم هو اللي لازم يبان كامل فوق شريط التنقل. */
+    int maxb=-1;
+    if(tb!=null){for(int i=0;i<tb.getChildCount();i++){android.view.View c=tb.getChildAt(i);if(!(c instanceof android.view.ViewGroup))continue;android.view.ViewGroup g=(android.view.ViewGroup)c;
+     for(int j=0;j<g.getChildCount();j++){android.view.View tc=g.getChildAt(j);if(tc.getVisibility()!=android.view.View.VISIBLE)continue;int[] tl=new int[2];tc.getLocationOnScreen(tl);int bb=tl[1]+tc.getHeight();if(bb>maxb)maxb=bb;}}}
+    m[5]=maxb;
+    android.util.Log.i("MOOCUTMEASURE","ICONS screen="+m[3]+" iconsBottom="+maxb+" padBottom="+(tb==null?-1:tb.getPaddingBottom()));
    });
    s.onActivity((MainActivity a)->{
     android.view.View decor=a.getWindow().getDecorView();
@@ -3477,7 +3483,7 @@ public class EditorDeviceTest {
    Assert.assertTrue("timeline bar not laid out",m[4]>0);
    Assert.assertTrue("tool bar not found on screen: top "+m[1]+" bottom "+m[2],m[1]>0&&m[2]>m[1]);
    Assert.assertTrue("timeline ("+m[0]+") overlaps the tool bar ("+m[1]+")",m[0]<=m[1]);
-   Assert.assertTrue("tool bar runs off screen: bottom "+m[2]+" > screen "+m[3],m[2]<=m[3]);
+   Assert.assertTrue("the last row of tools is behind the navigation bar: bottom "+m[5]+" > screen "+m[3],m[5]>0&&m[5]<=m[3]);
    // each tool panel, opened by a real click on the real bottom-bar icon
    String[][] panels={{"نص","ui_text.png"},{"فلاتر","ui_filters.png"},{"تأثيرات","ui_effects.png"},{"ملصقات","ui_stickers.png"},{"ماسك","ui_mask.png"}};
    for(String[] p:panels){openTool(s,p[0]);Thread.sleep(1200);shot(p[1]);}
