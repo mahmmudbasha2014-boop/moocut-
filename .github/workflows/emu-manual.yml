@@ -30,6 +30,12 @@ jobs:
           ./gradlew -Pci assembleDebug assembleDebugAndroidTest testDebugUnitTest --no-daemon
           echo "==== unit tests ===="
           find app/build/test-results -name '*.xml' -exec grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' {} \; | head -20
+      - name: Keep the APK this run built
+        uses: actions/upload-artifact@v4
+        with:
+          name: moocut-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - name: Licences, image, AVD — each one checked on disk
         run: |
           set -x
