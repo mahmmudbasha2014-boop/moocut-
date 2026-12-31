@@ -1752,6 +1752,9 @@ public class EditorDeviceTest {
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    android.util.Log.i("MOOCUTMEASURE","STEP 3 editor open");
+   final MainActivity[] act={null};
+   s.onActivity(a->{act[0]=a;});
+   android.util.Log.i("MOOCUTMEASURE","STEP 3b activity held="+(act[0]!=null));
    // move the playhead and cut the start there
    final int[] geo=new int[4];
    s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
@@ -1766,14 +1769,16 @@ public class EditorDeviceTest {
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
    Thread.sleep(700);
    /* السؤال الوحيد: البلوك بيوصل للمين ثريد ولا لأ؟ سطر قبله، وسطر جوّاه، وسطر بعده. */
-   android.util.Log.i("MOOCUTMEASURE","STEP 5a before onActivity(click)");
-   s.onActivity((MainActivity a)->{android.util.Log.i("MOOCUTMEASURE","STEP 5b inside onActivity(click)");android.view.View b=findButton(a.getWindow().getDecorView(),"قص البداية هنا");Assert.assertNotNull("cut start button",b);b.performClick();});
-   android.util.Log.i("MOOCUTMEASURE","STEP 5c after onActivity(click)");
+   /* onActivity بيستنى الأكتيفيتي ترجع RESUMED، ووقت التجميد البلوك ما وصلش للمين ثريد أصلًا
+      (STEP 5a طلع و5b ما طلعش). runOnMainSync بينفّذ على المين ثريد من غير الشرط ده. */
+   android.util.Log.i("MOOCUTMEASURE","STEP 5a before runOnMainSync(click)");
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.util.Log.i("MOOCUTMEASURE","STEP 5b inside runOnMainSync(click)");android.view.View b=findButton(act[0].getWindow().getDecorView(),"قص البداية هنا");Assert.assertNotNull("cut start button",b);b.performClick();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 5c after runOnMainSync(click)");
    Thread.sleep(2000);
    final long[] cut={-1};
-   android.util.Log.i("MOOCUTMEASURE","STEP 5d before onActivity(startMs)");
-   s.onActivity((MainActivity a)->{android.util.Log.i("MOOCUTMEASURE","STEP 5e inside onActivity(startMs)");cut[0]=a.bar.startMs();});
-   android.util.Log.i("MOOCUTMEASURE","STEP 5f after onActivity(startMs) cut="+cut[0]);
+   android.util.Log.i("MOOCUTMEASURE","STEP 5d before runOnMainSync(startMs)");
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.util.Log.i("MOOCUTMEASURE","STEP 5e inside runOnMainSync(startMs)");cut[0]=act[0].bar.startMs();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 5f after runOnMainSync(startMs) cut="+cut[0]);
    Assert.assertTrue("the start was not cut ("+cut[0]+")",cut[0]>800);
    android.util.Log.i("MOOCUTMEASURE","STEP 6 cut done, go home");
    // go home: the project must be listed
