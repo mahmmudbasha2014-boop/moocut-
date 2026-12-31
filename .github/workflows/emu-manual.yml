@@ -154,6 +154,9 @@ jobs:
           # أندرويد ١٢+ بيكتب trace_00 بدل traces.txt، والخطوة القديمة كانت بتقرا الملف الغلط
           # فما كانش فيه ستاك للثريد الرئيسي وقت التجميد.
           adb shell 'cat /data/anr/trace_* 2>/dev/null' | grep -A 45 -E '^"main"' | head -140 || true
+          # ستاك ثريد التست نفسه: التطبيق بيكون سايب وقت التجميد، فاللي بيهم هو الرانر.
+          adb shell 'ps -A | grep -i videoeditor' || true
+          for pid in $(adb shell 'ps -A | grep -i videoeditor' | tr -d '\r' | awk '{print $2}'); do echo "==== debuggerd $pid ===="; timeout 30 adb shell "debuggerd -b $pid" | sed -n '1,140p' || true; done
       - name: The measurements the tests logged
         if: always()
         run: |
