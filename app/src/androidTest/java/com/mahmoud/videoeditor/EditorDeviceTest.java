@@ -3495,6 +3495,36 @@ public class EditorDeviceTest {
    // each tool panel, opened by a real click on the real bottom-bar icon
    String[][] panels={{"نص","ui_text.png"},{"فلاتر","ui_filters.png"},{"تأثيرات","ui_effects.png"},{"ملصقات","ui_stickers.png"},{"ماسك","ui_mask.png"}};
    for(String[] p:panels){openTool(s,p[0]);Thread.sleep(1200);shot(p[1]);}
+   /* آخر صف في الشيت (خانات البداية/النهاية) لازم يتسحب فوق شريط الأدوات، مش يفضل مدفون تحته. */
+   openTool(s,"قص");Thread.sleep(1200);
+   android.app.UiAutomation ua2=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+   for(int k=0;k<16;k++){
+    final boolean[] more={false};
+    s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());more[0]=sv!=null&&sv.canScrollVertically(1);});
+    if(!more[0])break;
+    final int[] g={0,0,0,0};
+    s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());int[] l=new int[2];sv.getLocationOnScreen(l);g[0]=l[0];g[1]=l[1];g[2]=sv.getWidth();g[3]=sv.getHeight();});
+    swipe(ua2,android.os.SystemClock.uptimeMillis(),g[0]+g[2]/2f,g[1]+g[3]*0.85f,g[1]+g[3]*0.15f);
+    Thread.sleep(400);
+   }
+   shot("ui_trim_end.png");
+   final int[] sm={-1,-1,-1};
+   s.onActivity((MainActivity a)->{
+    android.view.ViewGroup tb=a.toolBarView();
+    int[] bl=new int[2];if(tb!=null)tb.getLocationOnScreen(bl);
+    sm[0]=tb==null?-1:bl[1];
+    android.view.View sv=shownScroll(a.getWindow().getDecorView());
+    if(sv!=null){
+     int[] sl=new int[2];sv.getLocationOnScreen(sl);sm[2]=sl[1]+sv.getHeight();
+     android.view.ViewGroup host=(android.view.ViewGroup)((android.widget.ScrollView)sv).getChildAt(0);
+     int maxb=-1;
+     for(int i=0;i<host.getChildCount();i++){android.view.View p=host.getChildAt(i);if(p.getVisibility()!=android.view.View.VISIBLE||!(p instanceof android.view.ViewGroup))continue;android.view.ViewGroup pg=(android.view.ViewGroup)p;
+      for(int j=0;j<pg.getChildCount();j++){android.view.View c=pg.getChildAt(j);if(c.getVisibility()!=android.view.View.VISIBLE)continue;int[] cl=new int[2];c.getLocationOnScreen(cl);int bb=cl[1]+c.getHeight();if(bb>maxb)maxb=bb;}}
+     sm[1]=maxb;
+    }
+    android.util.Log.i("MOOCUTMEASURE","SHEET barTop="+sm[0]+" lastControlBottom="+sm[1]+" scrollBottom="+sm[2]);
+   });
+   Assert.assertTrue("the sheet's last row is buried under the tool bar: bottom "+sm[1]+" > barTop "+sm[0],sm[1]>0&&sm[1]<=sm[0]);
   }
  }
  private void shot(String name) throws Exception {
