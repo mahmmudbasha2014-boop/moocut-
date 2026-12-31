@@ -1741,19 +1741,23 @@ public class EditorDeviceTest {
 
  /** A cut edit must be saved as a project and come back when the project is reopened. */
  @Test public void projectSavesAndReopens() throws Exception {
+  android.util.Log.i("MOOCUTMEASURE","STEP 1 stage");
   final File in=stage("red_blue.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
+   android.util.Log.i("MOOCUTMEASURE","STEP 2 pick video");
    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
+   android.util.Log.i("MOOCUTMEASURE","STEP 3 editor open");
    // move the playhead and cut the start there
    final int[] geo=new int[4];
    s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
+   android.util.Log.i("MOOCUTMEASURE","STEP 4 swipe the timeline");
    long t1=android.os.SystemClock.uptimeMillis();
    android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
    dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
@@ -1761,18 +1765,22 @@ public class EditorDeviceTest {
    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-72f,py,0);
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
    Thread.sleep(700);
+   android.util.Log.i("MOOCUTMEASURE","STEP 5 click cut-start");
    s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"قص البداية هنا");Assert.assertNotNull("cut start button",b);b.performClick();});
    Thread.sleep(2000);
    final long[] cut={-1};
    s.onActivity((MainActivity a)->{cut[0]=a.bar.startMs();});
    Assert.assertTrue("the start was not cut ("+cut[0]+")",cut[0]>800);
+   android.util.Log.i("MOOCUTMEASURE","STEP 6 cut done, go home");
    // go home: the project must be listed
    s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"رجوع");Assert.assertNotNull("close button",b);b.performClick();});
    Thread.sleep(1200);
+   android.util.Log.i("MOOCUTMEASURE","STEP 7 home shown, screenshot");
    shot("ui_projects.png");
    final android.view.View[] open={null};
    for(int i=0;i<20&&open[0]==null;i++){Thread.sleep(300);s.onActivity((MainActivity a)->{open[0]=findTag(a.getWindow().getDecorView(),"project-card");});}
    Assert.assertNotNull("no saved project on the home screen",open[0]);
+   android.util.Log.i("MOOCUTMEASURE","STEP 8 project card found, reopen");
    s.onActivity((MainActivity a)->{open[0].performClick();});
    final android.view.View[] again={null};
    for(int i=0;i<40&&again[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{again[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
@@ -1780,6 +1788,7 @@ public class EditorDeviceTest {
    Thread.sleep(2500);
    final long[] back={-1};
    s.onActivity((MainActivity a)->{back[0]=a.bar.startMs();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 9 reopened, screenshot");
    shot("ui_project_reopened.png");
    Assert.assertEquals("the saved cut did not come back",cut[0],back[0],60);
   }
