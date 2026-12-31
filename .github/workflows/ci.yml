@@ -68,6 +68,9 @@ jobs:
             adb shell pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO || true
             adb shell pm grant com.mahmoud.videoeditor android.permission.READ_EXTERNAL_STORAGE || true
             adb push /tmp/long_project.mp4 /sdcard/Download/long_project.mp4
+            # ونفس الملف في مجلد التطبيق: القراءة منه مش محتاجة صلاحية ولا فحص وسائط.
+            adb shell mkdir -p /sdcard/Android/data/com.mahmoud.videoeditor/files || true
+            adb push /tmp/long_project.mp4 /sdcard/Android/data/com.mahmoud.videoeditor/files/long_project.mp4 || true
             adb shell content call --uri content://media/external --method scan_volume --arg external_primary >/dev/null 2>&1 || true
             sleep 5
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"

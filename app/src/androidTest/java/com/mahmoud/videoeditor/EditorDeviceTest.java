@@ -1404,6 +1404,17 @@ public class EditorDeviceTest {
  private File longFixture(android.content.Context ctx) throws Exception {
   final File out=new File(ctx.getCacheDir(),"long_project.mp4");
   if(out.length()>1000000&&fixturePlays(out)) return out;
+  /* المسار المباشر الأول: الـci بيحط الملف في مجلد التطبيق نفسه. MediaStore كان بيوري
+     صف بحجم صفر (الفحص ما خلّصش) والنسخة بتطلع فاضية، والتست بيفشل برسالة عن التطبيق. */
+  try{
+   File direct=new File(ctx.getExternalFilesDir(null),"long_project.mp4");
+   if(direct.isFile()&&direct.length()>1000000){
+    java.io.FileOutputStream os=new java.io.FileOutputStream(out);
+    java.io.FileInputStream is=new java.io.FileInputStream(direct);
+    try{byte[] buf=new byte[1<<16];int n;while((n=is.read(buf))>0)os.write(buf,0,n);}finally{is.close();os.close();}
+    if(out.length()>1000000&&fixturePlays(out)) return out;
+   }
+  }catch(Exception ignored){}
   long lastSize=0;
   for(int attempt=0;attempt<5;attempt++){
    android.net.Uri found=null;
