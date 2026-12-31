@@ -9,6 +9,10 @@ on:
         description: 'Test to run, e.g. com.mahmoud.videoeditor.PreviewDeviceTest#draggingTheTrimBarMovesTheFrameAndTheClock'
         required: false
         default: 'com.mahmoud.videoeditor.PreviewDeviceTest#theLivePreviewPlaysPausesAndSeeks'
+      extra_args:
+        description: 'Extra am instrument arguments, e.g. -e log true (print the test order without running) or -e numShards 3 -e shardIndex 0'
+        required: false
+        default: ''
       test_timeout:
         description: 'Seconds the instrument call may run. 90 while iterating on a hang, 600 for a result you keep.'
         required: false
@@ -96,7 +100,7 @@ jobs:
           # below failed with no summary line. That is what made run 52279183851 red while its numbers were fine.
           set -o pipefail
           timeout ${{ inputs.test_timeout }} adb shell am instrument -w \
-            -e class '${{ inputs.test_class }}' \
+            -e class '${{ inputs.test_class }}' ${{ inputs.extra_args }} \
             com.mahmoud.videoeditor.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.txt
           rc=$?
           echo "instrument exit=$rc"

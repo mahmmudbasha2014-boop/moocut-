@@ -1409,11 +1409,14 @@ public class EditorDeviceTest {
    android.net.Uri found=null;
    try(android.database.Cursor c=ctx.getContentResolver().query(
        android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-       new String[]{android.provider.MediaStore.Video.Media._ID,android.provider.MediaStore.Video.Media.DISPLAY_NAME},
+       new String[]{android.provider.MediaStore.Video.Media._ID,android.provider.MediaStore.Video.Media.DISPLAY_NAME,android.provider.MediaStore.Video.Media.SIZE},
        null,null,null)){
     while(c!=null&&c.moveToNext()){
      String name=c.getString(1);
-     if(name!=null&&name.startsWith("long_project")){found=android.content.ContentUris.withAppendedId(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,c.getLong(0));break;}
+     /* الصف بيظهر في MediaStore قبل ما الفحص يخلص، وساعتها الحجم صفر — النسخة بتطلع فاضية
+        والتست بيفشل برسالة عن التطبيق وهو مشكلة تجهيز. مش بناخد الصف غير لما الحجم يبقى صح. */
+     long size=c.getLong(2);
+     if(name!=null&&name.startsWith("long_project")&&size>1000000){found=android.content.ContentUris.withAppendedId(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,c.getLong(0));break;}
     }
    }
    if(found!=null){
