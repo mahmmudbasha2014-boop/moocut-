@@ -42,6 +42,45 @@ public class EditorDeviceTest {
   return null;
  }
 
+ /** قاعدة محمود من أول يوم: أرقام لاتينية في كل حاجة. الجهاز عربي-هندي افتراضيًا، وكان
+  *  في الشاشة الواحدة «٠:٠١» و«٤٫٠٠٠» جنب «1080p» و«1280×720». التست ده بيقرا النص الظاهر
+  *  على الشاشة نفسها (مش الكود) ويفشل لو لقى أي رقم عربي-هندي أو فاصلة عشرية عربية. */
+ @Test public void everyNumberOnScreenIsLatin() throws Exception {
+  final File in=stage("h264_aac.mp4");
+  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   Thread.sleep(1500);
+   final MainActivity[] act={null};
+   s.onActivity(a->act[0]=a);
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->act[0].onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in))));
+   final android.view.View[] exp={null};
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{exp[0]=findText(act[0].getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   Assert.assertNotNull("editor did not open",exp[0]);
+   Thread.sleep(2500);
+   final java.util.List<String> bad=new java.util.ArrayList<>();
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->scanArabicDigits(act[0].getWindow().getDecorView(),bad));
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View b=findDesc(act[0].getWindow().getDecorView(),"قص");if(b!=null)b.performClick();});
+   Thread.sleep(1500);
+   shot("ui_latin_digits.png");
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->scanArabicDigits(act[0].getWindow().getDecorView(),bad));
+   final String[] bubble={""};
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->bubble[0]=act[0].bar.bubbleText());
+   if(hasArabicDigits(bubble[0]))bad.add("شريحة التايم لاين: "+bubble[0]);
+   Assert.assertTrue("أرقام عربية-هندية ظاهرة على الشاشة: "+bad,bad.isEmpty());
+  }
+ }
+
+ private static boolean hasArabicDigits(String t){
+  if(t==null)return false;
+  for(int i=0;i<t.length();i++){char c=t.charAt(i);if((c>='\u0660'&&c<='\u0669')||(c>='\u06F0'&&c<='\u06F9')||c=='\u066B'||c=='\u066C')return true;}
+  return false;
+ }
+
+ private static void scanArabicDigits(android.view.View v,java.util.List<String> bad){
+  if(v==null)return;
+  if(v instanceof android.widget.TextView){CharSequence cs=((android.widget.TextView)v).getText();if(cs!=null&&hasArabicDigits(cs.toString()))bad.add(cs.toString());}
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)scanArabicDigits(g.getChildAt(i),bad);}
+ }
+
  private File stage(String name) throws IOException {
   Context test=InstrumentationRegistry.getInstrumentation().getContext();
   Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -117,7 +156,7 @@ public class EditorDeviceTest {
    Thread.sleep(900);
    s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{Assert.assertNotNull("feather label",findShownText(a.getWindow().getDecorView(),"نعومة الحواف: ٣٠٪"));a.applyMaskFeather(60);});
+   s.onActivity((MainActivity a)->{Assert.assertNotNull("feather label",findShownText(a.getWindow().getDecorView(),"نعومة الحواف: 30٪"));a.applyMaskFeather(60);});
    Thread.sleep(900);shot("ui_mask_feather.png");
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
@@ -187,7 +226,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->a.addMaskKey());
    Thread.sleep(500);
    final String[] second={""};s.onActivity((MainActivity a)->{second[0]=a.statusText();});
-   Assert.assertTrue("the second mask key was not stored (app said: "+second[0]+")",second[0].contains("مفتاح ماسك")&&second[0].contains("٢"));
+   Assert.assertTrue("the second mask key was not stored (app said: "+second[0]+")",second[0].contains("مفتاح ماسك")&&second[0].contains("2"));
    shot("ui_mask_keys.png");
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
@@ -463,7 +502,7 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->a.addChromaKey());
    Thread.sleep(500);
    final String[] said={""};s.onActivity((MainActivity a)->{said[0]=a.statusText();});
-   Assert.assertTrue("the second strength key was not stored (app said: "+said[0]+")",said[0].contains("مفتاح إزالة")&&said[0].contains("٢"));
+   Assert.assertTrue("the second strength key was not stored (app said: "+said[0]+")",said[0].contains("مفتاح إزالة")&&said[0].contains("2"));
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
@@ -721,8 +760,8 @@ public class EditorDeviceTest {
    for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-90f*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-90f,py,0);
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
-   /* الإمولاتور بيرسم الفريم المضبوط بعد ~١٠ ثوان (لأنه بيفك من أقرب keyframe قبل الطلب المضبوط)،
-    *  فالمهلة ٤٥ ثانية: قياس النتيجة مش سباق مع المهلة. */
+   /* الإمولاتور بيرسم الفريم المضبوط بعد ~10 ثوان (لأنه بيفك من أقرب keyframe قبل الطلب المضبوط)،
+    *  فالمهلة 45 ثانية: قياس النتيجة مش سباق مع المهلة. */
    long deadline=System.currentTimeMillis()+45000;
    while(System.currentTimeMillis()<deadline){
     final String[] u={""};
@@ -736,7 +775,7 @@ public class EditorDeviceTest {
    android.util.Log.i("MOOCUTMEASURE","SCRUB-END frame ms="+ms[0]+" used="+u[0]+" sync="+sync[0]+" head="+head[0]);
    Assert.assertTrue("رفع الإصبع ماوصلش لمسار الفريم المضبوط خالص (lastExactMs="+ms[0]+")",ms[0]>=0);
    /* حالتين صح بس: الفريم المعروض هو المطلوب، أو المؤشر اتحرك لوقت الفريم المعروض.
-      الدقة الكاذبة هي الغلط الوحيدة: مؤشر على ١٥٣٠ وصورة عند ١٢٠٠. */
+      الدقة الكاذبة هي الغلط الوحيدة: مؤشر على 1530 وصورة عند 1200. */
    boolean drewTheAsked = u[0].startsWith("CLOSEST")||u[0].startsWith("SCALED_CLOSEST");
    boolean toldTheTruth = "SYNC(fallback)".equals(u[0]) && sync[0]>=0 && head[0]==sync[0];
    Assert.assertTrue("مؤشر على وقت وصورة على وقت تاني: used="+u[0]+" sync="+sync[0]+" head="+head[0],drewTheAsked||toldTheTruth);
@@ -1218,7 +1257,7 @@ public class EditorDeviceTest {
    Thread.sleep(2500);
    openTool(s,"نسبة");
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"٩:١٦");Assert.assertNotNull("9:16 chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"9:16");Assert.assertNotNull("9:16 chip",c);c.performClick();});
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
@@ -1286,7 +1325,7 @@ public class EditorDeviceTest {
    Thread.sleep(2500);
    openTool(s,"نسبة");
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"٩٠°");Assert.assertNotNull("rotate 90 chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"90°");Assert.assertNotNull("rotate 90 chip",c);c.performClick();});
    Thread.sleep(600);
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
@@ -1568,7 +1607,7 @@ public class EditorDeviceTest {
    Thread.sleep(1200);
    final long[] removed={0},trim={0};
    s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted after splitting at "+head[0]+" ms (trim "+a.bar.startMs()+".."+a.bar.endMs()+")",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];trim[0]=a.bar.endMs()-a.bar.startMs();});
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1605,7 +1644,7 @@ public class EditorDeviceTest {
    final long startSec=Math.min(10,Math.max(0,endSec-2));
    s.onActivity((MainActivity a)->{a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1662,7 +1701,7 @@ public class EditorDeviceTest {
    final long[] total={0};
    s.onActivity((MainActivity a)->{total[0]=a.projectMs();});
    Assert.assertTrue("the project should hold both clips, got "+total[0]+" ms",total[0]>30000);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1690,7 +1729,7 @@ public class EditorDeviceTest {
    waitForClip(s);
    s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText("13");});
    Thread.sleep(1200);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1721,7 +1760,7 @@ public class EditorDeviceTest {
    final long endSec=Math.max(20,(srcMs-10000)/1000);
    s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"١٫٥×");Assert.assertNotNull("1.5x chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"1.5×");Assert.assertNotNull("1.5x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1756,10 +1795,10 @@ public class EditorDeviceTest {
 
  /** The percentage the status line shows, or -1 when it shows no number yet. */
  private static int pctOf(String s){
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("([٠-٩]+)٪").matcher(s);
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("([0-9]+)٪").matcher(s);
   if(!m.find())return -1;
   StringBuilder b=new StringBuilder();
-  for(char ch:m.group(1).toCharArray())b.append((char)('0'+(ch-'٠')));
+  for(char ch:m.group(1).toCharArray())b.append((char)('0'+(ch-'0')));
   try{return Integer.parseInt(b.toString());}catch(Exception e){return -1;}
  }
 
@@ -2124,7 +2163,7 @@ public class EditorDeviceTest {
   final File in=stage("red_blue.mp4");
   android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   for(ProjectStore.Project q:ProjectStore.list(ctx))ProjectStore.delete(ctx,q.id);
-  ProjectStore.Project p=new ProjectStore.Project();p.id="cold1";p.name="مشروع ٧";p.uri=Uri.fromFile(in).toString();p.musicUri="";p.durationMs=4000;p.startMs=0;p.endMs=4000;
+  ProjectStore.Project p=new ProjectStore.Project();p.id="cold1";p.name="مشروع 7";p.uri=Uri.fromFile(in).toString();p.musicUri="";p.durationMs=4000;p.startMs=0;p.endMs=4000;
   ProjectStore.save(ctx,p);
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2500);
@@ -2261,7 +2300,7 @@ public class EditorDeviceTest {
     final String[] label={""};
     s.onActivity((GalleryActivity x)->{android.widget.TextView n=(android.widget.TextView)findTag(x.getWindow().getDecorView(),"gallery-next");label[0]=n.getText().toString();});
     shot("ui_gallery_multi.png");
-    Assert.assertTrue("confirm button should say two were picked, said "+label[0],label[0].contains("٢"));
+    Assert.assertTrue("confirm button should say two were picked, said "+label[0],label[0].contains("2"));
     s.onActivity((GalleryActivity x)->{findTag(x.getWindow().getDecorView(),"gallery-next").performClick();});
     Thread.sleep(800);
     android.app.Instrumentation.ActivityResult r=s.getResult();
@@ -2678,7 +2717,7 @@ public class EditorDeviceTest {
     while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)))Thread.sleep(2000);
    }
    Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)));
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"١) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"1) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
    // the recogniser runs on the phone: wait for cues to appear rather than for a fixed number of seconds
    java.util.List<String> texts=new java.util.ArrayList<>();
    long deadline=System.currentTimeMillis()+300000;
@@ -2732,7 +2771,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"١) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"1) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
    long deadline=System.currentTimeMillis()+300000;
    while(System.currentTimeMillis()<deadline&&got[0]==null){
     Thread.sleep(2000);
@@ -2783,7 +2822,7 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"١) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"1) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
    long deadline=System.currentTimeMillis()+420000;
    while(System.currentTimeMillis()<deadline&&got[0]==null){
     Thread.sleep(2000);
@@ -3084,7 +3123,7 @@ public class EditorDeviceTest {
    Thread.sleep(2500);
    openTool(s,"سرعة");
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(500);
    shot("ui_speed.png");
    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
@@ -3143,7 +3182,7 @@ public class EditorDeviceTest {
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{Assert.assertEquals("no part was deleted",1,act[0].holes.size());long[] h=act[0].holes.get(0);removed[0]=h[1]-h[0];});
    openTool(s,"سرعة");
    Thread.sleep(600);
-   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View c=findText(act[0].getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View c=findText(act[0].getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(600);
    shot("ui_speed_with_cut.png");
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View b=findText(act[0].getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});

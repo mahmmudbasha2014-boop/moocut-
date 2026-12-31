@@ -6,8 +6,8 @@ package com.mahmoud.videoeditor;
  *  `OPTION_CLOSEST_SYNC` كان بيتكتب في اللوج `used=CLOSEST`. يعني اللوج اللي المفروض يبقى
  *  دليل كان بيبقى رواية، ومحدش يقدر يفرّق من قراءته بين طلب مضبوط وطلب keyframe.
  *
- *  المحاولات بالترتيب: ١ المسحوب المضبوط (getScaledFrameAtTime) · ٢ طلب مضبوط أو keyframe
- *  حسب `exact` · ٣ الرجوع للـkeyframe بعد ما المضبوط يفشل.
+ *  المحاولات بالترتيب: 1 المسحوب المضبوط (getScaledFrameAtTime) · 2 طلب مضبوط أو keyframe
+ *  حسب `exact` · 3 الرجوع للـkeyframe بعد ما المضبوط يفشل.
  */
 public final class FramePick {
   public static final String SCALED_CLOSEST = "SCALED_CLOSEST";

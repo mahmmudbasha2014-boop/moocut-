@@ -48,8 +48,10 @@ public class MainActivity extends Activity {
  private final java.util.ArrayList<File> prepassTemps=new java.util.ArrayList<>();
  private Runnable speedPrepassNext; private TrimRange playingRange; private float pass2Speed=0; private File pass1Out;
  ImageView thumb,homeLogo; View videoFrame; private int waits=0; private final java.util.concurrent.atomic.AtomicLong frameSeq=new java.util.concurrent.atomic.AtomicLong(); private final java.util.concurrent.ExecutorService frameExec=java.util.concurrent.Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"frame");t.setDaemon(true);return t;}); private TextView homeHead,homeSub; private LinearLayout modelBox; private LinearLayout[] panels; private Spinner speedSpin,volSpin,ratioSpin,rotSpin,qualSpin,fpsSpin,qualLevelSpin; private Spinner asrLangSpin,asrQualitySpin; private LinearLayout exportSheet; private FrameLayout contentBox; private ToolIcon[] toolBtns; private Button play; TextView timecode; private TextView qualityChip; private int adjB=0,adjC=0,adjS=100; private final java.util.ArrayList<StickerOverlay> stickers=new java.util.ArrayList<>(); private int stickerPos=0; private float stickerSize=0.18f; private int fitPos=0; private Spinner fitSpin; private int transitionPos=0; private int transitionMs=500; private Spinner transitionSpin; private TextView transitionLabel; private TextView adjBLabel,adjCLabel,adjSLabel; private android.widget.SeekBar adjBBar,adjCBar,adjSBar;
- private static final char[] AR_DIGITS={'\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'};
- static String arDigits(String s){if(s==null)return null;StringBuilder b=new StringBuilder(s.length());for(int i=0;i<s.length();i++){char c=s.charAt(i);if(c>='0'&&c<='9')b.append(AR_DIGITS[c-'0']);else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
+ /** قاعدة محمود: أرقام لاتينية في كل حاجة. الدالة دي كانت بتحوّل الأرقام لعربية-هندية
+  *  («0:01» و«4.000»)، وده اللي خلّى الشاشة فيها عربي-هندي جنب «1080p» لاتيني.
+  *  pass-through بدل شيل النداءات: أي حد يستخدمها بعد كده يفضل لاتيني. */
+ static String arDigits(String s){return s;}
  /** The clock, and how much of the clip is selected. The denominator is the whole clip, which a reader can
   *  take for the length of what will be saved; the selection is the number that decides the file's length. */
  /** The last line the clock showed. The device test reads it directly: same process, no main-thread trip. */
@@ -58,7 +60,7 @@ public class MainActivity extends Activity {
  /** While a handle is held the clock has to read the same second the selection reads. The clock floors to the
   * second (17960 ms -> 00:17) and the selection rounds to one decimal (17960 ms -> 18.0), so the same handle
   * printed two different numbers: run 52364381761 failed with "the clock says 17 s while the handle sits at 18 s"
-  * and the log line "00:17 / 00:30 (مختار ١٨٫٠ ث)". Rounding both the same way is the fix; a tolerance in the
+  * and the log line "00:17 / 00:30 (مختار 18.0 ث)". Rounding both the same way is the fix; a tolerance in the
   * test would have kept the defect. */
  private String clockLine(long pos,boolean roundSec){
   String line=(roundSec?clockSel(pos):clock(pos))+" / "+clock(duration);
@@ -68,7 +70,7 @@ public class MainActivity extends Activity {
   return line;
  }
  /* الساعة وقت سحب المقبض بتتقرا من نفس الرقم اللي المختار بيعرضه: نقرّب لعُشر الثانية الأول (نفس تقريب
-    «مختار ١٨٫٠ ث») وبعدين ناخد الثانية الصح. لو قرّبنا للثانية على طول، ٢٣٫٦٦٩ بتطلع ٢٤ والمختار ٢٣٫٧ —
+    «مختار 18.0 ث») وبعدين ناخد الثانية الصح. لو قرّبنا للثانية على طول، 23.669 بتطلع 24 والمختار 23.7 —
     نفس التناقض اللي التست شافه على الجهاز. */
  static long selTenths(long ms){return Math.round(ms/100.0);}
  static String clockSel(long ms){long s=selTenths(ms)/10;return String.format(Locale.US,"%02d:%02d",s/60,s%60);}
@@ -187,13 +189,13 @@ public class MainActivity extends Activity {
  static volatile long lastScrubMs=-1,lastExactMs=-1;
  private void showFrame(long ms){showFrame(ms,false);}
  /** جدول أوقات الـkeyframes للفيديو الحالي. بيتحسب مرة على ثريد لوحده وقت أول طلب،
-  *  فمسار الرسم ما بيفتحش ملف تاني وهو بيرسم — ده اللي علّق الإمولاتور ٦٠٠ ثانية. */
+  *  فمسار الرسم ما بيفتحش ملف تاني وهو بيرسم — ده اللي علّق الإمولاتور 600 ثانية. */
  private volatile Uri keyTableUri; private volatile long[] keyTable=null; private volatile boolean keyTableBusy=false;
  private void buildKeyTable(final Uri u){
   if(u==null||u.equals(keyTableUri)||keyTableBusy)return;
   keyTableBusy=true;
   /* ⛔دايمون: ثريد جدول الـkeyframes بيشتغل في الخلفية، ولازم مايمنعش خروج العملية.
-     الرن اللي علّق ٦٠٠ ثانية كان السبب إن ثريد مش دايمون فضل حي بعد ما التست خلص. */
+     الرن اللي علّق 600 ثانية كان السبب إن ثريد مش دايمون فضل حي بعد ما التست خلص. */
   Thread th=new Thread(()->{
    long[] t=null;android.media.MediaExtractor ex=new android.media.MediaExtractor();
    try{ex.setDataSource(MainActivity.this,u,(java.util.Map<String,String>)null);int ti=-1;
@@ -414,7 +416,7 @@ public class MainActivity extends Activity {
  // ================= clips: a project is a list of clips, not one joined file =================
  Clips.Clip selClip(){return clipSel>=0&&clipSel<clips.size()?clips.get(clipSel):null;}
  /** Labels for the per-clip volume control. */
- static final String[] CLIP_VOLS={"كتم","٥٠٪","١٠٠٪","١٥٠٪"};
+ static final String[] CLIP_VOLS={"كتم","50٪","100٪","150٪"};
  /** What the preview player can really play: mute and half are honest, 150٪ is export-only. */
  static float previewVol(int idx){return idx<=0?0f:(idx==1?0.5f:1f);}
  /** Points the per-clip volume control at the open clip without firing its listener. */
@@ -589,7 +591,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private void updateHistoryButtons(){if(undoBtn!=null){undoBtn.setEnabled(!undoSt.isEmpty());undoBtn.setAlpha(undoSt.isEmpty()?0.35f:1f);}if(redoBtn!=null){redoBtn.setEnabled(!redoSt.isEmpty());redoBtn.setAlpha(redoSt.isEmpty()?0.35f:1f);}}
  final java.util.ArrayList<long[]> holes=new java.util.ArrayList<>(); private long holeStart=-1; private Button holeBtn,holeUndo; private TextView holeInfo; Spinner silenceSpin; Button silenceBtn; TextView silenceInfo;
  private void updateHoleUi(){if(bar!=null)bar.setHoles(holes);if(holeBtn==null)return;holeBtn.setText(holeStart>=0?"انتهي الحذف هنا ("+clock(holeStart)+")":"احذف جزء من الوسط: ابدأ من هنا");holeUndo.setVisibility(holes.isEmpty()&&holeStart<0?View.GONE:View.VISIBLE);holeUndo.setText(holeStart>=0?"إلغاء الحذف":"رجّع آخر حذف");long rem=0;for(long[] h:holes)rem+=h[1]-h[0];holeInfo.setText(holes.isEmpty()?"الأجزاء المحذوفة بتتخطّاها المعاينة وبتتشال من التصدير.":"محذوف "+holes.size()+" جزء ("+seconds(rem)+" ثانية). المعاينة بتتخطّاه والتصدير بيشيله.");}
- private void holeClick(){if(duration<=0)return;if(holeStart<0){holeStart=lastHeadMs;updateHoleUi();status.setText("حرّك المؤشر لنهاية الجزء المحذوف واضغط تاني.");return;}long a=Math.min(holeStart,lastHeadMs),b=Math.max(holeStart,lastHeadMs);holeStart=-1;if(b-a<100){status.setText("الجزء المحذوف لازم يكون ٠٫١ ثانية على الأقل.");updateHoleUi();return;}holes.add(new long[]{a,b});discardOutput();updateHoleUi();updateTitleSpan();status.setText("اتحدد حذف من "+clock(a)+" لـ "+clock(b)+". المعاينة بتتخطّاه والتصدير بيشيله.");}
+ private void holeClick(){if(duration<=0)return;if(holeStart<0){holeStart=lastHeadMs;updateHoleUi();status.setText("حرّك المؤشر لنهاية الجزء المحذوف واضغط تاني.");return;}long a=Math.min(holeStart,lastHeadMs),b=Math.max(holeStart,lastHeadMs);holeStart=-1;if(b-a<100){status.setText("الجزء المحذوف لازم يكون 0.1 ثانية على الأقل.");updateHoleUi();return;}holes.add(new long[]{a,b});discardOutput();updateHoleUi();updateTitleSpan();status.setText("اتحدد حذف من "+clock(a)+" لـ "+clock(b)+". المعاينة بتتخطّاه والتصدير بيشيله.");}
  /** «حذف السكتات»: measure the open clip's audio, then add the pauses to the deleted parts. */
  void runSilenceCuts(){
   if(duration<=0||source==null){status.setText("افتح فيديو الأول.");return;}
@@ -606,7 +608,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     runOnUiThread(()->{
      if(silenceBtn!=null)silenceBtn.setEnabled(true);
      if(isFinishing())return;
-     if(cuts.isEmpty()){status.setText("مفيش سكتات أطول من ٠٫٤ ثانية في الجزء المفتوح.");return;}
+     if(cuts.isEmpty()){status.setText("مفيش سكتات أطول من 0.4 ثانية في الجزء المفتوح.");return;}
      long gone=0;for(long[] c:cuts)gone+=c[1]-c[0];
      java.util.List<long[]> merged=Segments.merge(holes,cuts);
      holes.clear();holes.addAll(merged);
@@ -687,7 +689,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private void showHome(){renderProjects();homeScreen.setVisibility(View.VISIBLE);status.setText("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.");editor.setVisibility(View.GONE);toolBarWrap.setVisibility(View.GONE);}
  private void enterEditor(){homeScreen.setVisibility(View.GONE);editor.setVisibility(View.VISIBLE);toolBarWrap.setVisibility(View.VISIBLE);videoFrame.setVisibility(View.VISIBLE);topExport.setVisibility(View.VISIBLE);}
  /** Height of the bottom sheet that holds the open tool's controls, kept small on short screens. */
- /* ٤٥٪ بدل ٣٨٪: صف خانات البداية/النهاية كان بيتقسم على حد الشيت في أول فتحة، فكان يبان زي باج. */
+ /* 45٪ بدل 38٪: صف خانات البداية/النهاية كان بيتقسم على حد الشيت في أول فتحة، فكان يبان زي باج. */
  private int panelHeight(){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(170),Math.min(dp(360),(int)(h*0.45f)));}
  @Override protected void onResume(){super.onResume();if(homeScreen!=null&&homeScreen.getVisibility()==View.VISIBLE)renderProjects();}
  @Override public void onCreate(Bundle state){cleanOldCopies();
@@ -762,7 +764,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   LinearLayout toolCol=new LinearLayout(this);toolCol.setOrientation(LinearLayout.VERTICAL);toolCol.setPadding(dp(14),dp(8),dp(14),dp(8));toolPane.addView(toolCol);
   TextView toolHead=text("أدوات",15,0xffE2E8F0);toolHead.setTypeface(Typeface.DEFAULT_BOLD);toolHead.setPadding(dp(4),dp(6),dp(4),dp(2));toolCol.addView(toolHead);
   toolCol.addView(text("اختار أداة، بعدها الفيديو، وتفتح الأداة جاهزة.",11,0xff7C8CA0));
-  Object[][] quick={{"مقاطع","ترتيب المقاطع وحذفها",12,0xff0EA5E9,0xff1E3A8A,ToolIcon.CLIPS},{"نص","عنوان وكابشن ثابت",2,0xffEC4899,0xff7C3AED,ToolIcon.TEXT},{"إزالة خلفية","كروما أو شيل الشخص",10,0xffF59E0B,0xff9A3412,ToolIcon.BG},{"شفافية","شفافية الفيديو",9,0xff22D3EE,0xffD946EF,ToolIcon.ALPHA},{"أبعاد","٩:١٦ و١٦:٩ وتدوير",6,0xff34D399,0xff065F46,ToolIcon.FRAME},{"قوالب","ست قوالب جاهزة",11,0xffA78BFA,0xff4C1D95,ToolIcon.TEMPLATES}};
+  Object[][] quick={{"مقاطع","ترتيب المقاطع وحذفها",12,0xff0EA5E9,0xff1E3A8A,ToolIcon.CLIPS},{"نص","عنوان وكابشن ثابت",2,0xffEC4899,0xff7C3AED,ToolIcon.TEXT},{"إزالة خلفية","كروما أو شيل الشخص",10,0xffF59E0B,0xff9A3412,ToolIcon.BG},{"شفافية","شفافية الفيديو",9,0xff22D3EE,0xffD946EF,ToolIcon.ALPHA},{"أبعاد","9:16 و16:9 وتدوير",6,0xff34D399,0xff065F46,ToolIcon.FRAME},{"قوالب","ست قوالب جاهزة",11,0xffA78BFA,0xff4C1D95,ToolIcon.TEMPLATES}};
   for(int i=0;i<quick.length;i+=2){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
    for(int k=0;k<2&&i+k<quick.length;k++){final Object[] q=quick[i+k];
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(tcw,-2);cp.setMargins(dp(6),dp(6),dp(6),dp(6));
@@ -842,26 +844,26 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    }
   }
   toolBtns=allToolBtns.toArray(new ToolIcon[0]);
- speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"٠٫٥×","١×","١٫٥×","٢×"});speedSpin.setSelection(1);panels[5].addView(text("السرعة بتطبق على المشروع كله والصوت بيتغير معاها. مع الكابشن أو العنوان التصدير بيتم على مرحلتين (أبطأ شوية). الفيديوهات أقل من ٢٤ فريم في التانية مش مدعومة مع السرعة.",13,0xff94a3b8));
- volSpin=setting(panels[7],"مستوى الصوت",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});volSpin.setSelection(2);panels[7].addView(text("بيتطبّق على الملف المُصدَّر. مفيش معاينة للصوت المعدّل.",13,0xff94a3b8));
- clipVolSpin=setting(panels[7],"صوت المقطع المفتوح",new String[]{"كتم","٥٠٪","١٠٠٪","١٥٠٪"});clipVolSpin.setSelection(2);
+ speedSpin=setting(panels[5],"سرعة المقطع (تظهر في الملف المُصدَّر)",new String[]{"0.5×","1×","1.5×","2×"});speedSpin.setSelection(1);panels[5].addView(text("السرعة بتطبق على المشروع كله والصوت بيتغير معاها. مع الكابشن أو العنوان التصدير بيتم على مرحلتين (أبطأ شوية). الفيديوهات أقل من 24 فريم في التانية مش مدعومة مع السرعة.",13,0xff94a3b8));
+ volSpin=setting(panels[7],"مستوى الصوت",new String[]{"كتم","50٪","100٪","150٪"});volSpin.setSelection(2);panels[7].addView(text("بيتطبّق على الملف المُصدَّر. مفيش معاينة للصوت المعدّل.",13,0xff94a3b8));
+ clipVolSpin=setting(panels[7],"صوت المقطع المفتوح",new String[]{"كتم","50٪","100٪","150٪"});clipVolSpin.setSelection(2);
  clipVolSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(syncingClipVol)return;setClipVolume(pos);status.setText("صوت المقطع "+(clipSel+1)+" بقى «"+CLIP_VOLS[pos]+"». بيتطبق في الملف المُصدَّر، والمعاينة بتسمّعك الكتم والنص بس.");}});
- panels[7].addView(text("«صوت المقطع المفتوح» بيخص المقطع اللي فاتحه دلوقتي بس، واللي فوقه بيخص كل المشروع. المعاينة بتسمّعك الكتم والـ٥٠٪، والـ١٥٠٪ بتتطبق في الملف المُصدَّر.",13,0xff94a3b8));
+ panels[7].addView(text("«صوت المقطع المفتوح» بيخص المقطع اللي فاتحه دلوقتي بس، واللي فوقه بيخص كل المشروع. المعاينة بتسمّعك الكتم والـ50٪، والـ150٪ بتتطبق في الملف المُصدَّر.",13,0xff94a3b8));
  panels[7].addView(text("موسيقى أو تعليق صوتي",15,0xffcbd5e1));
  {Button addMusic=button("+ ضيف ملف صوت من الموبايل",panels[7]);addMusic.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,MUSIC);});
   Button rmMusic=button("شيل ملف الصوت",panels[7]);rmMusic.setOnClickListener(v->{music=null;musicName="";musicStartMs=0;updateMusicInfo();discardOutput();});}
  musicInfo=text("مفيش ملف صوت مضاف.",14,0xff67e8f9);panels[7].addView(musicInfo);
- musicVol=setting(panels[7],"مستوى الموسيقى",new String[]{"٢٥٪","٥٠٪","١٠٠٪"});musicVol.setSelection(1);
+ musicVol=setting(panels[7],"مستوى الموسيقى",new String[]{"25٪","50٪","100٪"});musicVol.setSelection(1);
  panels[7].addView(text("الموسيقى بتبدأ مع أول الفيديو وبتتقص عند آخره، وبتتخلط مع صوت الفيديو. الملف بيفضل على الموبايل، مفيش رفع. مش بتظهر في المعاينة.",13,0xff94a3b8));
- ratioSpin=setting(panels[6],"أبعاد الفيديو",new String[]{"الأصلي","٩:١٦","١:١","١٦:٩"});rotSpin=setting(panels[6],"تدوير",new String[]{"بدون","٩٠°","١٨٠°","٢٧٠°"});panels[6].addView(text("بتظهر في الملف المُصدَّر مش في المعاينة. الدقة والفريمات وجودة الضغط في «إعدادات التصدير» جنب زرار التصدير.",13,0xff94a3b8));
+ ratioSpin=setting(panels[6],"أبعاد الفيديو",new String[]{"الأصلي","9:16","1:1","16:9"});rotSpin=setting(panels[6],"تدوير",new String[]{"بدون","90°","180°","270°"});panels[6].addView(text("بتظهر في الملف المُصدَّر مش في المعاينة. الدقة والفريمات وجودة الضغط في «إعدادات التصدير» جنب زرار التصدير.",13,0xff94a3b8));
  box=panels[8];maskSpin=setting(panels[8],"شكل الماسك",new String[]{"بدون","دائرة","مربع مدور","قلب"});settingHook=this::refreshMask;
-  featherLabel=text("نعومة الحواف: ٣٠٪",13,0xffcbd5e1);panels[8].addView(featherLabel);
+  featherLabel=text("نعومة الحواف: 30٪",13,0xffcbd5e1);panels[8].addView(featherLabel);
   featherBar=new SeekBar(this);featherBar.setMax(100);featherBar.setProgress(featherPct);panels[8].addView(featherBar,new LinearLayout.LayoutParams(-1,dp(40)));
   featherBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){featherPct=Math.max(0,Math.min(100,v));if(featherLabel!=null)featherLabel.setText("نعومة الحواف: "+featherPct+"٪");refreshMask();if(fromUser&&!exporting&&!saving)discardOutput();}
    public void onStartTrackingTouch(android.widget.SeekBar sb){}
    public void onStopTrackingTouch(android.widget.SeekBar sb){}});
-  maskSizeLabel=text("حجم الماسك: ١٠٠٪",13,0xffcbd5e1);panels[8].addView(maskSizeLabel);
+  maskSizeLabel=text("حجم الماسك: 100٪",13,0xffcbd5e1);panels[8].addView(maskSizeLabel);
   maskSizeBar=new SeekBar(this);maskSizeBar.setMax(120);maskSizeBar.setProgress(Math.max(0,maskScalePct-30));panels[8].addView(maskSizeBar,new LinearLayout.LayoutParams(-1,dp(40)));
   maskSizeBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){applyMaskScale(v+30);if(fromUser&&!exporting&&!saving)discardOutput();}
@@ -871,19 +873,19 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      size and the edge, press the button. Two keys make the shape grow or the edge soften over time. */
   LinearLayout maskKeyRow=new LinearLayout(this);maskKeyRow.setOrientation(LinearLayout.HORIZONTAL);panels[8].addView(maskKeyRow);
   Button maskKeyAdd=new Button(this);maskKeyAdd.setAllCaps(false);styleBtn(maskKeyAdd,false);maskKeyAdd.setText("مفتاح هنا");maskKeyRow.addView(maskKeyAdd);
-  maskKeyLabel=text("مفاتيح: ٠",13,0xff9A9A9A);maskKeyLabel.setPadding(dp(8),0,dp(8),0);maskKeyRow.addView(maskKeyLabel);
+  maskKeyLabel=text("مفاتيح: 0",13,0xff9A9A9A);maskKeyLabel.setPadding(dp(8),0,dp(8),0);maskKeyRow.addView(maskKeyLabel);
   Button maskKeyDel=new Button(this);maskKeyDel.setAllCaps(false);styleBtn(maskKeyDel,false);maskKeyDel.setText("امسح المفتاح");maskKeyRow.addView(maskKeyDel);
   maskKeyAdd.setOnClickListener(v->addMaskKey());
   maskKeyDel.setOnClickListener(v->removeMaskKey());
   panels[8].addView(text("الفيديو بيظهر جوه الشكل والباقي أسود. نعومة الحواف بتخلّي الحد يدوب في الأسود بدل ما يبقى قاطع. «حجم الماسك» بيكبّر الشكل أو يصغّره. «مفتاح هنا» بيسجّل الحجم والنعومة عند رأس التشغيل، ومفتاحين بيعملوا حركة. كله بيظهر في المعاينة وفي الملف المُصدَّر.",13,0xff94a3b8));
  box=panels[9];
-  opacityLabel=text("شفافية المقطع: ١٠٠٪",15,0xffcbd5e1);box.addView(opacityLabel);
+  opacityLabel=text("شفافية المقطع: 100٪",15,0xffcbd5e1);box.addView(opacityLabel);
   opacityBar=new SeekBar(this);opacityBar.setMax(100);opacityBar.setProgress(100);box.addView(opacityBar,new LinearLayout.LayoutParams(-1,dp(40)));
   opacityBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){opacityPct=Math.max(0,Math.min(100,v));opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");applyFilterPreview();if(fromUser&&!exporting&&!saving)discardOutput();}
    public void onStartTrackingTouch(android.widget.SeekBar sb){}
    public void onStopTrackingTouch(android.widget.SeekBar sb){}});
-  box.addView(text("الشفافية بتخلط الفيديو مع خلفية سوداء: ١٠٠٪ = الفيديو زي ما هو، ٥٠٪ = نص ظهور. بتظهر في المعاينة وفي الملف المُصدَّر.",13,0xff94a3b8));
+  box.addView(text("الشفافية بتخلط الفيديو مع خلفية سوداء: 100٪ = الفيديو زي ما هو، 50٪ = نص ظهور. بتظهر في المعاينة وفي الملف المُصدَّر.",13,0xff94a3b8));
  box=panels[10];
   bgPerson=new android.widget.Switch(this);bgPerson.setText("شيل الشخص (ذكاء اصطناعي على الموبايل)");bgPerson.setTextColor(0xffcbd5e1);bgPerson.setTextSize(15);bgPerson.setChecked(false);bgPerson.setPadding(0,dp(4),0,dp(4));bgPerson.setOnCheckedChangeListener((b,on)->{discardOutput();bgInfo();});box.addView(bgPerson);
   bgSwitch=new android.widget.Switch(this);bgSwitch.setText("شيل لون الخلفية");bgSwitch.setTextColor(0xffcbd5e1);bgSwitch.setTextSize(15);bgSwitch.setChecked(false);bgSwitch.setPadding(0,dp(4),0,dp(4));bgSwitch.setOnCheckedChangeListener((b,on)->{discardOutput();bgInfo();});box.addView(bgSwitch);
@@ -891,7 +893,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   fitSpin=setting(panels[10],"حشو الفيديو",new String[]{"ملء الإطار (قص الحواف)","احتفاظ بالأبعاد (شرايط)"});fitSpin.setSelection(0);
   fitSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){fitPos=pos;if(!exporting&&!saving)discardOutput();}});
   panels[10].addView(text("«ملء الإطار» بيملا الشاشة ويقص الزيادة، و«احتفاظ بالأبعاد» بيسيب الفيديو كامل ويحط شرايط حواليه. بيظهر في الملف المُصدَّر.",12,0xff94a3b8));
-  bgTolLabel=text("قوة الإزالة: ٣٥٪",15,0xffcbd5e1);box.addView(bgTolLabel);
+  bgTolLabel=text("قوة الإزالة: 35٪",15,0xffcbd5e1);box.addView(bgTolLabel);
   bgTolBar=new SeekBar(this);bgTolBar.setMax(100);bgTolBar.setProgress(35);box.addView(bgTolBar,new LinearLayout.LayoutParams(-1,dp(40)));
   bgTolBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){if(bgTolLabel!=null)bgTolLabel.setText("قوة الإزالة: "+Math.max(2,v)+"٪");if(fromUser)discardOutput();}
@@ -899,7 +901,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    public void onStopTrackingTouch(android.widget.SeekBar sb){}});
   LinearLayout chromaKeyRow=new LinearLayout(this);chromaKeyRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(chromaKeyRow);
   Button chromaKeyAdd=new Button(this);chromaKeyAdd.setAllCaps(false);styleBtn(chromaKeyAdd,false);chromaKeyAdd.setText("مفتاح هنا");chromaKeyRow.addView(chromaKeyAdd);
-  chromaKeyLabel=text("مفاتيح: ٠",13,0xff9A9A9A);chromaKeyLabel.setPadding(dp(8),0,dp(8),0);chromaKeyRow.addView(chromaKeyLabel);
+  chromaKeyLabel=text("مفاتيح: 0",13,0xff9A9A9A);chromaKeyLabel.setPadding(dp(8),0,dp(8),0);chromaKeyRow.addView(chromaKeyLabel);
   Button chromaKeyDel=new Button(this);chromaKeyDel.setAllCaps(false);styleBtn(chromaKeyDel,false);chromaKeyDel.setText("امسح المفتاح");chromaKeyRow.addView(chromaKeyDel);
   chromaKeyAdd.setOnClickListener(v->addChromaKey());
   chromaKeyDel.setOnClickListener(v->removeChromaKey());
@@ -912,7 +914,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    android.graphics.drawable.GradientDrawable cg=new android.graphics.drawable.GradientDrawable();cg.setCornerRadius(dp(14));cg.setColor(0xff1B2531);card.setBackground(cg);
    LinearLayout tt=new LinearLayout(this);tt.setOrientation(LinearLayout.VERTICAL);
    TextView nm=text("قالب "+TEMPLATES[n][0],15,Color.WHITE);tt.addView(nm);
-   String asp=new String[]{"الأصلي","٩:١٦","١:١","١٦:٩"}[Math.min(3,(Integer)TEMPLATES[n][3])];
+   String asp=new String[]{"الأصلي","9:16","1:1","16:9"}[Math.min(3,(Integer)TEMPLATES[n][3])];
    tt.addView(text("فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+" • كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+" • "+asp,11,0xff94a3b8));
    tt.setPadding(dp(12),dp(9),dp(8),dp(9));card.addView(tt,new LinearLayout.LayoutParams(0,-2,1));
    TextView go=text("طبّق",13,0xff00D8F0);go.setPadding(dp(12),dp(10),dp(12),dp(10));card.addView(go);
@@ -947,13 +949,13 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   fadeSpin=pickRow(panels[14],new String[]{"بدون","بين الأجزاء","بين الأجزاء + البداية والنهاية"},null,null,()->{if(!exporting&&!saving)discardOutput();});
   transitionSpin=setting(panels[14],"لون الانتقال",new String[]{"أسود","أبيض"});transitionSpin.setSelection(0);
   transitionSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){transitionPos=pos;if(!exporting&&!saving)discardOutput();}});
-  transitionLabel=text("مدة الانتقال: ٠٫٥ ثانية",13,0xffcbd5e1);box.addView(transitionLabel);
+  transitionLabel=text("مدة الانتقال: 0.5 ثانية",13,0xffcbd5e1);box.addView(transitionLabel);
   android.widget.SeekBar tb=new android.widget.SeekBar(this);tb.setMax(8);tb.setProgress(5);box.addView(tb,new LinearLayout.LayoutParams(-1,dp(34)));
   tb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
-   public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){transitionMs=Math.max(1,v)*100;if(transitionLabel!=null)transitionLabel.setText("مدة الانتقال: "+arabicNumber(Math.max(1,v))+"٠٠ مللي ثانية");if(fromUser&&!exporting&&!saving)discardOutput();}
+   public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){transitionMs=Math.max(1,v)*100;if(transitionLabel!=null)transitionLabel.setText("مدة الانتقال: "+arabicNumber(Math.max(1,v))+"00 مللي ثانية");if(fromUser&&!exporting&&!saving)discardOutput();}
    public void onStartTrackingTouch(android.widget.SeekBar sb){}
    public void onStopTrackingTouch(android.widget.SeekBar sb){}});
-  box.addView(text("المدة من ١٠٠ لـ٨٠٠ مللي ثانية. الانتقال بيحصل عند حدود الأجزاء، ولو مفيش تقسيم مش هيبان.",12,0xff94a3b8));
+  box.addView(text("المدة من 100 لـ800 مللي ثانية. الانتقال بيحصل عند حدود الأجزاء، ولو مفيش تقسيم مش هيبان.",12,0xff94a3b8));
  box=panels[0];
   /* Second video lane: a clip that plays over the base one from wherever the playhead is. */
   box.addView(text("مسارات الفيديو — فيديو فوق الفيديو",15,0xffcbd5e1));
@@ -965,7 +967,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    addOv.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(i,OVERLAY);});
    rmOv.setOnClickListener(v->{if(lanes.isEmpty()){status.setText("مفيش مسار يتشال.");return;}int ri=Math.max(0,Math.min(laneSel,lanes.size()-1));VideoLanes.remove(lanes,ri);laneSel=Math.max(0,Math.min(laneSel,lanes.size()-1));syncLanes();discardOutput();updateOverlayInfo();status.setText(lanes.isEmpty()?"اتشال المسار. التصدير هيرجع فيديو واحد.":"اتشال المسار. باقي "+TrimBar.ar(String.valueOf(lanes.size()))+".");});}
   overlayInfo=text("",13,0xff94a3b8);box.addView(overlayInfo);updateOverlayInfo();
-  box.addView(text("كل مسار بيبدأ من مكان المؤشر على التايم لاين، وطوله بطول الفيديو اللي تختاره لحد آخر المقطع. اسحب بلوك أي مسار على الشريط لتغيير بدايته. الحد ٣ مسارات",12,0xff94a3b8));
+  box.addView(text("كل مسار بيبدأ من مكان المؤشر على التايم لاين، وطوله بطول الفيديو اللي تختاره لحد آخر المقطع. اسحب بلوك أي مسار على الشريط لتغيير بدايته. الحد 3 مسارات",12,0xff94a3b8));
   {LinearLayout links=new LinearLayout(this);links.setOrientation(LinearLayout.HORIZONTAL);box.addView(links);
    int[] targets={12,8,9,5,11};String[] labels={"مقاطع","ماسك","شفافية","سرعة","قوالب"};
    for(int n=0;n<targets.length;n++){final int target=targets[n];TextView chip=text(labels[n],12,0xffC2D0E0);chip.setGravity(Gravity.CENTER);chip.setBackground(roundBg(0xff1B2531));chip.setPadding(0,dp(6),0,dp(6));
@@ -976,7 +978,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   LinearLayout setRow=new LinearLayout(this);setRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(setRow);holeBtn=button("",box);holeBtn.setOnClickListener(v->holeClick());holeUndo=button("",box);holeUndo.getLayoutParams().height=dp(40);holeUndo.setOnClickListener(v->holeUndoClick());holeBtn.getLayoutParams().height=dp(44);holeInfo=text("",13,0xff94a3b8);box.addView(holeInfo);updateHoleUi();
   silenceSpin=setting(box,"حذف السكتات — الحساسية",new String[]{"منخفضة","متوسطة","عالية"});silenceSpin.setSelection(1);
   silenceBtn=button("احذف السكتات",box);silenceBtn.setOnClickListener(v->runSilenceCuts());
-  silenceInfo=text("بيدوّر على الوقفات الأطول من ٠٫٤ ثانية في المقطع المفتوح ويشيلها. المعاينة بتتخطّاها والتصدير بيشيلها.",13,0xff94a3b8);box.addView(silenceInfo);
+  silenceInfo=text("بيدوّر على الوقفات الأطول من 0.4 ثانية في المقطع المفتوح ويشيلها. المعاينة بتتخطّاها والتصدير بيشيلها.",13,0xff94a3b8);box.addView(silenceInfo);
   Button setS=new Button(this);setS.setAllCaps(false);styleBtn(setS,false);setS.setText("قص البداية هنا");setS.setOnClickListener(v->{if(duration>0)start.setText(seconds(Math.min(lastHeadMs,Math.max(0,bar.endMs()-100))));commitTrim();updateTrimInfo();status.setText("تم: الفيديو هيبدأ من ثانية "+start.getText()+".");});
   Button setE=new Button(this);setE.setAllCaps(false);styleBtn(setE,false);setE.setText("قص النهاية هنا");setE.setOnClickListener(v->{if(duration>0)end.setText(seconds(Math.max(lastHeadMs,bar.startMs()+100)));commitTrim();updateTrimInfo();status.setText("تم: الفيديو هينتهي عند ثانية "+end.getText()+".");});
   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(44),1);bp.setMargins(dp(4),0,dp(4),dp(4));setRow.addView(setS,bp);setRow.addView(setE,new LinearLayout.LayoutParams(bp));
@@ -993,11 +995,11 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   for(int n=0;n<TEMPLATES.length;n++){final int tn=n;tplChips[n].setBackground(roundBg(0xff334155));tplChips[n].setOnClickListener(v->applyTemplate(tn));}
   box.addView(text("الفلتر بيظهر في المعاينة تقريبًا، وبيتطبّق بدقة في الملف المُصدَّر بالدقة اللي تختارها في إعدادات التصدير.",13,0xff94a3b8));
   box.addView(text("تعديل الصورة (بيتطبّق في الملف المُصدَّر)",14,0xffcbd5e1));
-  adjBLabel=text("السطوع: ٠",13,0xffcbd5e1);box.addView(adjBLabel);
+  adjBLabel=text("السطوع: 0",13,0xffcbd5e1);box.addView(adjBLabel);
   adjBBar=new android.widget.SeekBar(this);adjBBar.setMax(200);adjBBar.setProgress(100);box.addView(adjBBar,new LinearLayout.LayoutParams(-1,dp(34)));
-  adjCLabel=text("التباين: ٠",13,0xffcbd5e1);box.addView(adjCLabel);
+  adjCLabel=text("التباين: 0",13,0xffcbd5e1);box.addView(adjCLabel);
   adjCBar=new android.widget.SeekBar(this);adjCBar.setMax(200);adjCBar.setProgress(100);box.addView(adjCBar,new LinearLayout.LayoutParams(-1,dp(34)));
-  adjSLabel=text("التشبع: ١٠٠٪",13,0xffcbd5e1);box.addView(adjSLabel);
+  adjSLabel=text("التشبع: 100٪",13,0xffcbd5e1);box.addView(adjSLabel);
   adjSBar=new android.widget.SeekBar(this);adjSBar.setMax(200);adjSBar.setProgress(100);box.addView(adjSBar,new LinearLayout.LayoutParams(-1,dp(34)));
   android.widget.SeekBar.OnSeekBarChangeListener adjListener=new android.widget.SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(android.widget.SeekBar sb,int v,boolean fromUser){adjB=adjBBar.getProgress()-100;adjC=adjCBar.getProgress()-100;adjS=adjSBar.getProgress();applyPreviewColor();
@@ -1008,7 +1010,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   adjBBar.setOnSeekBarChangeListener(adjListener);adjCBar.setOnSeekBarChangeListener(adjListener);adjSBar.setOnSeekBarChangeListener(adjListener);applyPreviewColor();
   TextView adjReset=text("إرجاع التعديل للحالة الأصلية",13,0xff00D8F0);adjReset.setPadding(dp(4),dp(8),dp(4),dp(8));
   adjReset.setOnClickListener(v->{adjBBar.setProgress(100);adjCBar.setProgress(100);adjSBar.setProgress(100);discardOutput();status.setText("اتشال تعديل الصورة.");});box.addView(adjReset);
-  box.addView(text("السطوع والتباين من -١٠٠ لـ١٠٠، والتشبع من ٠ (أبيض وأسود) لـ٢٠٠٪. القيم بتتحفظ مع المشروع وبتتطبق في التصدير.",12,0xff94a3b8));
+  box.addView(text("السطوع والتباين من -100 لـ100، والتشبع من 0 (أبيض وأسود) لـ200٪. القيم بتتحفظ مع المشروع وبتتطبق في التصدير.",12,0xff94a3b8));
  box=panels[1];
   fontFiles=CaptionStyles.FONT_FILES;fontLabels=new String[fontFiles.length+1];fontLabels[0]="حسب النمط";for(int n=0;n<fontFiles.length;n++)fontLabels[n+1]=CaptionStyles.FONT_NAMES[n];
   modelBox=new LinearLayout(this);modelBox.setOrientation(LinearLayout.VERTICAL);final LinearLayout capBox=box;box=modelBox;
@@ -1029,7 +1031,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   asrLangSpin.setSelection(0);
   // small is the default since 26 Dec: base broke letters on a known recitation (9 of 15, run 51988380142).
   // Each size says its own size before it starts, so the download is never a surprise.
-  asrQualitySpin=setting(box,"جودة الكابشن",new String[]{"عادي (١٤٨ ميجا)","أعلى (٤٨٨ ميجا)"});
+  asrQualitySpin=setting(box,"جودة الكابشن",new String[]{"عادي (148 ميجا)","أعلى (488 ميجا)"});
   asrQualitySpin.setSelection(getSharedPreferences("asr",0).getBoolean("highQuality",true)?1:0);
   asrQualitySpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
    public void onNothingSelected(android.widget.AdapterView<?> p){}
@@ -1040,13 +1042,13 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     if(modelBox!=null)modelBox.setVisibility(ModelStore.ready(getFilesDir(),ModelStore.chosen(MainActivity.this))?View.GONE:View.VISIBLE);
     setReady(source!=null);
    }});
-  transcribe=button("١) ولّد الكابشن تلقائي",box);
-  box.addView(text("بيشتغل على الموبايل بدون إنترنت، حتى ٦٠ ثانية. راجع الكلام، خصوصًا القرآن والأسماء.",13,0xfffcd34d));
-  captionReview=new EditText(this);captionReview.setTextColor(Color.WHITE);captionReview.setTextSize(16);captionReview.setGravity(Gravity.TOP);captionReview.setMinLines(2);captionReview.setMaxLines(6);captionReview.setHint("٢) الكابشن هيظهر هنا. صحّح الكلام لو فيه غلط (سطر لكل جزء)");captionReview.setHintTextColor(0xff94a3b8);box.addView(captionReview);
+  transcribe=button("1) ولّد الكابشن تلقائي",box);
+  box.addView(text("بيشتغل على الموبايل بدون إنترنت، حتى 60 ثانية. راجع الكلام، خصوصًا القرآن والأسماء.",13,0xfffcd34d));
+  captionReview=new EditText(this);captionReview.setTextColor(Color.WHITE);captionReview.setTextSize(16);captionReview.setGravity(Gravity.TOP);captionReview.setMinLines(2);captionReview.setMaxLines(6);captionReview.setHint("2) الكابشن هيظهر هنا. صحّح الكلام لو فيه غلط (سطر لكل جزء)");captionReview.setHintTextColor(0xff94a3b8);box.addView(captionReview);
   transcribe.setOnClickListener(v->transcribe());
-  box.addView(text("٣) اختار نمط الكابشن",15,0xffcbd5e1));
+  box.addView(text("3) اختار نمط الكابشن",15,0xffcbd5e1));
   { String[] pn=new String[CaptionStyles.ALL.length];Typeface[] pf=new Typeface[pn.length];int[] pc=new int[pn.length];for(int n=0;n<pn.length;n++){pn[n]=CaptionStyles.ALL[n].name;pf[n]=faceFor(CaptionStyles.ALL[n].font);pc[n]=CaptionStyles.ALL[n].color;}capPreset=pickRow(box,pn,pf,pc,()->{refreshCaptionPreview();refreshTitlePreview();if(!exporting&&!saving)discardOutput();}); }
-  box.addView(text("٤) الخط (العربي)",15,0xffcbd5e1));
+  box.addView(text("4) الخط (العربي)",15,0xffcbd5e1));
   { Typeface[] ff=new Typeface[fontLabels.length];for(int n=1;n<ff.length;n++)ff[n]=faceFor(fontFiles[n-1]);fontPicker=pickRow(box,fontLabels,ff,null,()->{refreshCaptionPreview();refreshTitlePreview();if(!exporting&&!saving)discardOutput();}); }
   box.addView(text("الكابشن بيظهر على الفيديو في المعاينة بنفس النمط والخط. تظليل الكلمة الحالية تقديري (بيتوزع على وقت السطر).",13,0xff94a3b8));
  {Button modelToggle=button("إعداد ملف الكابشن (مرة واحدة)",box);modelToggle.setOnClickListener(v->modelBox.setVisibility(modelBox.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));}
@@ -1065,7 +1067,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      move, and no keys at all is the plain title. */
   LinearLayout keyRow=new LinearLayout(this);keyRow.setOrientation(LinearLayout.HORIZONTAL);box.addView(keyRow);
   Button keyAdd=new Button(this);keyAdd.setAllCaps(false);styleBtn(keyAdd,false);keyAdd.setText("مفتاح هنا");keyRow.addView(keyAdd);
-  keyLabel=text("مفاتيح: ٠",13,0xff9A9A9A);keyLabel.setPadding(dp(8),0,dp(8),0);keyRow.addView(keyLabel);
+  keyLabel=text("مفاتيح: 0",13,0xff9A9A9A);keyLabel.setPadding(dp(8),0,dp(8),0);keyRow.addView(keyLabel);
   Button keyDel=new Button(this);keyDel.setAllCaps(false);styleBtn(keyDel,false);keyDel.setText("امسح المفتاح");keyRow.addView(keyDel);
   keyAdd.setOnClickListener(v->{addTitleKey();});
   keyDel.setOnClickListener(v->{removeTitleKey();});
@@ -1214,7 +1216,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    });
   },"load-video");loadThread.start();
  }
- private TrimRange range(){try{return TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);}catch(Exception e){status.setText("راجع الوقت: البداية من صفر، والنهاية بعدها وفي حدود مدة الفيديو. أقل جزء ٠٫١ ثانية.");return null;}}
+ private TrimRange range(){try{return TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);}catch(Exception e){status.setText("راجع الوقت: البداية من صفر، والنهاية بعدها وفي حدود مدة الفيديو. أقل جزء 0.1 ثانية.");return null;}}
  private void preview(){TrimRange r=range();if(r==null)return;playingRange=r;previewing=true;video.seekTo((int)r.startMs);video.start();handler.removeCallbacks(playTick);handler.post(playTick);handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);status.setText("معاينة الجزء المحدد. التصدير هو المرجع النهائي لتوقيت القص.");}
  private final Runnable previewTick=new Runnable(){public void run(){if(!previewing)return;bar.setPlayhead(video.getCurrentPosition());if(video.getCurrentPosition()>=playingRange.endMs){video.pause();previewing=false;}else handler.postDelayed(this,50);}};
  /** Current edit state as a project, or null when there is nothing worth saving yet. */
@@ -1295,7 +1297,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    projectList.addView(row,new LinearLayout.LayoutParams(-1,-2));
   }
  }
- private String nextProjectName(){int mx=0;for(ProjectStore.Project q:ProjectStore.list(this)){String nm=q.name==null?"":q.name;if(nm.startsWith("مشروع ")){String d=nm.substring(6).trim();StringBuilder sb=new StringBuilder();for(char ch:d.toCharArray()){if(ch>='٠'&&ch<='٩')sb.append((char)('0'+(ch-'٠')));else if(ch>='0'&&ch<='9')sb.append(ch);else{sb.setLength(0);break;}}if(sb.length()>0&&sb.length()<6)mx=Math.max(mx,Integer.parseInt(sb.toString()));}}StringBuilder out=new StringBuilder();for(char ch:String.valueOf(mx+1).toCharArray())out.append((char)('٠'+(ch-'0')));return "مشروع "+out;}
+ private String nextProjectName(){int mx=0;for(ProjectStore.Project q:ProjectStore.list(this)){String nm=q.name==null?"":q.name;if(nm.startsWith("مشروع ")){String d=nm.substring(6).trim();StringBuilder sb=new StringBuilder();for(char ch:d.toCharArray()){if(ch>='0'&&ch<='9')sb.append((char)('0'+(ch-'0')));else if(ch>='0'&&ch<='9')sb.append(ch);else{sb.setLength(0);break;}}if(sb.length()>0&&sb.length()<6)mx=Math.max(mx,Integer.parseInt(sb.toString()));}}StringBuilder out=new StringBuilder();for(char ch:String.valueOf(mx+1).toCharArray())out.append((char)('0'+(ch-'0')));return "مشروع "+out;}
  void armTemplate(int n){pendingTemplate=n;pendingPanel=-1;}
  void armTool(int panel){pendingPanel=panel;pendingTemplate=-1;}
  /** A small square card for the three-across tools grid on the home screen. */
@@ -1514,10 +1516,10 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   exportSheet.addView(text("إعدادات التصدير",17,Color.WHITE));
   // 1080p is the default: the person this is built for does not open the export sheet, and a 720p
    // default means the first video he makes comes out soft without him knowing why.
-   qualSpin=setting(exportSheet,"الدقة",new String[]{"٤٨٠p","٧٢٠p","١٠٨٠p"});qualSpin.setSelection(2);
+   qualSpin=setting(exportSheet,"الدقة",new String[]{"480p","720p","1080p"});qualSpin.setSelection(2);
   // Frame rate and compression quality did not change the exported file in emulator tests, so they are not offered. The spinners stay at "original"/"auto" and are not shown.
   LinearLayout hiddenBox=new LinearLayout(this);
-  fpsSpin=setting(hiddenBox,"الفريمات",new String[]{"الأصلي","٢٤","٢٥","٣٠"});
+  fpsSpin=setting(hiddenBox,"الفريمات",new String[]{"الأصلي","24","25","30"});
   qualLevelSpin=setting(hiddenBox,"جودة الضغط",new String[]{"تلقائي","عالي","متوسط","منخفض"});
   exportSheet.addView(text("الصيغة: MP4 (H.264 + AAC) — ثابتة. الدقة العالية بتاخد وقت أطول. الفريمات وجودة الضغط لسه مش متاحين لأنهم ماتأكدوش.",12,0xff94a3b8));
   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1611,7 +1613,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     @Override public void onError(Composition c,ExportResult result,ExportException ex){pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;lastExportError="onError "+ex.errorCode+" "+ex.getMessage();android.util.Log.e("MOOCUTEXPORT","code="+ex.errorCode+" msg="+ex.getMessage(),ex.getCause()!=null?ex.getCause():ex);cutout=null;exporting=false;transformer=null;discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(true);status.setText(ExportHints.message(ex.errorCode));}
    }).build();
    lastExportError="";exporting=true;setReady(true);progress.setProgress(0);progress.setVisibility(View.VISIBLE);cancel.setVisibility(View.VISIBLE);exportStartedMs=System.currentTimeMillis();status.setText("جاري التصدير…");
-   if(progressLabel!=null){progressLabel.setVisibility(View.VISIBLE);progressLabel.setText("منقضي ٠:٠٠");}
+   if(progressLabel!=null){progressLabel.setVisibility(View.VISIBLE);progressLabel.setText("منقضي 0:00");}
    java.util.List<androidx.media3.common.Effect> effects=new java.util.ArrayList<>();
    int rot=rotSpin.getSelectedItemPosition();if(rot>0)effects.add(new androidx.media3.effect.ScaleAndRotateTransformation.Builder().setRotationDegrees(rot*90f).build());
    float[] ratios={0,9f/16f,1f,16f/9f};int ri=ratioSpin.getSelectedItemPosition();int fitMode=fitPos==1?androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT:androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP;if(ri>0)effects.add(androidx.media3.effect.Presentation.createForAspectRatio(ratios[ri],fitMode));
@@ -1626,7 +1628,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     // dies with muxer error 7002 after one frame. Refuse with a clear message instead of hanging.
     java.util.LinkedHashSet<Uri> us=new java.util.LinkedHashSet<>();
     for(Clips.Seg sg:projectSegs())us.add(sg.uri);if(source!=null)us.add(source);
-    for(Uri uu:us){float f=fpsOf(uu);if(f>0f&&f<24f){cancelExport();status.setText("الفيديو ده "+Math.round(f)+" فريم في التانية، والسرعة مش بتشتغل معاه (التصدير بيفشل). جرّب فيديو ٢٤ فريم أو أكتر، أو صدّر من غير سرعة.");return;}}
+    for(Uri uu:us){float f=fpsOf(uu);if(f>0f&&f<24f){cancelExport();status.setText("الفيديو ده "+Math.round(f)+" فريم في التانية، والسرعة مش بتشتغل معاه (التصدير بيفشل). جرّب فيديو 24 فريم أو أكتر، أو صدّر من غير سرعة.");return;}}
    }
    // Pass 1 always renders at 30 fps when two passes are used: the speed effect in pass 2 needs a steady frame rate, and a 15 fps source stalls the pipeline the same way.
    if(twoPass)exportFps=30;
@@ -1640,7 +1642,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       switched off explicitly, so 7002 cannot be a "copy path" failure. */
    /* The speed pre-pass is switched off. It fails with 7002 on its own first segment even when that
       segment is two seconds long: emu-one run 51061124092, a 14 s source with a 2..4 s cut at 2x, failed
-      inside the pre-pass ("7002 (مقطع ١)"). The size that matters is the length the speed effect runs on
+      inside the pre-pass ("7002 (مقطع 1)"). The size that matters is the length the speed effect runs on
       inside the pre-pass, not the exported length, so there is no length at which this path is safe yet.
       A broken new path must not stand in front of a working one: the export goes straight to the normal
       single/composition path as before. The pre-pass methods stay here for when the cause is found. */
@@ -2198,11 +2200,11 @@ private final Runnable progressTick=new Runnable(){public void run(){
  private InputStream openModelUrl()throws IOException{java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(ModelStore.chosen(this).url).openConnection();c.setConnectTimeout(20000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(true);if(c.getResponseCode()!=200)throw new IOException("http "+c.getResponseCode());return c.getInputStream();}
  private void importSpeechModel(Uri uri){
   if(importing||transcribing||exporting||saving)return;
-  importing=true;setReady(source!=null);modelProgress.setProgress(0);modelProgress.setVisibility(View.VISIBLE);modelStatus.setText("جاري نسخ ملف الكابشن وفحصه: ٠٪");
+  importing=true;setReady(source!=null);modelProgress.setProgress(0);modelProgress.setVisibility(View.VISIBLE);modelStatus.setText("جاري نسخ ملف الكابشن وفحصه: 0٪");
   importThread=new Thread(()->{boolean ok=false;try(InputStream in=uri!=null?getContentResolver().openInputStream(uri):openModelUrl()){
    if(in==null)throw new IOException();ModelStore.importModel(in,getFilesDir(),ModelStore.chosen(this),percent->runOnUiThread(()->{if(!isDestroyed()){modelProgress.setProgress(percent);modelStatus.setText("جاري نسخ وفحص الملف: "+percent+"٪");}}));ok=true;
   }catch(Exception ignored){}boolean success=ok;
-  runOnUiThread(()->{importing=false;if(isDestroyed())return;modelProgress.setVisibility(View.GONE);modelStatus.setText(success?"تم فحص الملف وحفظه. الكابشن جاهز بدون إنترنت.":"التحميل أو الاستيراد فشل. تأكد من الإنترنت والمساحة وجرب تاني، أو اختار ملف ggml-tiny.bin الأصلي كاملًا (٧٨ ميجا)، وتأكد من وجود مساحة كافية. أي ملف سابق سليم لم يتغير.");setReady(source!=null);});
+  runOnUiThread(()->{importing=false;if(isDestroyed())return;modelProgress.setVisibility(View.GONE);modelStatus.setText(success?"تم فحص الملف وحفظه. الكابشن جاهز بدون إنترنت.":"التحميل أو الاستيراد فشل. تأكد من الإنترنت والمساحة وجرب تاني، أو اختار ملف ggml-tiny.bin الأصلي كاملًا (78 ميجا)، وتأكد من وجود مساحة كافية. أي ملف سابق سليم لم يتغير.");setReady(source!=null);});
   },"model-import");importThread.start();
  }
  private File workCopy;

@@ -191,7 +191,7 @@ public class PreviewDeviceTest {
   private static String ascii(String s) {
     StringBuilder b = new StringBuilder();
     for (char c : s.toCharArray()) {
-      if (c >= '٠' && c <= '٩') b.append((char) ('0' + (c - '٠')));
+      if (c >= '0' && c <= '9') b.append((char) ('0' + (c - '0')));
       else b.append(c);
     }
     return b.toString();
@@ -358,8 +358,8 @@ public class PreviewDeviceTest {
   }
 
   /* لقطة تتبعت لمحمود لازم الرقم المحروق جوّه الفريم يتفق مع الساعة من غير شرح.
-     الإمولاتور بيرجّع أقرب keyframe (used=SYNC)، فلو وقفنا المقبض على ٢٠٫٠ ث بالظبط
-     الفريم المعروض هو اللي عنده ٢٠، والساعة بتقول ٠٠:٢٠ — يتفقوا. */
+     الإمولاتور بيرجّع أقرب keyframe (used=SYNC)، فلو وقفنا المقبض على 20.0 ث بالظبط
+     الفريم المعروض هو اللي عنده 20، والساعة بتقول 00:20 — يتفقوا. */
   @Test public void aTrimToAKeyframeKeepsTheBurnedNumberAndTheClockTogether() throws Exception {
     final File clip = stage("clip30.mp4");
     ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
@@ -389,7 +389,7 @@ public class PreviewDeviceTest {
     String during = MainActivity.lastClockLine;
     log("keyframe shot line while held: " + during);
     /* اللقطة بتتاخد والمقبض لسه ماسك: بعد ما يسب، الساعة بترجع لموضع المشغل اللي متساب
-       ٣٠٠ مللي جوه الاختيار فبتقرا 00:19 — والرقم المحروق في الفريم 20، فيتناقضوا في الصورة. */
+       300 مللي جوه الاختيار فبتقرا 00:19 — والرقم المحروق في الفريم 20، فيتناقضوا في الصورة. */
     shot("trim_20s.png");
     exec("input motionevent UP " + to + " " + y);
     Thread.sleep(4000);

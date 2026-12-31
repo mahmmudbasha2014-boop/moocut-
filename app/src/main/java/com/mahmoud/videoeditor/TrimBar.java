@@ -95,8 +95,10 @@ public class TrimBar extends View {
  public void setAudio(String name,long ms,long startMs){audioName=name==null?"":name;audioMs=ms;audioStartMs=Math.max(0,startMs);baseDirty=true;invalidate();}
  public long startMs(){return startMs;}public long endMs(){return endMs;}
  /** Text in the bubble above the playhead: mm:ss of the current position. */
- static String ar(String v){if(v==null)return null;StringBuilder b=new StringBuilder(v.length());for(int i=0;i<v.length();i++){char c=v.charAt(i);if(c>='0'&&c<='9')b.append((char)('\u0660'+(c-'0')));else if(c=='.')b.append('\u066B');else b.append(c);}return b.toString();}
- /* الشريحة بتقرا نفس ثانية الساعة: التقريب للنقطة الواحدة بدل القص. ١٩٫٩٨٧ ث كانت بتطلع
+ /** أرقام لاتينية زي ما محمود طلب. كانت بتحوّل «0:01» لـ«0:01» و«4.0» لـ«4.0»
+  *  في نفس الشاشة اللي فيها «1080p» لاتيني. pass-through، والنداءات زي ما هي. */
+ static String ar(String v){return v;}
+ /* الشريحة بتقرا نفس ثانية الساعة: التقريب للنقطة الواحدة بدل القص. 19.987 ث كانت بتطلع
     «0:19» على الشريحة و«00:20» على الساعة في نفس الصورة. */
  String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;long s=ms/1000;/* floor: الوقت المعروض لازم يبقى وقت حقيقي — التقريب بيعرض ثانية لسه ما وصلناهاش */return (s/60)+":"+String.format(java.util.Locale.US,"%02d",s%60);}
  /* The whole clip always fits the width, like a normal editor timeline: a bar that cannot show the end of

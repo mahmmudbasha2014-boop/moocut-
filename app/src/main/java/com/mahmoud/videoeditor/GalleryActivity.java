@@ -111,7 +111,8 @@ public class GalleryActivity extends Activity {
   next.setAlpha(n==0?0.45f:1f);
   next.setTag("gallery-next");
  }
- private static String arabic(int n){StringBuilder b=new StringBuilder();for(char ch:String.valueOf(n).toCharArray())b.append((char)('٠'+(ch-'0')));return b.toString();}
+ /** أرقام لاتينية زي ما محمود طلب. الدالة دي كانت بتحوّل العدد لعربي-هندي؛ pass-through. */
+ private static String arabic(int n){return String.valueOf(n);}
 
  private void toggle(Cell c){
   if(picked.containsKey(c.id))picked.remove(c.id);
