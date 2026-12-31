@@ -92,6 +92,11 @@ jobs:
           export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          # نفس تجهيز الـci: الملف الطويل بيتنسخ لمخزن التطبيق الداخلي بعد التثبيت، وإلا أي تست بيحتاجه بيفشل.
+          ffmpeg -v error -y -f lavfi -i testsrc2=duration=30:size=320x240:rate=30 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v 600k /tmp/long_project.mp4 2>/dev/null || true
+          adb push /tmp/long_project.mp4 /sdcard/Download/long_project.mp4 2>&1 | tail -1 || true
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long_project.mp4 2>&1 | tail -1 || true
+          i=0; S=0; while [ $i -lt 15 ]; do S=$(adb shell content query --uri content://media/external/video/media --projection _size:_display_name 2>/dev/null | grep long_project | sed -E 's/.*_size=([0-9]+).*/\1/' | head -1); echo "SCAN try=$i size=$S"; i=$((i+1)); case "$S" in ''|*[!0-9]*) sleep 2;; *) [ "$S" -gt 1000000 ] && break; sleep 2;; esac; done
           # A test that hangs must not eat the job: run 52269889770 sat in this step for over eight minutes
           # with no line of output. The instrument call is capped, and whatever the test logged is printed
           # either way, so a hang still leaves the numbers behind.
