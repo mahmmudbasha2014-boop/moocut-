@@ -163,6 +163,8 @@ jobs:
           mkdir -p frames
           adb shell ls -l /sdcard/Android/data/com.mahmoud.videoeditor/files/frames/ || true
           adb pull /sdcard/Android/data/com.mahmoud.videoeditor/files/frames/ frames/ || true
+          adb shell ls -l /sdcard/Download/ || true
+          adb pull /sdcard/Download/ frames/download/ || true
           adb exec-out screencap -p > frames/screen.png || true
           ls -la frames
       - name: The emulator's own log

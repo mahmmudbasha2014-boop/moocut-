@@ -3452,14 +3452,15 @@ public class EditorDeviceTest {
     android.view.View trim=findType(decor,TrimBar.class);
     /* القياس جوه الـeditor نفسه: شاشة البيت فيها زرار اسمه «قص» برضه، ولو كانت مخفية
        إحداثياتها بتبقى قديمة — وده بيخلي القياس يقيس حاجة تانية خالص. */
-    android.view.View cut=findDesc(a.editorView(),"قص");
+    android.view.ViewGroup tb=a.toolBarView();
     int[] loc=new int[2];int[] loc2=new int[2];
     if(trim!=null)trim.getLocationOnScreen(loc);
-    if(cut!=null)cut.getLocationOnScreen(loc2);
+    if(tb!=null)tb.getLocationOnScreen(loc2);
     m[0]=loc[1]+(trim==null?0:trim.getHeight());
-    m[1]=loc2[1];m[2]=loc2[1]+(cut==null?0:cut.getHeight());
+    m[1]=loc2[1];m[2]=loc2[1]+(tb==null?0:tb.getHeight());
     m[3]=a.getResources().getDisplayMetrics().heightPixels;
     m[4]=trim==null?0:trim.getHeight();
+    android.util.Log.i("MOOCUTMEASURE","BAR screen="+m[3]+" timelineBottom="+m[0]+" barTop="+m[1]+" barBottom="+m[2]+" barH="+(tb==null?-1:tb.getHeight())+" vis="+(tb==null?-1:tb.getVisibility()));
    });
    s.onActivity((MainActivity a)->{
     android.view.View decor=a.getWindow().getDecorView();
@@ -3474,6 +3475,7 @@ public class EditorDeviceTest {
     android.util.Log.i("MOOCUTMEASURE","LAYOUT "+b);
    });
    Assert.assertTrue("timeline bar not laid out",m[4]>0);
+   Assert.assertTrue("tool bar not found on screen: top "+m[1]+" bottom "+m[2],m[1]>0&&m[2]>m[1]);
    Assert.assertTrue("timeline ("+m[0]+") overlaps the tool bar ("+m[1]+")",m[0]<=m[1]);
    Assert.assertTrue("tool bar runs off screen: bottom "+m[2]+" > screen "+m[3],m[2]<=m[3]);
    // each tool panel, opened by a real click on the real bottom-bar icon
