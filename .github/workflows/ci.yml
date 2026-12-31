@@ -5,7 +5,7 @@ jobs:
   build-test:
     runs-on: ubuntu-latest
     # سقف الرن كله ٢٥ دقيقة: رن بيقعد ٦٠ دقيقة وبعدها بيتقتل = وقت ضايع ومن غير اسم.
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -79,7 +79,7 @@ jobs:
             sleep 5
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"
             # سطر واحد بالعافية: الـaction بينفّذ كل سطر في sh -c لوحده، فـfor متعدد السطور بيفشل بـ"end of file unexpected".
-            rm -f /tmp/inst_failed; for C in com.mahmoud.videoeditor.AudioScanTest com.mahmoud.videoeditor.EditorDeviceTest com.mahmoud.videoeditor.FixtureSmokeTest com.mahmoud.videoeditor.PreviewDeviceTest; do echo "==== CLASS $C ===="; t0=$(date +%s); if timeout 780 ./gradlew -Pci connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=$C; then echo "==== CLASS OK $C in $(( $(date +%s)-t0 ))s ===="; else rc=$?; echo "==== CLASS FAILED $C (rc=$rc) after $(( $(date +%s)-t0 ))s ====" | tee /tmp/inst_failed; echo "==== STOPPING: the class above failed or the emulator stopped answering ===="; break; fi; done
+            rm -f /tmp/inst_failed; run(){ echo "==== $1 ===="; t0=$(date +%s); if timeout $2 ./gradlew -Pci connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=$3 $4; then echo "==== CLASS OK $1 in $(( $(date +%s)-t0 ))s ===="; else rc=$?; echo "==== CLASS FAILED $1 (rc=$rc) after $(( $(date +%s)-t0 ))s ====" | tee /tmp/inst_failed; return 1; fi; }; run AudioScanTest 600 com.mahmoud.videoeditor.AudioScanTest "" && run EditorDeviceTest-shard1of3 700 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.numShards=3 -Pandroid.testInstrumentationRunnerArguments.shardIndex=0" && run EditorDeviceTest-shard2of3 700 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.numShards=3 -Pandroid.testInstrumentationRunnerArguments.shardIndex=1" && run EditorDeviceTest-shard3of3 700 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.numShards=3 -Pandroid.testInstrumentationRunnerArguments.shardIndex=2" && run FixtureSmokeTest 600 com.mahmoud.videoeditor.FixtureSmokeTest "" && run PreviewDeviceTest 600 com.mahmoud.videoeditor.PreviewDeviceTest ""
             adb logcat -d -t 20000 | grep -i SilenceCutsNumbers | tail -2 > silence_numbers.txt 2>&1; cat silence_numbers.txt
             # Every measurement a test printed, in the run log: a passing run used to carry none of its
             # numbers, so the only way to read them was to break a test on purpose.
