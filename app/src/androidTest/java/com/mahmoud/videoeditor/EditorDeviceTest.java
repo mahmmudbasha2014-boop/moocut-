@@ -3452,7 +3452,7 @@ public class EditorDeviceTest {
     android.view.View trim=findType(decor,TrimBar.class);
     /* القياس جوه الـeditor نفسه: شاشة البيت فيها زرار اسمه «قص» برضه، ولو كانت مخفية
        إحداثياتها بتبقى قديمة — وده بيخلي القياس يقيس حاجة تانية خالص. */
-    android.view.View cut=findDesc(a.editor,"قص");
+    android.view.View cut=findDesc(a.editorView(),"قص");
     int[] loc=new int[2];int[] loc2=new int[2];
     if(trim!=null)trim.getLocationOnScreen(loc);
     if(cut!=null)cut.getLocationOnScreen(loc2);
@@ -3466,8 +3466,8 @@ public class EditorDeviceTest {
     StringBuilder b=new StringBuilder();
     b.append("screen=").append(a.getResources().getDisplayMetrics().heightPixels);
     b.append(" density=").append(a.getResources().getDisplayMetrics().density);
-    for(int i=0;i<a.editor.getChildCount();i++){
-     android.view.View c=a.editor.getChildAt(i);
+    for(int i=0;i<a.editorView().getChildCount();i++){
+     android.view.View c=a.editorView().getChildAt(i);
      int[] l=new int[2];c.getLocationOnScreen(l);
      b.append(" | ").append(i).append(":").append(c.getClass().getSimpleName()).append(" top=").append(l[1]).append(" h=").append(c.getHeight()).append(" vis=").append(c.getVisibility());
     }
