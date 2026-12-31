@@ -1765,11 +1765,15 @@ public class EditorDeviceTest {
    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-72f,py,0);
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
    Thread.sleep(700);
-   android.util.Log.i("MOOCUTMEASURE","STEP 5 click cut-start");
-   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"قص البداية هنا");Assert.assertNotNull("cut start button",b);b.performClick();});
+   /* السؤال الوحيد: البلوك بيوصل للمين ثريد ولا لأ؟ سطر قبله، وسطر جوّاه، وسطر بعده. */
+   android.util.Log.i("MOOCUTMEASURE","STEP 5a before onActivity(click)");
+   s.onActivity((MainActivity a)->{android.util.Log.i("MOOCUTMEASURE","STEP 5b inside onActivity(click)");android.view.View b=findButton(a.getWindow().getDecorView(),"قص البداية هنا");Assert.assertNotNull("cut start button",b);b.performClick();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 5c after onActivity(click)");
    Thread.sleep(2000);
    final long[] cut={-1};
-   s.onActivity((MainActivity a)->{cut[0]=a.bar.startMs();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 5d before onActivity(startMs)");
+   s.onActivity((MainActivity a)->{android.util.Log.i("MOOCUTMEASURE","STEP 5e inside onActivity(startMs)");cut[0]=a.bar.startMs();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 5f after onActivity(startMs) cut="+cut[0]);
    Assert.assertTrue("the start was not cut ("+cut[0]+")",cut[0]>800);
    android.util.Log.i("MOOCUTMEASURE","STEP 6 cut done, go home");
    // go home: the project must be listed
