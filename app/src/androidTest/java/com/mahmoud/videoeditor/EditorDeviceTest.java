@@ -3450,7 +3450,9 @@ public class EditorDeviceTest {
    s.onActivity((MainActivity a)->{
     android.view.View decor=a.getWindow().getDecorView();
     android.view.View trim=findType(decor,TrimBar.class);
-    android.view.View cut=findDesc(decor,"قص");
+    /* القياس جوه الـeditor نفسه: شاشة البيت فيها زرار اسمه «قص» برضه، ولو كانت مخفية
+       إحداثياتها بتبقى قديمة — وده بيخلي القياس يقيس حاجة تانية خالص. */
+    android.view.View cut=findDesc(a.editor,"قص");
     int[] loc=new int[2];int[] loc2=new int[2];
     if(trim!=null)trim.getLocationOnScreen(loc);
     if(cut!=null)cut.getLocationOnScreen(loc2);
