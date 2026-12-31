@@ -74,9 +74,7 @@ jobs:
             adb shell ls -l /sdcard/Android/data/com.mahmoud.videoeditor/files/ || true
             # المسار المضمون: /data/local/tmp ثم run-as ينسخه لمخزن التطبيق الداخلي.
             # /sdcard/Android/data بقى مقفول على adb في أندرويد ١١+، والفحص (scan_volume) مش بيلقط الملف.
-            adb push /tmp/long_project.mp4 /data/local/tmp/long_project.mp4 || true
-            adb shell run-as com.mahmoud.videoeditor cp /data/local/tmp/long_project.mp4 files/long_project.mp4 || true
-            adb shell run-as com.mahmoud.videoeditor ls -l files/ || true
+            adb push /tmp/long_project.mp4 /data/local/tmp/long_project.mp4 2>&1 | tail -1; adb shell run-as com.mahmoud.videoeditor cp /data/local/tmp/long_project.mp4 files/long_project.mp4 2>&1 | tail -2; adb shell run-as com.mahmoud.videoeditor ls -l files/ 2>&1 | tail -3; echo "FIXTURE-SETUP done"; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long_project.mp4 2>&1 | tail -1; i=0; S=0; while [ $i -lt 20 ]; do S=$(adb shell content query --uri content://media/external/video/media --projection _size:_display_name 2>/dev/null | grep long_project | sed -E 's/.*_size=([0-9]+).*/\1/' | head -1); echo "SCAN try=$i size=$S"; i=$((i+1)); case "$S" in ''|*[!0-9]*) sleep 2;; *) [ "$S" -gt 1000000 ] && break; sleep 2;; esac; done
             adb shell content call --uri content://media/external --method scan_volume --arg external_primary >/dev/null 2>&1 || true
             sleep 5
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"
