@@ -72,6 +72,11 @@ jobs:
             adb shell mkdir -p /sdcard/Android/data/com.mahmoud.videoeditor/files || true
             adb push /tmp/long_project.mp4 /sdcard/Android/data/com.mahmoud.videoeditor/files/long_project.mp4 || true
             adb shell ls -l /sdcard/Android/data/com.mahmoud.videoeditor/files/ || true
+            # المسار المضمون: /data/local/tmp ثم run-as ينسخه لمخزن التطبيق الداخلي.
+            # /sdcard/Android/data بقى مقفول على adb في أندرويد ١١+، والفحص (scan_volume) مش بيلقط الملف.
+            adb push /tmp/long_project.mp4 /data/local/tmp/long_project.mp4 || true
+            adb shell run-as com.mahmoud.videoeditor cp /data/local/tmp/long_project.mp4 files/long_project.mp4 || true
+            adb shell run-as com.mahmoud.videoeditor ls -l files/ || true
             adb shell content call --uri content://media/external --method scan_volume --arg external_primary >/dev/null 2>&1 || true
             sleep 5
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"

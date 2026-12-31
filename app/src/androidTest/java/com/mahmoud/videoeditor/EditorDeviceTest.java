@@ -1404,6 +1404,14 @@ public class EditorDeviceTest {
  private File longFixture(android.content.Context ctx) throws Exception {
   final File out=new File(ctx.getCacheDir(),"long_project.mp4");
   /* الأرقام قبل أي قرار: من غيرها كل إصلاح بيبقى تخمين. */
+  File internalProbe=new File(ctx.getFilesDir(),"long_project.mp4");
+  android.util.Log.i("MOOCUTMEASURE","FIXTURE internal="+(internalProbe.isFile()?internalProbe.length():-1));
+  if(internalProbe.isFile()&&internalProbe.length()>1000000){
+   java.io.FileOutputStream os=new java.io.FileOutputStream(out);
+   java.io.FileInputStream is=new java.io.FileInputStream(internalProbe);
+   try{byte[] buf=new byte[1<<16];int n;while((n=is.read(buf))>0)os.write(buf,0,n);}finally{is.close();os.close();}
+   if(out.length()>1000000&&fixturePlays(out)) return out;
+  }
   File directProbe=new File(ctx.getExternalFilesDir(null),"long_project.mp4");
   android.util.Log.i("MOOCUTMEASURE","FIXTURE direct="+(directProbe.isFile()?directProbe.length():-1)+" cache="+out.length()+" dir="+ctx.getExternalFilesDir(null));
   if(out.length()>1000000&&fixturePlays(out)) return out;
