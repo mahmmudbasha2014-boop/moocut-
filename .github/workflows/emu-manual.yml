@@ -99,6 +99,28 @@ jobs:
           adb logcat -d | grep -E 'ANR in|Reason: |Slow (dispatch|operation)|Input dispatching timed out' | tail -20 || true
           adb exec-out screencap -p > /tmp/after-test.png || true
           [ "$rc" = "0" ] && grep -q "OK (" /tmp/instrument.txt
+      - name: What the process was still holding
+        if: always()
+        run: |
+          export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
+          # العملية اللي خلصت شغلها وفضلت حية = مورد مفتوح، مش ثريد شغال.
+          # فبنسجّل الثريدات وحالتها ونقطة انتظارها، وكل ملف مفتوح — دول اللي بيمنعوا الخروج.
+          echo "==== ps ===="
+          adb shell ps -A 2>/dev/null | grep -i -E 'videoeditor|PID' || echo "no app process in ps"
+          PID=$(adb shell pidof com.mahmoud.videoeditor 2>/dev/null | tr -d '\r')
+          echo "PID=[$PID]"
+          if [ -n "$PID" ]; then
+            echo "==== threads: tid comm state wchan ===="
+            adb shell "for t in /proc/$PID/task/*; do echo \$(basename \$t) \$(cat \$t/comm 2>/dev/null) \$(awk '/^State:/{print \$2}' \$t/status 2>/dev/null) \$(cat \$t/wchan 2>/dev/null); done" || true
+            echo "==== open files ===="
+            adb shell "ls -l /proc/$PID/fd" || true
+            echo "==== lsof ===="
+            adb shell "lsof -p $PID 2>/dev/null | head -40" || echo "no lsof on the image"
+            echo "==== java threads ===="
+            adb shell "kill -3 $PID" || true
+            sleep 5
+            adb logcat -d -s ART:I dalvikvm:I 2>/dev/null | tail -120 || true
+          fi
       - name: Where the main thread was when it stopped answering
         if: always()
         run: |
