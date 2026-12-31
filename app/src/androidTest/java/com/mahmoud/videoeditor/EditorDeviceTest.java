@@ -3498,6 +3498,12 @@ public class EditorDeviceTest {
    /* آخر صف في الشيت (خانات البداية/النهاية) لازم يتسحب فوق شريط الأدوات، مش يفضل مدفون تحته. */
    openTool(s,"قص");Thread.sleep(1200);
    android.app.UiAutomation ua2=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+   /* لقطة وسط الشيت: صف «البداية/النهاية بالثواني» وخاناته الاتنين كاملين في النص. */
+   {final int[] g={0,0,0,0};
+    s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());int[] l=new int[2];sv.getLocationOnScreen(l);g[0]=l[0];g[1]=l[1];g[2]=sv.getWidth();g[3]=sv.getHeight();});
+    swipe(ua2,android.os.SystemClock.uptimeMillis(),g[0]+g[2]/2f,g[1]+g[3]*0.70f,g[1]+g[3]*0.35f);
+    Thread.sleep(900);}
+   shot("ui_trim_fields.png");
    for(int k=0;k<16;k++){
     final boolean[] more={false};
     s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());more[0]=sv!=null&&sv.canScrollVertically(1);});
