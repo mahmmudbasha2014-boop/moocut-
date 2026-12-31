@@ -151,6 +151,9 @@ jobs:
           timeout 60 adb shell 'ls -l /data/anr/ 2>/dev/null' || true
           adb shell 'cat /data/anr/traces.txt 2>/dev/null' | sed -n '1,400p' || true
           adb shell 'cat /data/anr/anr_* 2>/dev/null' | grep -A 40 -E '^"main" prio|^main"' | head -120 || true
+          # أندرويد ١٢+ بيكتب trace_00 بدل traces.txt، والخطوة القديمة كانت بتقرا الملف الغلط
+          # فما كانش فيه ستاك للثريد الرئيسي وقت التجميد.
+          adb shell 'cat /data/anr/trace_* 2>/dev/null' | grep -A 45 -E '^"main"' | head -140 || true
       - name: The measurements the tests logged
         if: always()
         run: |
