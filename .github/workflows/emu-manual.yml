@@ -9,6 +9,10 @@ on:
         description: 'Test to run, e.g. com.mahmoud.videoeditor.PreviewDeviceTest#draggingTheTrimBarMovesTheFrameAndTheClock'
         required: false
         default: 'com.mahmoud.videoeditor.PreviewDeviceTest#theLivePreviewPlaysPausesAndSeeks'
+      screen:
+        description: 'Optional screen override before the test, e.g. 720x1280 (density 320). Empty = the emulator default.'
+        required: false
+        default: ''
       extra_args:
         description: 'Extra am instrument arguments, e.g. -e log true (print the test order without running) or -e numShards 3 -e shardIndex 0'
         required: false
@@ -92,6 +96,7 @@ jobs:
           export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if [ -n "${{ inputs.screen }}" ]; then adb shell wm size ${{ inputs.screen }}; adb shell wm density 320; adb shell wm size; adb shell wm density; fi
           # نفس تجهيز الـci: الملف الطويل بيتنسخ لمخزن التطبيق الداخلي بعد التثبيت، وإلا أي تست بيحتاجه بيفشل.
           ffmpeg -v error -y -f lavfi -i testsrc2=duration=30:size=320x240:rate=30 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -b:v 600k /tmp/long_project.mp4 2>/dev/null || true
           adb push /tmp/long_project.mp4 /sdcard/Download/long_project.mp4 2>&1 | tail -1 || true
