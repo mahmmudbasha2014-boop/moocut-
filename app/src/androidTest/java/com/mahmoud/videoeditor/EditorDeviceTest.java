@@ -1404,6 +1404,16 @@ public class EditorDeviceTest {
  private File longFixture(android.content.Context ctx) throws Exception {
   final File out=new File(ctx.getCacheDir(),"long_project.mp4");
   /* الأرقام قبل أي قرار: من غيرها كل إصلاح بيبقى تخمين. */
+  try{
+   String p1=ctx.checkSelfPermission(android.Manifest.permission.READ_MEDIA_VIDEO)==android.content.pm.PackageManager.PERMISSION_GRANTED?"granted":"denied";
+   String p2;
+   try{p2=ctx.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)==android.content.pm.PackageManager.PERMISSION_GRANTED?"granted":"denied";}catch(Exception e){p2="n/a";}
+   int rows=0;long firstSize=-1;
+   try(android.database.Cursor c=ctx.getContentResolver().query(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,new String[]{android.provider.MediaStore.Video.Media.DISPLAY_NAME,android.provider.MediaStore.Video.Media.SIZE},null,null,null)){
+    while(c!=null&&c.moveToNext()){String nm=c.getString(0);if(nm!=null&&nm.startsWith("long_project")){rows++;if(firstSize<0)firstSize=c.getLong(1);}}
+   }
+   android.util.Log.i("MOOCUTMEASURE","FIXTURE perm readMediaVideo="+p1+" readExt="+p2+" rows="+rows+" firstSize="+firstSize);
+  }catch(Exception e){android.util.Log.i("MOOCUTMEASURE","FIXTURE perm probe failed: "+e);}
   File internalProbe=new File(ctx.getFilesDir(),"long_project.mp4");
   android.util.Log.i("MOOCUTMEASURE","FIXTURE internal="+(internalProbe.isFile()?internalProbe.length():-1));
   if(internalProbe.isFile()&&internalProbe.length()>1000000){
