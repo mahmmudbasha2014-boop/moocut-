@@ -1778,16 +1778,16 @@ public class EditorDeviceTest {
    final long[] cut={-1};
    /* الحالة اللي الأكتيفيتي وصلت لها بعد السحب: RESUMED ولا لأ؟ ده اللي بيجاوب إذا كانت
       إيماءة النظام سحبت الشاشة من تحت إيدنا. */
-   android.util.Log.i("MOOCUTMEASURE","STATE after swipe="+s.getState());
+   android.util.Log.i("MOOCUTMEASURE","STATE after swipe="+act[0].getLifecycle().getCurrentState());
    android.util.Log.i("MOOCUTMEASURE","STEP 5d before runOnMainSync(startMs)");
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.util.Log.i("MOOCUTMEASURE","STEP 5e inside runOnMainSync(startMs)");cut[0]=act[0].bar.startMs();});
    android.util.Log.i("MOOCUTMEASURE","STEP 5f after runOnMainSync(startMs) cut="+cut[0]);
    Assert.assertTrue("the start was not cut ("+cut[0]+")",cut[0]>800);
    android.util.Log.i("MOOCUTMEASURE","STEP 6 cut done, go home");
    // go home: the project must be listed
-   android.util.Log.i("MOOCUTMEASURE","STEP 6a before runOnMainSync(close) state="+s.getState());
+   android.util.Log.i("MOOCUTMEASURE","STEP 6a before runOnMainSync(close) state="+act[0].getLifecycle().getCurrentState());
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View b=findDesc(act[0].getWindow().getDecorView(),"رجوع");Assert.assertNotNull("close button",b);b.performClick();});
-   android.util.Log.i("MOOCUTMEASURE","STEP 6b after runOnMainSync(close) state="+s.getState());
+   android.util.Log.i("MOOCUTMEASURE","STEP 6b after runOnMainSync(close) state="+act[0].getLifecycle().getCurrentState());
    Thread.sleep(1200);
    android.util.Log.i("MOOCUTMEASURE","STEP 7 home shown, screenshot");
    shot("ui_projects.png");
