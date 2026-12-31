@@ -1740,6 +1740,8 @@ public class EditorDeviceTest {
  }
 
  /** A cut edit must be saved as a project and come back when the project is reopened. */
+ /** حالة الواجهة بدون أي انتظار: ActivityScenario.getState() بيعلّق وقت الانتقال. */
+ private static String uiState(MainActivity a){if(a==null)return "null";return (a.isFinishing()?"finishing":"live")+" focus="+a.hasWindowFocus()+" vis="+a.getWindow().getDecorView().getWindowVisibility();}
  @Test public void projectSavesAndReopens() throws Exception {
   android.util.Log.i("MOOCUTMEASURE","STEP 1 stage");
   final File in=stage("red_blue.mp4");
@@ -1778,16 +1780,16 @@ public class EditorDeviceTest {
    final long[] cut={-1};
    /* الحالة اللي الأكتيفيتي وصلت لها بعد السحب: RESUMED ولا لأ؟ ده اللي بيجاوب إذا كانت
       إيماءة النظام سحبت الشاشة من تحت إيدنا. */
-   android.util.Log.i("MOOCUTMEASURE","STATE after swipe="+act[0].getLifecycle().getCurrentState());
+   android.util.Log.i("MOOCUTMEASURE","STATE after swipe="+uiState(act[0]));
    android.util.Log.i("MOOCUTMEASURE","STEP 5d before runOnMainSync(startMs)");
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.util.Log.i("MOOCUTMEASURE","STEP 5e inside runOnMainSync(startMs)");cut[0]=act[0].bar.startMs();});
    android.util.Log.i("MOOCUTMEASURE","STEP 5f after runOnMainSync(startMs) cut="+cut[0]);
    Assert.assertTrue("the start was not cut ("+cut[0]+")",cut[0]>800);
    android.util.Log.i("MOOCUTMEASURE","STEP 6 cut done, go home");
    // go home: the project must be listed
-   android.util.Log.i("MOOCUTMEASURE","STEP 6a before runOnMainSync(close) state="+act[0].getLifecycle().getCurrentState());
+   android.util.Log.i("MOOCUTMEASURE","STEP 6a before runOnMainSync(close) state="+uiState(act[0]));
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View b=findDesc(act[0].getWindow().getDecorView(),"رجوع");Assert.assertNotNull("close button",b);b.performClick();});
-   android.util.Log.i("MOOCUTMEASURE","STEP 6b after runOnMainSync(close) state="+act[0].getLifecycle().getCurrentState());
+   android.util.Log.i("MOOCUTMEASURE","STEP 6b after runOnMainSync(close) state="+uiState(act[0]));
    Thread.sleep(1200);
    android.util.Log.i("MOOCUTMEASURE","STEP 7 home shown, screenshot");
    shot("ui_projects.png");
