@@ -1205,7 +1205,7 @@ public class EditorDeviceTest {
  }
 
  /** Rotating 90 degrees must turn the exported file portrait. */
- @Test public void aspectOnlyReachesExportedFile() throws Exception {
+ @Export @Test public void aspectOnlyReachesExportedFile() throws Exception {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"ratio.mp4");out.delete();
@@ -1891,7 +1891,7 @@ public class EditorDeviceTest {
  }
 
  /** Typing a title must put bright text pixels on the exported frame. */
- @Test public void titleReachesExportedFile() throws Exception {
+ @Export @Test public void titleReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"titled.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
@@ -1928,7 +1928,7 @@ public class EditorDeviceTest {
  }
 
  /** Caption cue with edited timing must show only inside its window in the exported file. Cues are injected (no ASR model on the emulator). */
- @Test public void captionTimingReachesExportedFile() throws Exception {
+ @Export @Test public void captionTimingReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"captioned.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
