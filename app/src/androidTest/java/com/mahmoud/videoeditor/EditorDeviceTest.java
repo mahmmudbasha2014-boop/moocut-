@@ -3458,8 +3458,16 @@ public class EditorDeviceTest {
     if(tb!=null)tb.getLocationOnScreen(loc2);
     m[0]=loc[1]+(trim==null?0:trim.getHeight());
     m[1]=loc2[1];m[2]=loc2[1]+(tb==null?0:tb.getHeight());
-    m[3]=a.getResources().getDisplayMetrics().heightPixels;
+    /* الشاشة الحقيقية ناقص شريط التنقل هي الحد — heightPixels لوحدها بتستثني شريط التنقل
+       والتطبيق بيرسم edge-to-edge، فالمقارنة بيها كانت بتكدب. */
+    android.util.DisplayMetrics rm=new android.util.DisplayMetrics();
+    a.getWindowManager().getDefaultDisplay().getRealMetrics(rm);
+    int nav=0;
+    android.view.WindowInsets wi=a.getWindow().getDecorView().getRootWindowInsets();
+    if(wi!=null){nav=(android.os.Build.VERSION.SDK_INT>=30)?wi.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom:wi.getSystemWindowInsetBottom();}
+    m[3]=rm.heightPixels-nav;
     m[4]=trim==null?0:trim.getHeight();
+    android.util.Log.i("MOOCUTMEASURE","LIMIT real="+rm.heightPixels+" navInset="+nav+" heightPixels="+a.getResources().getDisplayMetrics().heightPixels+" limit="+m[3]);
     android.util.Log.i("MOOCUTMEASURE","BAR screen="+m[3]+" timelineBottom="+m[0]+" barTop="+m[1]+" barBottom="+m[2]+" barH="+(tb==null?-1:tb.getHeight())+" vis="+(tb==null?-1:tb.getVisibility()));
     /* آخر صف أزرار بيلمسه المستخدم هو اللي لازم يبان كامل فوق شريط التنقل. */
     int maxb=-1;
