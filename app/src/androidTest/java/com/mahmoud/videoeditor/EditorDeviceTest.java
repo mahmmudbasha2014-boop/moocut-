@@ -1408,8 +1408,8 @@ public class EditorDeviceTest {
      فالإذن بيتمسح. بنمنحه من جوه التست نفسه (شل = uid shell) قبل ما نقرا. */
   try{
    if(ctx.checkSelfPermission(android.Manifest.permission.READ_MEDIA_VIDEO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-    java.io.InputStream in=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO");
-    in.close();
+    android.os.ParcelFileDescriptor pfd=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO");
+    try{pfd.close();}catch(Exception ig){}
     Thread.sleep(500);
    }
   }catch(Exception e){android.util.Log.i("MOOCUTMEASURE","FIXTURE grant failed: "+e);}
