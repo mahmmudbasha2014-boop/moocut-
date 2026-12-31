@@ -3111,19 +3111,21 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),outName);out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   final MainActivity[] act={null};
+   s.onActivity(a->act[0]=a);
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{act[0].onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{exp[0]=findText(act[0].getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    if(withMusic){
-    s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
+    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View t=findDesc(act[0].getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
     Thread.sleep(600);
-    s.onActivity((MainActivity a)->{a.onActivityResult(13,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(music)));});
+    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{act[0].onActivityResult(13,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(music)));});
     Thread.sleep(1200);
    }
    final int[] geo=new int[4];
-   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{int[] loc=new int[2];act[0].bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=act[0].bar.getWidth();geo[3]=act[0].bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -3133,31 +3135,31 @@ public class EditorDeviceTest {
    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-72f,py,0);
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View b=findText(act[0].getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View b=findButton(act[0].getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
    Thread.sleep(700);
    final long[] removed={-1};
-   s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{Assert.assertEquals("no part was deleted",1,act[0].holes.size());long[] h=act[0].holes.get(0);removed[0]=h[1]-h[0];});
    openTool(s,"سرعة");
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View c=findText(act[0].getWindow().getDecorView(),"٢×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(600);
    shot("ui_speed_with_cut.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View b=findText(act[0].getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull("export button",b);b.performClick();});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View b=findText(act[0].getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull("export button",b);b.performClick();});
    boolean ready=false;final String[] why={"", ""};
-   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;why[0]=a.status.getText().toString();why[1]=a.lastExportError;});ready=v[0];}
+   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View b=findText(act[0].getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;why[0]=act[0].status.getText().toString();why[1]=act[0].lastExportError;});ready=v[0];}
    if(ready)shot("ui_export_done_"+outName.replace(".mp4","")+".png");
    Assert.assertTrue(outName+": export did not finish (status: "+why[0]+" | error: "+why[1]+")",ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{act[0].onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
    Assert.assertTrue(outName+": saved file is empty",out.length()>2000);
    final long[] rng={0};
-   s.onActivity((MainActivity a)->{rng[0]=a.bar.endMs()-a.bar.startMs();});
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{rng[0]=act[0].bar.endMs()-act[0].bar.startMs();});
    long expected=(rng[0]-removed[0])/2;
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long d2=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
