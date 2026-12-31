@@ -1404,6 +1404,15 @@ public class EditorDeviceTest {
  private File longFixture(android.content.Context ctx) throws Exception {
   final File out=new File(ctx.getCacheDir(),"long_project.mp4");
   /* الأرقام قبل أي قرار: من غيرها كل إصلاح بيبقى تخمين. */
+  /* الصلاحية كانت denied وقت التست: connectedAndroidTest بيعيد تثبيت التطبيق بعد خطوة pm grant،
+     فالإذن بيتمسح. بنمنحه من جوه التست نفسه (شل = uid shell) قبل ما نقرا. */
+  try{
+   if(ctx.checkSelfPermission(android.Manifest.permission.READ_MEDIA_VIDEO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+    java.io.InputStream in=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("pm grant com.mahmoud.videoeditor android.permission.READ_MEDIA_VIDEO");
+    in.close();
+    Thread.sleep(500);
+   }
+  }catch(Exception e){android.util.Log.i("MOOCUTMEASURE","FIXTURE grant failed: "+e);}
   try{
    String p1=ctx.checkSelfPermission(android.Manifest.permission.READ_MEDIA_VIDEO)==android.content.pm.PackageManager.PERMISSION_GRANTED?"granted":"denied";
    String p2;
