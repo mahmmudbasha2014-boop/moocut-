@@ -114,25 +114,29 @@ jobs:
           # بدون root، /proc/<pid>/fd بيرجع فاضي على Android 13 — القياس الفاضي مش قياس.
           timeout 60 adb root || true
           sleep 3
-          adb wait-for-device || true
+          # ⛔من غير جهاز، أي adb بلا timeout بيعلّق لحد مهلة الـjob (٥٠ دقيقة).
+          # الرن 52955418298: البناء فشل، فالخطوة دي اشتغلت من غير إيمولاتور وعلّقت الرن كله.
+          if ! timeout 20 adb devices 2>/dev/null | grep -q emulator; then
+            echo "no emulator attached — nothing to inspect"; exit 0
+          fi
           echo "==== ps ===="
-          adb shell ps -A 2>/dev/null | grep -i -E 'videoeditor|PID' || echo "no app process in ps"
+          timeout 30 adb shell ps -A 2>/dev/null | grep -i -E 'videoeditor|PID' || echo "no app process in ps"
           PID=$(adb shell pidof com.mahmoud.videoeditor 2>/dev/null | tr -d '\r')
           echo "PID=[$PID]"
           if [ -n "$PID" ]; then
             echo "==== threads: tid comm state wchan ===="
             adb shell "for t in /proc/$PID/task/*; do echo \$(basename \$t) \$(cat \$t/comm 2>/dev/null) \$(awk '/^State:/{print \$2}' \$t/status 2>/dev/null) \$(cat \$t/wchan 2>/dev/null); done" || true
             echo "==== open files ===="
-            adb shell "ls -l /proc/$PID/fd" 2>&1 | sed -n '1,60p' || true
+            timeout 30 adb shell "ls -l /proc/$PID/fd" 2>&1 | sed -n '1,60p' || true
             echo "fd count: $(adb shell "ls /proc/$PID/fd" 2>/dev/null | wc -l)"
             echo "==== lsof ===="
             adb shell "lsof -p $PID 2>/dev/null | head -40" || echo "no lsof on the image"
             echo "==== java threads ===="
-            adb shell "kill -3 $PID" || true
+            timeout 20 adb shell "kill -3 $PID" || true
             sleep 6
             echo "==== java thread stacks ===="
-            adb logcat -d 2>/dev/null | sed -n '/DALVIK THREADS/,/^$/p' | sed -n '1,200p' || true
-            adb shell "cat /data/anr/traces.txt 2>/dev/null | sed -n '1,200p'" || true
+            timeout 60 adb logcat -d 2>/dev/null | sed -n '/DALVIK THREADS/,/^$/p' | sed -n '1,200p' || true
+            timeout 30 adb shell "cat /data/anr/traces.txt 2>/dev/null | sed -n '1,200p'" || true
           fi
       - name: Where the main thread was when it stopped answering
         if: always()
