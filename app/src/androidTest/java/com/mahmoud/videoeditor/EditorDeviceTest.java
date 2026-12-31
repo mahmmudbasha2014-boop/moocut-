@@ -3459,6 +3459,18 @@ public class EditorDeviceTest {
     m[3]=a.getResources().getDisplayMetrics().heightPixels;
     m[4]=trim==null?0:trim.getHeight();
    });
+   s.onActivity((MainActivity a)->{
+    android.view.View decor=a.getWindow().getDecorView();
+    StringBuilder b=new StringBuilder();
+    b.append("screen=").append(a.getResources().getDisplayMetrics().heightPixels);
+    b.append(" density=").append(a.getResources().getDisplayMetrics().density);
+    for(int i=0;i<a.editor.getChildCount();i++){
+     android.view.View c=a.editor.getChildAt(i);
+     int[] l=new int[2];c.getLocationOnScreen(l);
+     b.append(" | ").append(i).append(":").append(c.getClass().getSimpleName()).append(" top=").append(l[1]).append(" h=").append(c.getHeight()).append(" vis=").append(c.getVisibility());
+    }
+    android.util.Log.i("MOOCUTMEASURE","LAYOUT "+b);
+   });
    Assert.assertTrue("timeline bar not laid out",m[4]>0);
    Assert.assertTrue("timeline ("+m[0]+") overlaps the tool bar ("+m[1]+")",m[0]<=m[1]);
    Assert.assertTrue("tool bar runs off screen: bottom "+m[2]+" > screen "+m[3],m[2]<=m[3]);
