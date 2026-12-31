@@ -1403,6 +1403,9 @@ public class EditorDeviceTest {
   *  copies again, and a failure names that, not the symptom the tests hit afterwards. */
  private File longFixture(android.content.Context ctx) throws Exception {
   final File out=new File(ctx.getCacheDir(),"long_project.mp4");
+  /* الأرقام قبل أي قرار: من غيرها كل إصلاح بيبقى تخمين. */
+  File directProbe=new File(ctx.getExternalFilesDir(null),"long_project.mp4");
+  android.util.Log.i("MOOCUTMEASURE","FIXTURE direct="+(directProbe.isFile()?directProbe.length():-1)+" cache="+out.length()+" dir="+ctx.getExternalFilesDir(null));
   if(out.length()>1000000&&fixturePlays(out)) return out;
   /* المسار المباشر الأول: الـci بيحط الملف في مجلد التطبيق نفسه. MediaStore كان بيوري
      صف بحجم صفر (الفحص ما خلّصش) والنسخة بتطلع فاضية، والتست بيفشل برسالة عن التطبيق. */
@@ -1436,6 +1439,7 @@ public class EditorDeviceTest {
      byte[] buf=new byte[1<<16];int n;while((n=is.read(buf))>0)os.write(buf,0,n);
     }
     lastSize=out.length();
+    android.util.Log.i("MOOCUTMEASURE","FIXTURE attempt "+(attempt+1)+" size="+lastSize);
     if(fixturePlays(out)) return out;
    }
    Thread.sleep(2500);
