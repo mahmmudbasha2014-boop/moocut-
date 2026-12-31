@@ -687,7 +687,8 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private void showHome(){renderProjects();homeScreen.setVisibility(View.VISIBLE);status.setText("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.");editor.setVisibility(View.GONE);toolBarWrap.setVisibility(View.GONE);}
  private void enterEditor(){homeScreen.setVisibility(View.GONE);editor.setVisibility(View.VISIBLE);toolBarWrap.setVisibility(View.VISIBLE);videoFrame.setVisibility(View.VISIBLE);topExport.setVisibility(View.VISIBLE);}
  /** Height of the bottom sheet that holds the open tool's controls, kept small on short screens. */
- private int panelHeight(){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(170),Math.min(dp(300),(int)(h*0.38f)));}
+ /* ٤٥٪ بدل ٣٨٪: صف خانات البداية/النهاية كان بيتقسم على حد الشيت في أول فتحة، فكان يبان زي باج. */
+ private int panelHeight(){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(170),Math.min(dp(360),(int)(h*0.45f)));}
  @Override protected void onResume(){super.onResume();if(homeScreen!=null&&homeScreen.getVisibility()==View.VISIBLE)renderProjects();}
  @Override public void onCreate(Bundle state){cleanOldCopies();
   super.onCreate(state);

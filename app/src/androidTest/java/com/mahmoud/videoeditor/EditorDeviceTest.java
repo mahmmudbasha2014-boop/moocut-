@@ -3497,6 +3497,19 @@ public class EditorDeviceTest {
    for(String[] p:panels){openTool(s,p[0]);Thread.sleep(1200);shot(p[1]);}
    /* آخر صف في الشيت (خانات البداية/النهاية) لازم يتسحب فوق شريط الأدوات، مش يفضل مدفون تحته. */
    openTool(s,"قص");Thread.sleep(1200);
+   /* صف خانات البداية/النهاية لازم يبان كامل من غير أي سحب. */
+   final int[] s0={-1,-1};
+   s.onActivity((MainActivity a)->{
+    android.view.ViewGroup tb=a.toolBarView();int[] bl=new int[2];if(tb!=null)tb.getLocationOnScreen(bl);s0[0]=tb==null?-1:bl[1];
+    android.view.View lbl=findText(a.getWindow().getDecorView(),"البداية بالثواني");
+    int maxb=-1;
+    if(lbl!=null&&lbl.getParent() instanceof android.view.ViewGroup){android.view.ViewGroup row=(android.view.ViewGroup)lbl.getParent();
+     for(int i=0;i<row.getChildCount();i++){android.view.View c=row.getChildAt(i);if(c.getVisibility()!=android.view.View.VISIBLE)continue;int[] cl=new int[2];c.getLocationOnScreen(cl);int bb=cl[1]+c.getHeight();if(bb>maxb)maxb=bb;}}
+    s0[1]=maxb;
+    android.util.Log.i("MOOCUTMEASURE","SHEET0 barTop="+s0[0]+" startRowBottom="+maxb);
+   });
+   shot("ui_trim_open.png");
+   Assert.assertTrue("the start/end row is not fully visible before any scrolling: bottom "+s0[1]+" > barTop "+s0[0],s0[1]>0&&s0[1]<=s0[0]);
    android.app.UiAutomation ua2=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    /* لقطة وسط الشيت: صف «البداية/النهاية بالثواني» وخاناته الاتنين كاملين في النص. */
    {final int[] g={0,0,0,0};
