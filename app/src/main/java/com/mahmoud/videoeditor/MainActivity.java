@@ -1109,7 +1109,10 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));}
    /* الساعة والمختار لازم يقروا نفس الثانية بعد ما الإصبع يتشال كمان: كان بعد الرفع بيرجع للـfloor
       (00:23) والمختار بيقول 24.0 — نفس التناقض اللي التست شافه على الجهاز. */
-   timecode.setText(clockLine(fin?lastHeadMs:(movedStart?s0:e0),true));
+   /* الساعة تفضل على وقت المقبض نفسه بعد رفع الإصبع كمان: كانت بترجع لـlastHeadMs (موضع المشغل)،
+      والمشغل بيتأخر عن المقبض ١٠٠–٢٠٠٠ مللي بسبب الـthrottle، فالسطر كان يقول 00:15 والمختار 16.0.
+      التلات تستات بتقارن الرقمين في نفس السطر، والحق معاهم. */
+   timecode.setText(clockLine(movedStart?s0:e0,true));
    if(fin)commitTrim();});
   Button notices=button("الخطوط والمكتبات وتراخيصها",box);notices.setOnClickListener(v->showLicenses());
   android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){if(!exporting&&!saving)discardOutput();}public void afterTextChanged(android.text.Editable e){}};
