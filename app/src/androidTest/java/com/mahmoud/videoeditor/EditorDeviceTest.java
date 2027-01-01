@@ -47,7 +47,7 @@ public class EditorDeviceTest {
   *  على الشاشة نفسها (مش الكود) ويفشل لو لقى أي رقم عربي-هندي أو فاصلة عشرية عربية. */
  @Test public void everyNumberOnScreenIsLatin() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    final MainActivity[] act={null};
    onMain(()->{MainActivity a=current(MainActivity.class);act[0]=a;});
@@ -109,7 +109,7 @@ public class EditorDeviceTest {
  }
  /** Launches the real MainActivity and saves a real screenshot (pulled by CI). */
  @Test public void mainActivityLaunchesAndScreenshot() throws Exception {
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2500);
    final boolean[] ok={false};
    onMain(()->{MainActivity a=current(MainActivity.class);ok[0]=!a.isFinishing();});
@@ -122,7 +122,7 @@ public class EditorDeviceTest {
  /** Panel header shows the tool name and the tick closes the panel. */
  @Test public void panelConfirmTickClosesPanel() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] exp={null};
@@ -145,7 +145,7 @@ public class EditorDeviceTest {
   // Circle mask with soft edges: the boundary must fade through many intermediate pixels instead of one hard step.
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"feather.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -205,7 +205,7 @@ public class EditorDeviceTest {
  @Test public void maskSizeKeysReachExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"maskkeys.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -262,7 +262,7 @@ public class EditorDeviceTest {
   *  lists itself would stay green while the file lost them. */
  @Test public void keysSurviveSaveAndRestore() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -307,7 +307,7 @@ public class EditorDeviceTest {
   *  export reads. A control that comes back different is a silent change in what the export does. */
  @Test public void panelStateSurvivesSaveAndRestore() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -343,7 +343,7 @@ public class EditorDeviceTest {
  @Test public void maskFeatherKeysReachExportedFile() throws Exception {
   final File in=stage("green_bg.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"maskfeatherkeys.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -420,7 +420,7 @@ public class EditorDeviceTest {
   final String[] names={"green key, tolerance 35","white key, tolerance 35","green key, tolerance 95"};
   final int[][] settings={{0,35},{2,35},{0,95}};
   final double[][] limits={{0.80,1.0},{0.0,0.05},{0.97,1.0}};
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -486,7 +486,7 @@ public class EditorDeviceTest {
  @Test public void colourToleranceKeysReachExportedFile() throws Exception {
   final File in=stage("green_bg.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"chromaKeys.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -535,7 +535,7 @@ public class EditorDeviceTest {
  @Test public void exportWritesTheResolutionTheSheetSays() throws Exception {
   final File in=stage("h264_aac.mp4");
   final int[] heights={480,720,1080};
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -582,7 +582,7 @@ public class EditorDeviceTest {
   final File in=longFixture(ctx);
   Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"speed1080.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2000);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -630,7 +630,7 @@ public class EditorDeviceTest {
   final File in=longFixture(ctx);
   Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"speed1080long.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2000);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -687,7 +687,7 @@ public class EditorDeviceTest {
  @Test public void maskReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -743,7 +743,7 @@ public class EditorDeviceTest {
   *  وتحسبه حكم على الإمولاتور — وهو كان جواب على سؤال تاني. ده التست اللي بيسأل السؤال الصح. */
  @Test public void fingerUpDrawsTheExactFrame() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -785,7 +785,7 @@ public class EditorDeviceTest {
   *  يقف على وقته هو، مش على الوقت اللي المستخدم اختاره. الفرع ده كان مكتوب ومش متحقق. */
  @Test public void whenTheExactFrameIsMissingTheCursorMovesToTheFrameOnScreen() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    try{
     Thread.sleep(1500);
     onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
@@ -835,7 +835,7 @@ public class EditorDeviceTest {
  @Test public void reorderExportedFramesAreInOrder() throws Exception {
   final File in=stage("frames15.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"frames_out.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -911,7 +911,7 @@ public class EditorDeviceTest {
   *  of a drag, measured from wherever the head already was, so a tap at three seconds left it at zero. */
  @Test public void aTouchMovesThePlayheadToTheFinger() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    int[] geo=openEditorAndMeasureBar(s,in);
    gestureOnBar(s,geo[0]+geo[2]*0.75f,geo[1]+geo[3]/2f,0f);
    final long[] head={-1};onMain(()->{MainActivity a=current(MainActivity.class);head[0]=a.lastHeadMs;});
@@ -922,7 +922,7 @@ public class EditorDeviceTest {
  /** Dragging after a touch moves the head by the drag distance from the touch point, not from zero. */
  @Test public void aDragMovesThePlayheadFromTheTouchPoint() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    int[] geo=openEditorAndMeasureBar(s,in);
    // Press at the middle (2000 ms of 4 s) and drag 10% of the strip to the left: the head should gain 400 ms.
    gestureOnBar(s,geo[0]+geo[2]*0.5f,geo[1]+geo[3]/2f,-geo[2]*0.1f);
@@ -936,7 +936,7 @@ public class EditorDeviceTest {
   *  zoom would lose the place the person was working on. */
  @Test public void pinchKeepsTheMomentUnderTheFingers() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    int[] geo=openEditorAndMeasureBar(s,in);
    final float focus=geo[2]*0.5f;
    final long[] before={-1},after={-1};final float[] z={-1};
@@ -949,7 +949,7 @@ public class EditorDeviceTest {
  /** Zoomed in, the same finger distance covers less time - that is the whole point of zooming. */
  @Test public void zoomMakesAFingerDistanceCoverLessTime() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    int[] geo=openEditorAndMeasureBar(s,in);
    final float x0=geo[2]*0.3f,x1=geo[2]*0.4f;
    final long[] wide={-1},tight={-1};
@@ -961,7 +961,7 @@ public class EditorDeviceTest {
  /** Zoomed in, two fingers drag the strip to both ends of the clip. */
  @Test public void zoomedPanReachesBothEnds() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    int[] geo=openEditorAndMeasureBar(s,in);
    final long[] left={-1},right={-1};
    onMain(()->{MainActivity a=current(MainActivity.class);
@@ -977,7 +977,7 @@ public class EditorDeviceTest {
  /** After zooming, one finger still moves the playhead - and to the moment under the finger, in the zoomed view. */
  @Test public void singleFingerStillSeeksAfterZoom() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    int[] geo=openEditorAndMeasureBar(s,in);
    final long[] want={-1},got={-1};
    onMain(()->{MainActivity a=current(MainActivity.class);a.bar.zoomAround(geo[2]*0.5f,4f);want[0]=a.bar.msAtForTest(geo[2]*0.6f);});
@@ -993,7 +993,7 @@ public class EditorDeviceTest {
  @Test public void tappingAClipInTheListOpensIt() throws Exception {
   final File a=stage("h264_aac.mp4"),b=stage("green_bg.mp4"),c=stage("red_blue.mp4");
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));uris.add(Uri.fromFile(c));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    openClipsTool(s);
    final int[] rows={-1};onMain(()->{MainActivity x=current(MainActivity.class);rows[0]=x.clipsBox==null?-1:x.clipsBox.getChildCount();});
@@ -1014,7 +1014,7 @@ public class EditorDeviceTest {
   final File a1=stage("h264_aac.mp4"),b1=stage("green_bg.mp4"),c1=stage("red_blue.mp4");
   final java.util.ArrayList<Uri> many=new java.util.ArrayList<>();many.add(Uri.fromFile(a1));many.add(Uri.fromFile(b1));many.add(Uri.fromFile(c1));
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"progress.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    // Three clips, so the export runs long enough to be watched: a single 4 s clip can finish between samples.
    pickClips(s,many);
    Thread.sleep(1500);
@@ -1061,7 +1061,7 @@ public class EditorDeviceTest {
   final File a1=stage("h264_aac.mp4"),b1=stage("green_bg.mp4"),c1=stage("red_blue.mp4");
   final java.util.ArrayList<Uri> many=new java.util.ArrayList<>();many.add(Uri.fromFile(a1));many.add(Uri.fromFile(b1));many.add(Uri.fromFile(c1));
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"endtoend.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,many);
    Thread.sleep(2500);
    // a cut on the open clip: drop its first second
@@ -1106,7 +1106,7 @@ public class EditorDeviceTest {
   final File base=stage("red_blue.mp4"),lane=stage("green_bg.mp4");
   final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(ctx.getCacheDir(),"lane_export.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(base)));});
    final android.view.View[] exp={null};
@@ -1144,7 +1144,7 @@ public class EditorDeviceTest {
   *  outside it draws nothing. */
  @Test public void titleShowsInThePreviewBeforeExport() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1196,7 +1196,7 @@ public class EditorDeviceTest {
  @Test public void titleKeysSetInThePanelMoveTheTitleInTheFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"keytitle.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1248,7 +1248,7 @@ public class EditorDeviceTest {
   // Landscape source, no rotation: only the ratio chip is changed, so a portrait result proves the ratio alone reaches the file.
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"ratio.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1283,7 +1283,7 @@ public class EditorDeviceTest {
  private long[] exportWithSettings(String name,final int res,final int fps,final int level) throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),name);out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1316,7 +1316,7 @@ public class EditorDeviceTest {
  @Test public void rotationReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"rot.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1351,7 +1351,7 @@ public class EditorDeviceTest {
   final File in=stage("portrait_noaudio.mp4");
   final File music=stage("music.m4a");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"music.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1388,7 +1388,7 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   final File music=stage("music.m4a");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"shortmusic.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1411,7 +1411,7 @@ public class EditorDeviceTest {
  @Test public void cutFourSecondsFromSevenExportsFour() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"cut47.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1560,7 +1560,7 @@ public class EditorDeviceTest {
   // 51153176831: "74/74 completed (4 skipped)"). A test that cannot run must fail and say why.
   Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2000);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1629,7 +1629,7 @@ public class EditorDeviceTest {
   // 51153176831: "74/74 completed (4 skipped)"). A test that cannot run must fail and say why.
   Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut_nosplit.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2000);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1665,7 +1665,7 @@ public class EditorDeviceTest {
   // 51153176831: "74/74 completed (4 skipped)"). A test that cannot run must fail and say why.
   Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut_1x.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2000);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1696,7 +1696,7 @@ public class EditorDeviceTest {
   Assert.assertTrue("no long fixture in this run (got "+other.length()+" bytes)",other.length()>1000000);
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(talk));uris.add(Uri.fromFile(other));
   final File out=new File(ctx.getCacheDir(),"mixed_speed.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    final long[] total={0};
    onMain(()->{MainActivity a=current(MainActivity.class);total[0]=a.projectMs();});
@@ -1720,7 +1720,7 @@ public class EditorDeviceTest {
   final File in=longFixture(ctx);
   Assert.assertTrue("no long fixture in this run (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"short_speed.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2000);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1748,7 +1748,7 @@ public class EditorDeviceTest {
   // 51153176831: "74/74 completed (4 skipped)"). A test that cannot run must fail and say why.
   Assert.assertTrue("no long fixture in this run: the workflow must push long_project.mp4 (got "+in.length()+" bytes)",in.length()>1000000);
   final File out=new File(ctx.getCacheDir(),"longcut_15x.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2000);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1826,7 +1826,7 @@ public class EditorDeviceTest {
  @Test public void projectSavesAndReopens() throws Exception {
   android.util.Log.i("MOOCUTMEASURE","STEP 1 stage");
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    android.util.Log.i("MOOCUTMEASURE","STEP 2 pick video");
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
@@ -1895,7 +1895,7 @@ public class EditorDeviceTest {
  @Test public void templateReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"tpl.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1933,7 +1933,7 @@ public class EditorDeviceTest {
  @Export @Test public void titleReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"titled.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -1970,7 +1970,7 @@ public class EditorDeviceTest {
  @Export @Test public void captionTimingReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"captioned.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -2034,7 +2034,7 @@ public class EditorDeviceTest {
  /** Home shows saved projects as a grid of cards with a real thumbnail from the video. */
  @Test public void homeShowsProjectGridWithThumbnails() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] exp={null};
@@ -2061,7 +2061,7 @@ public class EditorDeviceTest {
 
  /** Home tabs switch panes; template and tool cards exist and starting one opens the picker flow. */
  @Test public void homeTabsShowTemplatesAndTools() throws Exception {
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-1");Assert.assertNotNull("templates tab",b);b.performClick();});
    Thread.sleep(500);
@@ -2081,7 +2081,7 @@ public class EditorDeviceTest {
  /** Tool-card flow: arm a tool, deliver a picked video, the tool panel must open on its own. */
  @Test public void toolCardFlowOpensPanelAfterPick() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.armTool(3);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] f={null};
@@ -2094,7 +2094,7 @@ public class EditorDeviceTest {
  /** Template flow: arm a template, deliver a picked video, the editor opens with the template applied. */
  @Test public void templateCardFlowAppliesAfterPick() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.armTemplate(0);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] f={null};
@@ -2110,7 +2110,7 @@ public class EditorDeviceTest {
  @Test public void tappingCardsRequestsVideoThenOpens() throws Exception {
   final File in=stage("red_blue.mp4");
   MainActivity.swallowPick=true;
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    MainActivity.lastPickIntent=null;
    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findTag(a.getWindow().getDecorView(),"home-tool-card");Assert.assertNotNull("home tools grid",c);c.performClick();});
@@ -2124,7 +2124,7 @@ public class EditorDeviceTest {
    shot("ui_card_tap_tool.png");
   } finally {MainActivity.swallowPick=false;}
   MainActivity.swallowPick=true;
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    MainActivity.lastPickIntent=null;
    onMain(()->{MainActivity a=current(MainActivity.class);findTag(a.getWindow().getDecorView(),"home-tab-1").performClick();});
@@ -2146,7 +2146,7 @@ public class EditorDeviceTest {
  @Test public void emptyHomeShowsHint() throws Exception {
   android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
   for(ProjectStore.Project q:ProjectStore.list(ctx))ProjectStore.delete(ctx,q.id);
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2000);
    android.view.View[] f={null};
    onMain(()->{MainActivity a=current(MainActivity.class);f[0]=findShownText(a.getWindow().getDecorView(),"لسه مفيش مشاريع");});
@@ -2165,7 +2165,7 @@ public class EditorDeviceTest {
   for(ProjectStore.Project q:ProjectStore.list(ctx))ProjectStore.delete(ctx,q.id);
   ProjectStore.Project p=new ProjectStore.Project();p.id="cold1";p.name="مشروع 7";p.uri=Uri.fromFile(in).toString();p.musicUri="";p.durationMs=4000;p.startMs=0;p.endMs=4000;
   ProjectStore.save(ctx,p);
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2500);
    android.view.View[] f={null};
    onMain(()->{MainActivity a=current(MainActivity.class);f[0]=findTag(a.getWindow().getDecorView(),"project-card");});
@@ -2229,7 +2229,7 @@ public class EditorDeviceTest {
     try(java.io.OutputStream o=ctx.getContentResolver().openOutputStream(mu)){o.write(data);}
    }
    long t0=System.currentTimeMillis();
-   try(ActivityScenario<GalleryActivity> s=ActivityScenario.launch(GalleryActivity.class)){
+   {ActivityScenario<GalleryActivity> s=trackLaunch(ActivityScenario.launch(GalleryActivity.class));
     long firstCells=-1,allThumbs=-1;int[] cnt={0,0};
     for(int i=0;i<120&&allThumbs<0;i++){
      Thread.sleep(250);
@@ -2319,7 +2319,7 @@ public class EditorDeviceTest {
  @Test public void pickedVideosStaySeparateClips() throws Exception {
   final File a=stage("h264_aac.mp4"),b=stage("green_bg.mp4"),c=stage("red_blue.mp4");
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));uris.add(Uri.fromFile(c));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    final long[] total={0};final long[] first={0};
    onMain(()->{MainActivity x=current(MainActivity.class);total[0]=x.projectMs();first[0]=x.totalDurationMs();});
@@ -2337,7 +2337,7 @@ public class EditorDeviceTest {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"clips_deleted.mp4");out.delete();
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));uris.add(Uri.fromFile(c));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    openClipsTool(s);
    onMain(()->{MainActivity x=current(MainActivity.class);android.view.View d=findDesc(x.getWindow().getDecorView(),"حذف المقطع 2");Assert.assertNotNull("delete button for clip 2",d);d.performClick();});
@@ -2358,7 +2358,7 @@ public class EditorDeviceTest {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"clips_reordered.mp4");out.delete();
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    openClipsTool(s);
    onMain(()->{MainActivity x=current(MainActivity.class);android.view.View u=findDesc(x.getWindow().getDecorView(),"تقديم المقطع 2");Assert.assertNotNull("move clip 2 up",u);u.performClick();});
@@ -2382,7 +2382,7 @@ public class EditorDeviceTest {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"clips_mixed.mp4");out.delete();
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    shot("ui_clips_mixed.png");
    saveExport(s,out);
@@ -2403,7 +2403,7 @@ public class EditorDeviceTest {
   Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"clip_muted.mp4");out.delete();
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    onMain(()->{MainActivity x=current(MainActivity.class);x.setClipVolume(0);Assert.assertEquals("clip volume must be mute",0,x.clipVolumeOf(0));});
    Thread.sleep(500);
@@ -2419,7 +2419,7 @@ public class EditorDeviceTest {
   Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"clip_half.mp4");out.delete();
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    onMain(()->{MainActivity x=current(MainActivity.class);x.setClipVolume(1);Assert.assertEquals("clip volume must be half",1,x.clipVolumeOf(0));});
    Thread.sleep(500);
@@ -2434,7 +2434,7 @@ public class EditorDeviceTest {
   Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"clips_one_muted.mp4");out.delete();
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    onMain(()->{MainActivity x=current(MainActivity.class);x.openClipForTest(0);x.setClipVolume(0);Assert.assertEquals(0,x.clipVolumeOf(0));Assert.assertEquals("the other clip keeps its own volume",2,x.clipVolumeOf(1));});
    Thread.sleep(800);
@@ -2449,7 +2449,7 @@ public class EditorDeviceTest {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"clips_captioned.mp4");out.delete();
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    onMain(()->{MainActivity x=current(MainActivity.class);x.openClipForTest(1);});
    Thread.sleep(1500);
@@ -2493,7 +2493,7 @@ public class EditorDeviceTest {
  /** A 15 fps source cannot take a speed change (media3 stalls, muxer 7002): the app must say so instead of hanging. */
  @Test public void lowFrameRateRefusesSpeedWithAClearMessage() throws Exception {
   final File in=stage("red_blue.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -2578,7 +2578,7 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"fast_captioned30.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -2653,7 +2653,7 @@ public class EditorDeviceTest {
    android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
    final File out=new File(app.getCacheDir(),"scaled_caption_"+pos+".mp4");out.delete();
    final File plain=new File(app.getCacheDir(),"scaled_plain_"+pos+".mp4");plain.delete();
-   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
     Thread.sleep(1500);
     onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
     final android.view.View[] exp={null};
@@ -2702,7 +2702,7 @@ public class EditorDeviceTest {
   final File in=stage("speech_quran.mp4");
   final File out=new File(app.getCacheDir(),"speech_captioned.mp4");out.delete();
   final File plain=new File(app.getCacheDir(),"speech_plain.mp4");plain.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -2756,7 +2756,7 @@ public class EditorDeviceTest {
   final File in=stage("speech_quran.mp4");
   final Uri known=Uri.fromFile(in);
   final java.util.List<String>[] got=new java.util.List[]{null};
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    // The model comes through the app's own download button: 77 MB cannot live in the repo, and this is the
    // path a person takes, hash and size check included.
@@ -2809,7 +2809,7 @@ public class EditorDeviceTest {
   final File in=stage("speech_quran_long.mp4");
   final Uri known=Uri.fromFile(in);
   final java.util.List<String>[] got=new java.util.List[]{null};
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    if(!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app))){
     onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
@@ -2854,7 +2854,7 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"maskpreview.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -2889,7 +2889,7 @@ public class EditorDeviceTest {
   *  preview goes back to drawing the decoder's frame as it came out (G3). */
  @Test public void thePreviewShowsTheAspectAndTheTurnTheFileGets() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -2937,7 +2937,7 @@ public class EditorDeviceTest {
 
  @Test public void timelineShowsPlayheadTime() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -2959,7 +2959,7 @@ public class EditorDeviceTest {
  @Test public void fadeReachesExportedFile() throws Exception {
   final File in=stage("red_blue.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"faded.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3025,7 +3025,7 @@ public class EditorDeviceTest {
  @Test public void personCutoutReachesExportedFile() throws Exception {
   final File in=stage("person.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"cutout.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3070,7 +3070,7 @@ public class EditorDeviceTest {
  @Test public void backgroundRemovalReachesExportedFile() throws Exception {
   final File in=stage("green_bg.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"nobg.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3114,7 +3114,7 @@ public class EditorDeviceTest {
  @Test public void speedReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"fast.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3148,7 +3148,7 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   final File music=stage("music.m4a");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),outName);out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    final MainActivity[] act={null};
    onMain(()->{MainActivity a=current(MainActivity.class);act[0]=a;});
@@ -3216,7 +3216,7 @@ public class EditorDeviceTest {
  @Test public void muteReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"silent.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3249,7 +3249,7 @@ public class EditorDeviceTest {
  @Test public void splitDeleteReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"split.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3318,7 +3318,7 @@ public class EditorDeviceTest {
  @Test public void opacityReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"faded.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3354,7 +3354,7 @@ public class EditorDeviceTest {
  @Test public void trimFieldsReachExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"trimmed.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3401,7 +3401,7 @@ public class EditorDeviceTest {
  @Test public void filterReachesExportedFile() throws Exception {
   final File in=stage("h264_aac.mp4");
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"filtered.mp4");out.delete();
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3503,7 +3503,7 @@ public class EditorDeviceTest {
  /** Swipes the open tool sheet to its end with real finger events and proves the last control is reachable. */
  @Test public void panelScrollReachesLastControl() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3548,7 +3548,7 @@ public class EditorDeviceTest {
  /** Walks the redesigned screens on the device and proves the bottom tool bar is fully on screen. */
  @Test public void uiRedesignScreens() throws Exception {
   final File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(2000);
    shot("ui_home.png");
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
@@ -3688,6 +3688,7 @@ public class EditorDeviceTest {
   return null;
  }
  private static <T extends android.app.Activity> T current(Class<T> type){
+  T fallback=null;
   try{
    Class<?> at=Class.forName("android.app.ActivityThread");
    Object th=at.getMethod("currentActivityThread").invoke(null);
@@ -3696,12 +3697,32 @@ public class EditorDeviceTest {
    for(Object rec:acts.values()){
     java.lang.reflect.Field af=rec.getClass().getDeclaredField("activity");af.setAccessible(true);
     Object a=af.get(rec);
-    if(type.isInstance(a)&&!((android.app.Activity)a).isFinishing())return type.cast(a);
+    if(type.isInstance(a)&&!((android.app.Activity)a).isFinishing()){
+     if(((android.app.Activity)a).hasWindowFocus())return type.cast(a);
+     if(fallback==null)fallback=type.cast(a);
+    }
    }
   }catch(Exception e){throw new RuntimeException("current",e);}
-  return null;
+  return fallback;
  }
  private static void onMain(Runnable r){InstrumentationRegistry.getInstrumentation().runOnMainSync(r);}
+
+ /** الـscenario بيفضل مسجّل هنا، وبينقفل في @After على ثريد لوحده.
+  *  close() بينادي waitForIdleSync، والـmain queue بعد أي gesture بيفضل فيه sync barrier ما بينزلش،
+  *  فالإغلاق بيعلّق التست في آخره (الستاك: Idler.waitForIdle ← waitForIdleSync ← moveToState ← close).
+  *  الإغلاق المتوازي ده بيخلّي التست يخلص حتى لو الإغلاق نفسه علّق. */
+ private static final java.util.List<ActivityScenario<?>> OPEN=new java.util.ArrayList<>();
+ private static <T extends android.app.Activity> ActivityScenario<T> trackLaunch(ActivityScenario<T> sc){OPEN.add(sc);return sc;}
+ private static void closeQuietly(final ActivityScenario<?> sc){
+  Thread t=new Thread(()->{try{sc.close();}catch(Throwable ignored){}},"close-scenario");
+  t.setDaemon(true);t.start();
+  try{t.join(5000);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+  if(t.isAlive())android.util.Log.i("MOOCUTMEASURE","SCENARIO close did not return in 5s - left it running");
+ }
+ @org.junit.After public void closeScenarios(){
+  for(ActivityScenario<?> sc:new java.util.ArrayList<>(OPEN))closeQuietly(sc);
+  OPEN.clear();
+ }
 
  private void closePanelIfOpen(ActivityScenario<MainActivity> s) throws Exception {
   final boolean[] open={false};
@@ -3744,7 +3765,7 @@ public class EditorDeviceTest {
  /** Drives the real screens: deliver a picked video, wait for the editor, press the export button, wait for the save button. */
  @Test public void uiOpenAndExportThroughScreens() throws Exception {
   File in=stage("h264_aac.mp4");
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
@@ -3766,7 +3787,7 @@ public class EditorDeviceTest {
   android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
   final File out=new File(app.getCacheDir(),"scenario.mp4");out.delete();
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    pickClips(s,uris);
    onMain(()->{MainActivity x=current(MainActivity.class);x.openClipForTest(0);});
    Thread.sleep(1200);
@@ -3846,7 +3867,7 @@ public class EditorDeviceTest {
   final StringBuilder sb=new StringBuilder();
   sb.append("device ").append(android.os.Build.MODEL).append("\n");
   try{
-   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
     Thread.sleep(2000);
     final long t0=System.nanoTime();
     onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
@@ -3896,7 +3917,7 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   final StringBuilder sb=new StringBuilder();
   try{
-   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+   {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
     Thread.sleep(1500);
     onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
     final android.view.View[] ready={null};
@@ -3999,7 +4020,7 @@ public class EditorDeviceTest {
   Assert.assertFalse("the fixture must contain pauses",cuts.isEmpty());
   long expected=0;for(long[] c:cuts)expected+=c[1]-c[0];
   Assert.assertTrue("expected at least 1.5 s of pauses, found "+expected,expected>=1500);
-  try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
+  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};

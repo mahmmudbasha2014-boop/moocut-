@@ -221,7 +221,10 @@ public class PreviewDeviceTest {
   @Test public void theLivePreviewPlaysPausesAndSeeks() throws Exception {
     final File clip = stage("clip30.mp4");
     log("clip " + clip.getName() + " " + clip.length() + " bytes");
-    try (ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class)) {
+    // الإغلاق بيستنى waitForIdleSync، والـqueue بعد gesture بيفضل فيها sync barrier ما بينزلش،
+    // فالتست كان بيعلّق في الآخر مش في النص. بنقفل على ثريد لوحده بحد ٥ ثواني.
+    final ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    try {
       Thread.sleep(1500);
       s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
           new Intent().setData(Uri.fromFile(clip))));
@@ -289,7 +292,7 @@ public class PreviewDeviceTest {
       // frame at 20000 is what the seek has to show.
       Thread.sleep(4000);
       shot("preview_seeked.png");
-    }
+    } finally { closeQuietly(s); }
   }
 
   /** A trimmed selection must say how much is selected: the clock's denominator is the whole clip, and a
@@ -452,4 +455,13 @@ public class PreviewDeviceTest {
     Assert.assertEquals("the first shot is not 10 s", 10L, secondsOf(lines[0]));
     Assert.assertEquals("the second shot is not 20 s", 20L, secondsOf(lines[1]));
   }
+
+  /** إغلاق مش بيستنى idle للأبد: ثريد لوحده، وبعد ٥ ثواني بنكمّل. */
+  private static void closeQuietly(final ActivityScenario<?> sc) {
+    Thread t = new Thread(() -> { try { sc.close(); } catch (Throwable ignored) { } }, "close-scenario");
+    t.setDaemon(true);
+    t.start();
+    try { t.join(5000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+  }
+
 }
