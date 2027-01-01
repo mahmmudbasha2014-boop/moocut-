@@ -357,8 +357,18 @@ public class PreviewDeviceTest {
       long clockSec = secondsOf(during);
       long selSec = selectedSecondsOf(during);
       log("while held: clock " + clockSec + " s, selection " + selSec + " s");
-      Assert.assertTrue("the clock says " + clockSec + " s while the handle sits at " + selSec + " s",
-          clockSec == selSec);
+      /* الساعة بتعرض وقت المقبض اللي بيتسحب، و«المختار» بيعرض طول الاختيار. الرقمين بيتساووا بس لما
+         المقبض اللي بيتحرك هو النهاية والبداية عند صفر. اللي بنتحقق منه: الساعة = ثانية المقبض اللي
+         التطبيق حرّكه فعلًا، والمختار = طول الاختيار — مش إن الرقمين زي بعض. */
+      final long[] rng = new long[2];
+      onMain(() -> { rng[0] = ACT.bar.startMs(); rng[1] = ACT.bar.endMs(); });
+      long movedSec = Math.round(Math.abs(rng[0] - 0) < Math.abs(rng[1] - 30000) ? rng[0] / 1000.0 : rng[1] / 1000.0);
+      long lenSec = Math.round((rng[1] - rng[0]) / 1000.0);
+      log("while held: range " + rng[0] + ".." + rng[1] + " (moved handle " + movedSec + " s, length " + lenSec + " s)");
+      Assert.assertEquals("the clock does not show the handle that moved (range " + rng[0] + ".." + rng[1] + ")",
+          movedSec, clockSec);
+      Assert.assertEquals("the selection is not the length of the range (range " + rng[0] + ".." + rng[1] + ")",
+          lenSec, selSec);
       Assert.assertNotEquals("the line did not change after the trim", before[0], after);
     }
   }
@@ -405,7 +415,18 @@ public class PreviewDeviceTest {
     long clockSec = secondsOf(during);
     long selSec = selectedSecondsOf(during);
     log("keyframe shot: clock " + clockSec + " s, selection " + selSec + " s");
-    Assert.assertEquals("the clock and the selection disagree at the keyframe", selSec, clockSec);
+    /* لما البداية عند صفر، طول الاختيار = وقت مقبض النهاية، فالساعة والمختار لازم يتساووا. لو البداية
+       اتحركت، الرقمين بيوصفوا حاجتين مختلفين والمساواة مش مطلوبة. */
+    final long[] kr = new long[2];
+    onMain(() -> { kr[0] = ACT.bar.startMs(); kr[1] = ACT.bar.endMs(); });
+    log("keyframe shot: range " + kr[0] + ".." + kr[1]);
+    if (kr[0] < 1000) {
+      Assert.assertEquals("the start is at 0, so the clock and the selection must agree (range " + kr[0] + ".." + kr[1] + ")",
+          selSec, clockSec);
+    } else {
+      Assert.assertEquals("the clock does not show the end handle that was dragged (range " + kr[0] + ".." + kr[1] + ")",
+          Math.round(kr[1] / 1000.0), clockSec);
+    }
     Assert.assertEquals("the handle did not land on 20 s, so the frame shown is not the 20 s keyframe",
         20L, selSec);
   }
