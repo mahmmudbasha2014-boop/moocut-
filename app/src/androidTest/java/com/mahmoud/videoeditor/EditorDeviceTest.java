@@ -2110,7 +2110,7 @@ public class EditorDeviceTest {
  @Test public void tappingCardsRequestsVideoThenOpens() throws Exception {
   final File in=stage("red_blue.mp4");
   MainActivity.swallowPick=true;
-  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
+  try {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    MainActivity.lastPickIntent=null;
    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findTag(a.getWindow().getDecorView(),"home-tool-card");Assert.assertNotNull("home tools grid",c);c.performClick();});
@@ -2124,7 +2124,7 @@ public class EditorDeviceTest {
    shot("ui_card_tap_tool.png");
   } finally {MainActivity.swallowPick=false;}
   MainActivity.swallowPick=true;
-  {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
+  try {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    Thread.sleep(1500);
    MainActivity.lastPickIntent=null;
    onMain(()->{MainActivity a=current(MainActivity.class);findTag(a.getWindow().getDecorView(),"home-tab-1").performClick();});
