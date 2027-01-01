@@ -47,6 +47,36 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/.ghcup
           rm -rf app/build/intermediates/cxx 2>/dev/null || true
           df -h /home/runner | tail -1
+  # كل شظية job لوحدها: الجدار الزمني بقى أبطأ شظية (~١٠ دقايق) بدل مجموعهم (~٧٠).
+  # نفس سقف كل شظية زي الأول، والسقف ده هو اللي بيمسك الشظية اللي بتعلّق ويطبع اسمها.
+  emulator:
+    needs: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: AudioScanTest, klass: com.mahmoud.videoeditor.AudioScanTest, args: "", cap: 600}
+          - {name: shard1of6, klass: com.mahmoud.videoeditor.EditorDeviceTest, args: "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=0 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export", cap: 700}
+          - {name: shard2of6, klass: com.mahmoud.videoeditor.EditorDeviceTest, args: "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=1 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export", cap: 700}
+          - {name: shard3of6, klass: com.mahmoud.videoeditor.EditorDeviceTest, args: "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=2 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export", cap: 700}
+          - {name: shard4of6, klass: com.mahmoud.videoeditor.EditorDeviceTest, args: "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=3 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export", cap: 700}
+          - {name: shard5of6, klass: com.mahmoud.videoeditor.EditorDeviceTest, args: "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=4 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export", cap: 700}
+          - {name: shard6of6, klass: com.mahmoud.videoeditor.EditorDeviceTest, args: "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=5 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export", cap: 700}
+          - {name: export, klass: com.mahmoud.videoeditor.EditorDeviceTest, args: "-Pandroid.testInstrumentationRunnerArguments.annotation=com.mahmoud.videoeditor.Export", cap: 1000}
+          - {name: FixtureSmokeTest, klass: com.mahmoud.videoeditor.FixtureSmokeTest, args: "", cap: 600}
+          - {name: PreviewDeviceTest, klass: com.mahmoud.videoeditor.PreviewDeviceTest, args: "", cap: 600}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: chmod +x gradlew
       - name: Emulator tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -83,7 +113,7 @@ jobs:
             sleep 5
             adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c long_project || echo "LONG FIXTURE NOT SCANNED"
             # سطر واحد بالعافية: الـaction بينفّذ كل سطر في sh -c لوحده، فـfor متعدد السطور بيفشل بـ"end of file unexpected".
-            rm -f /tmp/inst_failed /tmp/shard_summary.txt; run(){ echo "==== $1 ===="; t0=$(date +%s); if timeout $2 ./gradlew -Pci connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=$3 $4; then cp app/build/outputs/androidTest-results/connected/debug/*/testlog/test-results.log /tmp/res-$1.log 2>/dev/null || true; echo "==== CLASS OK $1 in $(( $(date +%s)-t0 ))s ====" | tee -a /tmp/shard_summary.txt; else rc=$?; cp app/build/outputs/androidTest-results/connected/debug/*/testlog/test-results.log /tmp/res-$1.log 2>/dev/null || true; echo "==== CLASS FAILED $1 (rc=$rc) after $(( $(date +%s)-t0 ))s ====" | tee -a /tmp/shard_summary.txt /tmp/inst_failed; fi; }; run AudioScanTest 600 com.mahmoud.videoeditor.AudioScanTest ""; run EditorDeviceTest-shard1of6 700 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=0 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export"; run EditorDeviceTest-shard2of6 700 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=1 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export"; run EditorDeviceTest-shard3of6 700 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=2 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export"; run EditorDeviceTest-shard4of6 700 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=3 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export"; run EditorDeviceTest-shard5of6 700 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=4 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export"; run EditorDeviceTest-shard6of6 700 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.numShards=6 -Pandroid.testInstrumentationRunnerArguments.shardIndex=5 -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mahmoud.videoeditor.Export"; run EditorDeviceTest-export 1000 com.mahmoud.videoeditor.EditorDeviceTest "-Pandroid.testInstrumentationRunnerArguments.annotation=com.mahmoud.videoeditor.Export"; run FixtureSmokeTest 600 com.mahmoud.videoeditor.FixtureSmokeTest ""; run PreviewDeviceTest 600 com.mahmoud.videoeditor.PreviewDeviceTest ""; echo "---- shard summary ----"; cat /tmp/shard_summary.txt
+            t0=$(date +%s); timeout ${{ matrix.cap }} ./gradlew -Pci connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.klass }} ${{ matrix.args }}; rc=$?; echo "==== CLASS ${{ matrix.name }} rc=$rc after $(( $(date +%s)-t0 ))s ===="; cp app/build/outputs/androidTest-results/connected/debug/*/testlog/test-results.log /tmp/res-${{ matrix.name }}.log 2>/dev/null || true; echo $rc > /tmp/rc.txt
             adb logcat -d -t 20000 | grep -i SilenceCutsNumbers | tail -2 > silence_numbers.txt 2>&1; cat silence_numbers.txt
             # Every measurement a test printed, in the run log: a passing run used to carry none of its
             # numbers, so the only way to read them was to break a test on purpose.
@@ -152,77 +182,14 @@ jobs:
             cat feel_perf.txt || true
             ls -l scenario_export.mp4 || true
             adb exec-out screencap -p > screen_end.png || true
-            [ -f /tmp/inst_failed ] && { echo "SOME SHARDS FAILED:"; cat /tmp/inst_failed; exit 1; } || true
+            exit $(cat /tmp/rc.txt)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-results
+          name: emu-${{ matrix.name }}
           path: |
             app/build/reports/androidTests
             app/build/outputs/androidTest-results
             /tmp/res-*.log
-            silence_numbers.txt
-            home.png
-            ui_home.png
-            ui_captions.png
-            ui_home_grid.png
-            ui_tab_templates.png
-            ui_tab_tools.png
-            ui_tool_flow.png
-            ui_home_empty.png
-            ui_gallery.png
-            ui_gallery_300.png
-            ui_gallery_multi.png
-            ui_clips_panel.png
-            ui_clips_deleted.png
-            ui_clips_reordered.png
-            ui_clips_mixed.png
-            ui_timeline_bubble.png
-            gallery_perf.txt
-            ui_home_cold_start.png
-            ui_card_tap_tool.png
-            ui_card_tap_template.png
-            ui_template_flow.png
-            ui_caption_cue.png
-            ui_panel_tick.png
-            ui_panel_closed.png
-            ui_filters.png
-            ui_text.png
-            ui_mask.png
-            ui_effects.png
-            ui_stickers.png
-            ui_filters_scrolled.png
-            ui_filter_mono.png
-            ui_trim_fields.png
-            ui_opacity.png
-            ui_mask_circle.png
-            ui_mask_feather.png
-            ui_split_delete.png
-            ui_speed.png
-            ui_mute.png
-            ui_bg_removal.png
-            ui_cutout.png
-            ui_reorder.png
-            ui_fade.png
-            ui_templates.png
-            ui_music.png
-            ui_project_reopened.png
-            ui_projects.png
-            ui_title.png
-            ui_editor.png
-            ui_after_export.png
-            ui_scenario_before_export.png
-            scenario_export.mp4
-            panel_perf.txt
-            feel_perf.txt
-            measures.txt
-            ui_speed_with_cut.png
-            ui_export_done_fastcut_nomusic.png
-            ui_export_done_fastcut_music.png
-            screen_end.png
-      - name: Fail if emulator tests failed
-        run: |
-          if [ -f /tmp/inst_failed ]; then
-            echo "::error::$(cat /tmp/inst_failed)"
-            exit 1
-          fi
+            *.png
+            *.txt
