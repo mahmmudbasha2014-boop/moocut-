@@ -114,6 +114,11 @@ jobs:
             com.mahmoud.videoeditor.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/instrument.txt
           rc=$?
           echo "instrument exit=$rc"
+          # لما التست يعلّق، الستاك بتاع ثريد الرانر هو اللي بيقول هو مستني إيه. الـtimeout
+          # بيقتل adb مش التطبيق، فالعملية لسه حية وkill -3 بيطلّع كل الثريدات في trace.
+          PID=$(adb shell pidof com.mahmoud.videoeditor 2>/dev/null | tr -d '\r')
+          echo "PID=[$PID]"
+          if [ -n "$PID" ]; then timeout 20 adb shell "kill -3 $PID" || true; sleep 6; timeout 40 adb shell 'cat /data/anr/trace_* 2>/dev/null' > /tmp/trace_all.txt || true; echo "trace lines: $(wc -l < /tmp/trace_all.txt)"; grep -c '^"' /tmp/trace_all.txt || true; fi
           adb logcat -d -s MOOCUTMEASURE:V | grep PREVIEW | tee -a /tmp/instrument.txt || true
           # a hung main thread shows up as an ANR or a slow dispatch, not as a test line
           adb logcat -d | grep -E 'ANR in|Reason: |Slow (dispatch|operation)|Input dispatching timed out' | tail -20 || true
@@ -176,6 +181,7 @@ jobs:
           grep -E 'MOOCUTMEASURE' /tmp/measure.txt || echo "no MOOCUTMEASURE lines in logcat"
           mkdir -p frames
           cp /tmp/measure.txt frames/measure.txt || true
+          cp /tmp/trace_all.txt frames/trace_all.txt || true
       - name: Pull the frames the test wrote
         if: always()
         run: |
