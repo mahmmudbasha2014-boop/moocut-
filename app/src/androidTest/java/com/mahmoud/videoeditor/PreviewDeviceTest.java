@@ -369,8 +369,8 @@ public class PreviewDeviceTest {
          التطبيق حرّكه فعلًا، والمختار = طول الاختيار — مش إن الرقمين زي بعض. */
       final long[] rng = new long[2];
       onMain(() -> { rng[0] = ACT.bar.startMs(); rng[1] = ACT.bar.endMs(); });
-      long movedSec = rng[0] <= 1000 ? Math.round(rng[1] / 1000.0) : Math.round(rng[0] / 1000.0);
-      long lenSec = Math.round((rng[1] - rng[0]) / 1000.0);
+      long movedSec = secOf(rng[0] <= 1000 ? rng[1] : rng[0]);
+      long lenSec = secOf(rng[1] - rng[0]);
       log("while held: range " + rng[0] + ".." + rng[1] + " (moved handle " + movedSec + " s, length " + lenSec + " s)");
       Assert.assertEquals("the clock does not show the handle that moved (range " + rng[0] + ".." + rng[1] + ")",
           movedSec, clockSec);
@@ -446,7 +446,7 @@ public class PreviewDeviceTest {
         selSec, clockSec);
     /* وبعد ما سب: الاختيار اللي اتعرض وهو ماسك هو نفسه اللي بيفضل. */
     Assert.assertEquals("the selection changed after the finger was lifted (was " + selSec + " s, range "
-        + kr[0] + ".." + kr[1] + ")", selSec, Math.round((kr[1] - kr[0]) / 1000.0), 1);
+        + kr[0] + ".." + kr[1] + ")", selSec, secOf(kr[1] - kr[0]), 1);
     Assert.assertTrue("the start moved, but only the end handle was dragged (range " + kr[0] + ".." + kr[1] + ")",
         kr[0] < 1000);
   }
@@ -596,5 +596,10 @@ public class PreviewDeviceTest {
       out[0] = loc[0] + (int) xForMs(ACT.bar, ms); });
     return out[0];
   }
+
+
+  /** ملّي ثانية → ثانية بالـfloor، زي الساعة و«المختار» جوه التطبيق.
+   *  أي تقريب هنا بيفشل لما المقبض يقع على ١٧٫٦٣ والتطبيق يقول ١٧ — والتطبيق هو الصح. */
+  private static long secOf(long ms) { return ms / 1000L; }
 
 }
