@@ -50,7 +50,7 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    final MainActivity[] act={null};
-   s.onActivity(a->act[0]=a);
+   onMain(()->{MainActivity a=current(MainActivity.class);act[0]=a;});
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->act[0].onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in))));
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{exp[0]=findText(act[0].getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
@@ -112,7 +112,7 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2500);
    final boolean[] ok={false};
-   s.onActivity((MainActivity a)->{ok[0]=!a.isFinishing();});
+   onMain(()->{MainActivity a=current(MainActivity.class);ok[0]=!a.isFinishing();});
    Assert.assertTrue(ok[0]);
    try(java.io.InputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("screencap -p /sdcard/Download/home.png"))){while(in.read()>=0){}}
    Thread.sleep(1000);
@@ -124,18 +124,18 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(1500);
    openTool(s,"ماسك");
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{Assert.assertNotNull("title shows tool name",findShownText(a.getWindow().getDecorView(),"ماسك"));Assert.assertNotNull("mask options shown",findShownText(a.getWindow().getDecorView(),"شكل الماسك"));});
+   onMain(()->{MainActivity a=current(MainActivity.class);Assert.assertNotNull("title shows tool name",findShownText(a.getWindow().getDecorView(),"ماسك"));Assert.assertNotNull("mask options shown",findShownText(a.getWindow().getDecorView(),"شكل الماسك"));});
    shot("ui_panel_tick.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findDesc(a.getWindow().getDecorView(),"تأكيد");Assert.assertNotNull("tick",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findDesc(a.getWindow().getDecorView(),"تأكيد");Assert.assertNotNull("tick",b);b.performClick();});
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{Assert.assertNull("panel closed",findShownText(a.getWindow().getDecorView(),"شكل الماسك"));Assert.assertNotNull("tool bar still there",findDesc(a.getWindow().getDecorView(),"قص"));});
+   onMain(()->{MainActivity a=current(MainActivity.class);Assert.assertNull("panel closed",findShownText(a.getWindow().getDecorView(),"شكل الماسك"));Assert.assertNotNull("tool bar still there",findDesc(a.getWindow().getDecorView(),"قص"));});
    shot("ui_panel_closed.png");
   }
  }
@@ -147,26 +147,26 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"feather.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    openTool(s,"ماسك");
    Thread.sleep(900);
-   s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setMaskShapeForTest(1);});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{Assert.assertNotNull("feather label",findShownText(a.getWindow().getDecorView(),"نعومة الحواف: 30٪"));a.applyMaskFeather(60);});
+   onMain(()->{MainActivity a=current(MainActivity.class);Assert.assertNotNull("feather label",findShownText(a.getWindow().getDecorView(),"نعومة الحواف: 30٪"));a.applyMaskFeather(60);});
    Thread.sleep(900);shot("ui_mask_feather.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
-   if(!ready){final String[] st={""};s.onActivity((MainActivity a)->{st[0]=a.statusText();});Assert.fail("export did not finish (app said: "+st[0]+")");}
-   final String[] st={""};s.onActivity((MainActivity a)->{android.view.View sv=findText(a.getWindow().getDecorView(),"حجم الملف");st[0]=sv==null?"":((android.widget.TextView)sv).getText().toString();});
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   if(!ready){final String[] st={""};onMain(()->{MainActivity a=current(MainActivity.class);st[0]=a.statusText();});Assert.fail("export did not finish (app said: "+st[0]+")");}
+   final String[] st={""};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sv=findText(a.getWindow().getDecorView(),"حجم الملف");st[0]=sv==null?"":((android.widget.TextView)sv).getText().toString();});
    Assert.assertTrue("status must show the real file size: "+st[0],st[0].contains("مدة الملف الناتج")&&(st[0].contains(" MB")||st[0].contains(" KB")));
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -191,7 +191,7 @@ public class EditorDeviceTest {
  /** Moves the playhead the way the app reads it: the bar alone is not enough, MainActivity keeps its own
   *  lastHeadMs and every key and every preview reads that. */
  private static void setHead(ActivityScenario<MainActivity> s,final long ms){
-  s.onActivity((MainActivity a)->{a.bar.setPlayhead(ms);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,ms);}catch(Exception e){throw new RuntimeException(e);}a.refreshMask();});
+  onMain(()->{MainActivity a=current(MainActivity.class);a.bar.setPlayhead(ms);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,ms);}catch(Exception e){throw new RuntimeException(e);}a.refreshMask();});
  }
  /** The width of the picture visible through the mask on the middle row of a frame. */
  private static int visibleWidth(Bitmap b){
@@ -207,34 +207,34 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"maskkeys.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    openTool(s,"ماسك");
    Thread.sleep(900);
-   s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setMaskShapeForTest(1);});
    Thread.sleep(600);
    setHead(s,500);
-   s.onActivity((MainActivity a)->{a.applyMaskFeather(0);a.applyMaskScale(30);a.addMaskKey();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.applyMaskFeather(0);a.applyMaskScale(30);a.addMaskKey();});
    Thread.sleep(500);
-   final String[] first={""};s.onActivity((MainActivity a)->{first[0]=a.statusText();});
+   final String[] first={""};onMain(()->{MainActivity a=current(MainActivity.class);first[0]=a.statusText();});
    Assert.assertTrue("the first mask key was not stored (app said: "+first[0]+")",first[0].contains("مفتاح ماسك"));
-   s.onActivity((MainActivity a)->a.applyMaskScale(150));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.applyMaskScale(150);});
    setHead(s,3000);
-   s.onActivity((MainActivity a)->a.addMaskKey());
+   onMain(()->{MainActivity a=current(MainActivity.class);a.addMaskKey();});
    Thread.sleep(500);
-   final String[] second={""};s.onActivity((MainActivity a)->{second[0]=a.statusText();});
+   final String[] second={""};onMain(()->{MainActivity a=current(MainActivity.class);second[0]=a.statusText();});
    Assert.assertTrue("the second mask key was not stored (app said: "+second[0]+")",second[0].contains("مفتاح ماسك")&&second[0].contains("2"));
    shot("ui_mask_keys.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -264,41 +264,41 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    openTool(s,"نص");
-   s.onActivity((MainActivity a)->a.setTitleForTest("عنوان","0",""));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setTitleForTest("عنوان","0","");});
    Thread.sleep(400);
    setHead(s,500);
-   s.onActivity((MainActivity a)->{a.setTitlePlaceForTest(0);a.setTitleSizeForTest(1);a.addTitleKey();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setTitlePlaceForTest(0);a.setTitleSizeForTest(1);a.addTitleKey();});
    Thread.sleep(400);
    setHead(s,3000);
-   s.onActivity((MainActivity a)->{a.setTitlePlaceForTest(2);a.setTitleSizeForTest(2);a.addTitleKey();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setTitlePlaceForTest(2);a.setTitleSizeForTest(2);a.addTitleKey();});
    Thread.sleep(400);
    openTool(s,"ماسك");
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{a.setMaskShapeForTest(1);a.applyMaskScale(60);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setMaskShapeForTest(1);a.applyMaskScale(60);});
    setHead(s,1000);
-   s.onActivity((MainActivity a)->a.addMaskKey());
+   onMain(()->{MainActivity a=current(MainActivity.class);a.addMaskKey();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->a.saveProject());
+   onMain(()->{MainActivity a=current(MainActivity.class);a.saveProject();});
    Thread.sleep(900);
    final ProjectStore.Project[] saved={null};
-   s.onActivity((MainActivity a)->{java.util.ArrayList<ProjectStore.Project> all=ProjectStore.list(a);saved[0]=all.isEmpty()?null:all.get(0);});
+   onMain(()->{MainActivity a=current(MainActivity.class);java.util.ArrayList<ProjectStore.Project> all=ProjectStore.list(a);saved[0]=all.isEmpty()?null:all.get(0);});
    Assert.assertNotNull("nothing was written to disk",saved[0]);
    Assert.assertEquals("the title's place keys did not reach the file: \""+saved[0].titlePlaceKeys+"\"",2,saved[0].titlePlaceKeys.split(";").length);
    Assert.assertEquals("the title's size keys did not reach the file: \""+saved[0].titleScaleKeys+"\"",2,saved[0].titleScaleKeys.split(";").length);
    Assert.assertEquals("the mask's keys did not reach the file: \""+saved[0].maskFeatherKeys+"\"",1,saved[0].maskFeatherKeys.split(";").length);
-   s.onActivity((MainActivity a)->a.applyRestore(saved[0]));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.applyRestore(saved[0]);});
    Thread.sleep(600);
    final int[] back={-1,-1};
-   s.onActivity((MainActivity a)->{back[0]=a.titleKeys.size();back[1]=a.maskFeatherKeys.size();});
+   onMain(()->{MainActivity a=current(MainActivity.class);back[0]=a.titleKeys.size();back[1]=a.maskFeatherKeys.size();});
    Assert.assertEquals("the title keys did not come back",2,back[0]);
    Assert.assertEquals("the mask keys did not come back",1,back[1]);
-   final String[] label={""};s.onActivity((MainActivity a)->{label[0]=a.statusText();});
+   final String[] label={""};onMain(()->{MainActivity a=current(MainActivity.class);label[0]=a.statusText();});
    Assert.assertTrue("the app did not say it opened the project (said: "+label[0]+")",label[0].contains("فتحت المشروع"));
   }
  }
@@ -309,29 +309,29 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
-   s.onActivity((MainActivity a)->{a.setBackgroundForTest(true,2,70);a.setAudioChoiceForTest(0,2);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setBackgroundForTest(true,2,70);a.setAudioChoiceForTest(0,2);});
    Thread.sleep(400);
-   s.onActivity((MainActivity a)->a.saveProject());
+   onMain(()->{MainActivity a=current(MainActivity.class);a.saveProject();});
    Thread.sleep(900);
    final ProjectStore.Project[] saved={null};
-   s.onActivity((MainActivity a)->{java.util.ArrayList<ProjectStore.Project> all=ProjectStore.list(a);saved[0]=all.isEmpty()?null:all.get(0);});
+   onMain(()->{MainActivity a=current(MainActivity.class);java.util.ArrayList<ProjectStore.Project> all=ProjectStore.list(a);saved[0]=all.isEmpty()?null:all.get(0);});
    Assert.assertNotNull("nothing was written to disk",saved[0]);
    Assert.assertTrue("the background removal did not reach the file",saved[0].bgOn&&saved[0].bgColorPos==2&&saved[0].bgTolPct==70);
    Assert.assertTrue("the audio choices did not reach the file",saved[0].musicVolPos==0&&saved[0].fadePos==2);
    // put the controls back to their defaults, so what comes back can only come from the file
-   s.onActivity((MainActivity a)->{a.setBackgroundForTest(false,0,35);a.setAudioChoiceForTest(1,0);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setBackgroundForTest(false,0,35);a.setAudioChoiceForTest(1,0);});
    Thread.sleep(400);
-   final String[] cleared={""};s.onActivity((MainActivity a)->{cleared[0]=a.backgroundForTest();});
+   final String[] cleared={""};onMain(()->{MainActivity a=current(MainActivity.class);cleared[0]=a.backgroundForTest();});
    Assert.assertEquals("the test could not clear the controls, so the restore proves nothing","false,0,35,false",cleared[0]);
-   s.onActivity((MainActivity a)->a.applyRestore(saved[0]));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.applyRestore(saved[0]);});
    Thread.sleep(600);
    final String[] back={""};final String[] audio={""};
-   s.onActivity((MainActivity a)->{back[0]=a.backgroundForTest();audio[0]=a.audioChoiceForTest();});
+   onMain(()->{MainActivity a=current(MainActivity.class);back[0]=a.backgroundForTest();audio[0]=a.audioChoiceForTest();});
    Assert.assertEquals("the background removal came back different: "+back[0],"true,2,70,false",back[0]);
    Assert.assertEquals("the audio choices came back different: "+audio[0],"0,2",audio[0]);
   }
@@ -345,27 +345,27 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"maskfeatherkeys.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
-   s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setMaskShapeForTest(1);});
    Thread.sleep(500);
    setHead(s,500);
-   s.onActivity((MainActivity a)->{a.applyMaskScale(100);a.applyMaskFeather(0);a.addMaskKey();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.applyMaskScale(100);a.applyMaskFeather(0);a.addMaskKey();});
    Thread.sleep(400);
-   s.onActivity((MainActivity a)->a.applyMaskFeather(90));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.applyMaskFeather(90);});
    setHead(s,2000);
-   s.onActivity((MainActivity a)->a.addMaskKey());
+   onMain(()->{MainActivity a=current(MainActivity.class);a.addMaskKey();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -422,30 +422,30 @@ public class EditorDeviceTest {
   final double[][] limits={{0.80,1.0},{0.0,0.05},{0.97,1.0}};
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    for(int c=0;c<3;c++){
     final int col=settings[c][0],tol=settings[c][1];
-    s.onActivity((MainActivity a)->a.setBackgroundForTest(true,col,tol));
+    onMain(()->{MainActivity a=current(MainActivity.class);a.setBackgroundForTest(true,col,tol);});
     setHead(s,1000);
-    s.onActivity((MainActivity a)->a.showStillForTest(1000));
+    onMain(()->{MainActivity a=current(MainActivity.class);a.showStillForTest(1000);});
     Thread.sleep(1500);
-    final Bitmap[] shot={null};s.onActivity((MainActivity a)->{shot[0]=a.previewBitmapForTest();});
+    final Bitmap[] shot={null};onMain(()->{MainActivity a=current(MainActivity.class);shot[0]=a.previewBitmapForTest();});
     Assert.assertNotNull("the preview has no still frame in case "+names[c],shot[0]);
     final Bitmap previewBmp=shot[0].copy(Bitmap.Config.ARGB_8888,false);
     final int pw=previewBmp.getWidth(),ph=previewBmp.getHeight();
     double preview=blackShare(previewBmp);
     final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"chroma"+c+".mp4");out.delete();
-    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
     Thread.sleep(600);
-    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
     boolean ready=false;
-    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+    for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
     assertExportFinished(s,ready);
-    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
     long deadline=System.currentTimeMillis()+25000;
     while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
     Thread.sleep(1200);
@@ -488,28 +488,28 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"chromaKeys.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
-   s.onActivity((MainActivity a)->a.setBackgroundForTest(true,0,2));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setBackgroundForTest(true,0,2);});
    setHead(s,500);
-   s.onActivity((MainActivity a)->a.addChromaKey());
+   onMain(()->{MainActivity a=current(MainActivity.class);a.addChromaKey();});
    Thread.sleep(400);
-   s.onActivity((MainActivity a)->{a.setBackgroundForTest(true,0,95);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setBackgroundForTest(true,0,95);});
    setHead(s,2500);
-   s.onActivity((MainActivity a)->a.addChromaKey());
+   onMain(()->{MainActivity a=current(MainActivity.class);a.addChromaKey();});
    Thread.sleep(500);
-   final String[] said={""};s.onActivity((MainActivity a)->{said[0]=a.statusText();});
+   final String[] said={""};onMain(()->{MainActivity a=current(MainActivity.class);said[0]=a.statusText();});
    Assert.assertTrue("the second strength key was not stored (app said: "+said[0]+")",said[0].contains("مفتاح إزالة")&&said[0].contains("2"));
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -537,24 +537,24 @@ public class EditorDeviceTest {
   final int[] heights={480,720,1080};
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    for(int res=0;res<3;res++){
     final int r=res;
     final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"res"+r+".mp4");out.delete();
-    s.onActivity((MainActivity a)->a.setExportForTest(r,0,0));
+    onMain(()->{MainActivity a=current(MainActivity.class);a.setExportForTest(r,0,0);});
     final long started=System.currentTimeMillis();
-    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
     Thread.sleep(600);
-    s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
     boolean ready=false;
-    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+    for(int i=0;i<200&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
     assertExportFinished(s,ready);
     final long exportMs=System.currentTimeMillis()-started;
-    s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
     long deadline=System.currentTimeMillis()+30000;
     while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
     Thread.sleep(1200);
@@ -584,32 +584,32 @@ public class EditorDeviceTest {
   final File out=new File(ctx.getCacheDir(),"speed1080.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    // The trim fields are checked against the clip's own length, and the length is only known once the video
    // is loaded: setting them too early is refused with "راجع الوقت" and the export never starts.
    final long[] loaded={0};
-   for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{loaded[0]=a.totalDurationMs();});}
+   for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);loaded[0]=a.totalDurationMs();});}
    Assert.assertTrue("the app never got a length for the clip, so the trim was refused: the fixture did not open (duration stayed "+loaded[0]+")",loaded[0]>5000);
    // The length measured is whatever the fixture holds: the full suite pushes 30 s and the single-test
    // workflow pushes 330 s, and a test that demands a length fails a fixture that is perfectly good.
    final long cutSec=Math.min(60,(loaded[0]-1000)/1000);
    Assert.assertTrue("the fixture is too short to measure an export",cutSec>=5);
-   s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText(String.valueOf(cutSec));a.commitTrim();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText("0");a.end.setText(String.valueOf(cutSec));a.commitTrim();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setExportForTest(2,0,0);});
    final long started=System.currentTimeMillis();
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
    boolean ready=false;
-   for(int i=0;i<900&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<900&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    final long exportMs=System.currentTimeMillis()-started;
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+40000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Assert.assertTrue("the 1080p minute export wrote no file",out.length()>2000);
@@ -632,28 +632,28 @@ public class EditorDeviceTest {
   final File out=new File(ctx.getCacheDir(),"speed1080long.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    final long[] loaded={0};
-   for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{loaded[0]=a.totalDurationMs();});}
+   for(int i=0;i<60&&loaded[0]<=0;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);loaded[0]=a.totalDurationMs();});}
    Assert.assertTrue("the app never got a length for the clip, so the trim was refused: the fixture did not open (duration stayed "+loaded[0]+")",loaded[0]>5000);
    final long cutSec=Math.min(300,(loaded[0]-1000)/1000);
    Assert.assertTrue("the fixture is too short to measure an export",cutSec>=5);
-   s.onActivity((MainActivity a)->{a.start.setText("0");a.end.setText(String.valueOf(cutSec));a.commitTrim();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText("0");a.end.setText(String.valueOf(cutSec));a.commitTrim();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setExportForTest(2,0,0);});
    final long started=System.currentTimeMillis();
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
    boolean ready=false;
-   for(int i=0;i<2000&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<2000&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    final long exportMs=System.currentTimeMillis()-started;
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+120000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Assert.assertTrue("the five-minute 1080p export wrote no file",out.length()>2000);
@@ -689,22 +689,22 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"masked.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    openTool(s,"ماسك");
    Thread.sleep(900);
-   s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setMaskShapeForTest(1);});
    Thread.sleep(900);shot("ui_mask_circle.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -745,13 +745,13 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    final int[] geo=new int[4];
-   s.onActivity((MainActivity a)->{MainActivity.lastExactMs=-1;MainActivity.lastExactUsed="";int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   onMain(()->{MainActivity a=current(MainActivity.class);MainActivity.lastExactMs=-1;MainActivity.lastExactUsed="";int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -765,12 +765,12 @@ public class EditorDeviceTest {
    long deadline=System.currentTimeMillis()+45000;
    while(System.currentTimeMillis()<deadline){
     final String[] u={""};
-    s.onActivity((MainActivity a)->{u[0]=MainActivity.lastExactUsed;});
+    onMain(()->{MainActivity a=current(MainActivity.class);u[0]=MainActivity.lastExactUsed;});
     if(!"".equals(u[0]))break;
     Thread.sleep(200);
    }
    final long[] ms={-1},sync={-1},head={-1}; final String[] u={""};
-   s.onActivity((MainActivity a)->{ms[0]=MainActivity.lastExactMs;u[0]=MainActivity.lastExactUsed;
+   onMain(()->{MainActivity a=current(MainActivity.class);ms[0]=MainActivity.lastExactMs;u[0]=MainActivity.lastExactUsed;
      sync[0]=MainActivity.lastExactSyncMs;head[0]=a.lastHeadMs;});
    android.util.Log.i("MOOCUTMEASURE","SCRUB-END frame ms="+ms[0]+" used="+u[0]+" sync="+sync[0]+" head="+head[0]);
    Assert.assertTrue("رفع الإصبع ماوصلش لمسار الفريم المضبوط خالص (lastExactMs="+ms[0]+")",ms[0]>=0);
@@ -788,14 +788,14 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    try{
     Thread.sleep(1500);
-    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
     final android.view.View[] exp={null};
-    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
     Assert.assertNotNull("editor did not open",exp[0]);
     Thread.sleep(2500);
     final int[] geo=new int[4];
     android.util.Log.i("MOOCUTMEASURE","FB step=flag-on");
-    s.onActivity((MainActivity a)->{MainActivity.forceSyncFallback=true;MainActivity.lastExactMs=-1;MainActivity.lastExactUsed="";MainActivity.lastExactSyncMs=-1;
+    onMain(()->{MainActivity a=current(MainActivity.class);MainActivity.forceSyncFallback=true;MainActivity.lastExactMs=-1;MainActivity.lastExactUsed="";MainActivity.lastExactSyncMs=-1;
       int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
     android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
     float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
@@ -837,13 +837,13 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"frames_out.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    final int[] geo=new int[4];
-   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -853,13 +853,13 @@ public class EditorDeviceTest {
    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-90f,py,0);
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"✂  قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findButton(a.getWindow().getDecorView(),"✂  قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"قدّم الجزء ▶");Assert.assertNotNull("move forward button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findButton(a.getWindow().getDecorView(),"قدّم الجزء ▶");Assert.assertNotNull("move forward button",b);b.performClick();});
    Thread.sleep(700);
    // The pieces the export will build, straight from the app, in milliseconds.
    final String[] plan={""};
-   s.onActivity((MainActivity a)->{StringBuilder b=new StringBuilder();for(Clips.Seg sg:a.projectSegs())b.append(sg.a).append('-').append(sg.b).append(' ');plan[0]=b.toString().trim();});
+   onMain(()->{MainActivity a=current(MainActivity.class);StringBuilder b=new StringBuilder();for(Clips.Seg sg:a.projectSegs())b.append(sg.a).append('-').append(sg.b).append(' ');plan[0]=b.toString().trim();});
    exportTo(s,out);
    // The video track's own length, not the container's: the audio runs 17 ms past the picture (AAC pads to
    // its frame size), and reading to the container length counted the held last frame a second time.
@@ -897,13 +897,13 @@ public class EditorDeviceTest {
  /** The strip's geometry on screen, and the editor open on the given file. */
  private int[] openEditorAndMeasureBar(ActivityScenario<MainActivity> s,File in) throws Exception {
   Thread.sleep(1500);
-  s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+  onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
   final android.view.View[] exp={null};
-  for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+  for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
   Assert.assertNotNull("editor did not open",exp[0]);
   Thread.sleep(2500);
   final int[] geo=new int[4];
-  s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+  onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
   return geo;
  }
 
@@ -914,7 +914,7 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    int[] geo=openEditorAndMeasureBar(s,in);
    gestureOnBar(s,geo[0]+geo[2]*0.75f,geo[1]+geo[3]/2f,0f);
-   final long[] head={-1};s.onActivity((MainActivity a)->{head[0]=a.lastHeadMs;});
+   final long[] head={-1};onMain(()->{MainActivity a=current(MainActivity.class);head[0]=a.lastHeadMs;});
    Assert.assertTrue("a touch at 75% of a 4 s clip must put the playhead near 3000 ms, it is at "+head[0],head[0]>2600&&head[0]<3400);
   }
  }
@@ -926,7 +926,7 @@ public class EditorDeviceTest {
    int[] geo=openEditorAndMeasureBar(s,in);
    // Press at the middle (2000 ms of 4 s) and drag 10% of the strip to the left: the head should gain 400 ms.
    gestureOnBar(s,geo[0]+geo[2]*0.5f,geo[1]+geo[3]/2f,-geo[2]*0.1f);
-   final long[] head={-1};s.onActivity((MainActivity a)->{head[0]=a.lastHeadMs;});
+   final long[] head={-1};onMain(()->{MainActivity a=current(MainActivity.class);head[0]=a.lastHeadMs;});
    Assert.assertTrue("pressing at the middle then dragging 10% left should put the head near 2400 ms, it is at "+head[0],head[0]>1900&&head[0]<2900);
   }
  }
@@ -940,7 +940,7 @@ public class EditorDeviceTest {
    int[] geo=openEditorAndMeasureBar(s,in);
    final float focus=geo[2]*0.5f;
    final long[] before={-1},after={-1};final float[] z={-1};
-   s.onActivity((MainActivity a)->{before[0]=a.bar.msAtForTest(focus);a.bar.zoomAround(focus,2f);after[0]=a.bar.msAtForTest(focus);z[0]=a.bar.zoomForTest();});
+   onMain(()->{MainActivity a=current(MainActivity.class);before[0]=a.bar.msAtForTest(focus);a.bar.zoomAround(focus,2f);after[0]=a.bar.msAtForTest(focus);z[0]=a.bar.zoomForTest();});
    Assert.assertEquals("pinching to 2x should leave the zoom at 2x",2f,z[0],0.05f);
    Assert.assertEquals("the moment under the fingers must not move while zooming",before[0],after[0],80);
   }
@@ -953,7 +953,7 @@ public class EditorDeviceTest {
    int[] geo=openEditorAndMeasureBar(s,in);
    final float x0=geo[2]*0.3f,x1=geo[2]*0.4f;
    final long[] wide={-1},tight={-1};
-   s.onActivity((MainActivity a)->{wide[0]=a.bar.msAtForTest(x1)-a.bar.msAtForTest(x0);a.bar.zoomAround(geo[2]*0.5f,4f);tight[0]=a.bar.msAtForTest(x1)-a.bar.msAtForTest(x0);});
+   onMain(()->{MainActivity a=current(MainActivity.class);wide[0]=a.bar.msAtForTest(x1)-a.bar.msAtForTest(x0);a.bar.zoomAround(geo[2]*0.5f,4f);tight[0]=a.bar.msAtForTest(x1)-a.bar.msAtForTest(x0);});
    Assert.assertTrue("zoomed 4x, the same distance must cover about a quarter of the time: "+wide[0]+" -> "+tight[0],wide[0]>0&&tight[0]>0&&tight[0]<wide[0]*0.4);
   }
  }
@@ -964,7 +964,7 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    int[] geo=openEditorAndMeasureBar(s,in);
    final long[] left={-1},right={-1};
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     a.bar.zoomAround(geo[2]*0.5f,8f);
     a.bar.panBy(20000f);left[0]=a.bar.msAtForTest(0f);
     a.bar.panBy(-40000f);right[0]=a.bar.msAtForTest(geo[2]);
@@ -980,9 +980,9 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    int[] geo=openEditorAndMeasureBar(s,in);
    final long[] want={-1},got={-1};
-   s.onActivity((MainActivity a)->{a.bar.zoomAround(geo[2]*0.5f,4f);want[0]=a.bar.msAtForTest(geo[2]*0.6f);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.bar.zoomAround(geo[2]*0.5f,4f);want[0]=a.bar.msAtForTest(geo[2]*0.6f);});
    gestureOnBar(s,geo[0]+geo[2]*0.6f,geo[1]+geo[3]/2f,0f);
-   s.onActivity((MainActivity a)->{got[0]=a.lastHeadMs;});
+   onMain(()->{MainActivity a=current(MainActivity.class);got[0]=a.lastHeadMs;});
    Assert.assertEquals("a touch must land on the moment it points at, zoomed in",want[0],got[0],200);
   }
  }
@@ -996,12 +996,12 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
    openClipsTool(s);
-   final int[] rows={-1};s.onActivity((MainActivity x)->{rows[0]=x.clipsBox==null?-1:x.clipsBox.getChildCount();});
+   final int[] rows={-1};onMain(()->{MainActivity x=current(MainActivity.class);rows[0]=x.clipsBox==null?-1:x.clipsBox.getChildCount();});
    Assert.assertEquals("three clips should make three rows",3,rows[0]);
-   s.onActivity((MainActivity x)->{x.clipsBox.getChildAt(1).performClick();});
+   onMain(()->{MainActivity x=current(MainActivity.class);x.clipsBox.getChildAt(1).performClick();});
    Thread.sleep(2000);
    final int[] sel={-1};final long[] dur={0};
-   s.onActivity((MainActivity x)->{sel[0]=x.clipSel;dur[0]=x.totalDurationMs();});
+   onMain(()->{MainActivity x=current(MainActivity.class);sel[0]=x.clipSel;dur[0]=x.totalDurationMs();});
    Assert.assertEquals("tapping the second row must open the second clip",1,sel[0]);
    Assert.assertEquals("the open clip is the green one, so its own length",durationOf(b),dur[0],700);
   }
@@ -1019,15 +1019,15 @@ public class EditorDeviceTest {
    pickClips(s,many);
    Thread.sleep(1500);
    // 1080p so the export lasts long enough to photograph two different moments of it.
-   s.onActivity((MainActivity a)->a.setExportForTest(2,0,0));
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setExportForTest(2,0,0);});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص").performClick();});
    java.util.ArrayList<String> samples=new java.util.ArrayList<>();
    int shots=0,firstPct=-1;
    for(int i=0;i<600;i++){
     // The number now lives beside the bar, not in the banner: read the label the app tags for it.
-    final String[] st={""};s.onActivity((MainActivity a)->{android.view.View v=findTag(a.getWindow().getDecorView(),"export-progress");st[0]=v==null?"":((android.widget.TextView)v).getText().toString();});
+    final String[] st={""};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View v=findTag(a.getWindow().getDecorView(),"export-progress");st[0]=v==null?"":((android.widget.TextView)v).getText().toString();});
     if(samples.isEmpty()||!samples.get(samples.size()-1).equals(st[0]))samples.add(st[0]);
     // A picture of two different moments: a status line can contain a number and still never move.
     // Pictures only once there is something to see: one early in the run and one later, so the two frames
@@ -1047,7 +1047,7 @@ public class EditorDeviceTest {
    }
    Assert.assertTrue("the export never showed an in-progress status; the samples were "+samples,ran);
    Assert.assertTrue("the export status never showed a number that moves; the samples were "+samples,showed);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+30000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Assert.assertTrue("the export never produced a file",out.length()>2000);
@@ -1065,13 +1065,13 @@ public class EditorDeviceTest {
    pickClips(s,many);
    Thread.sleep(2500);
    // a cut on the open clip: drop its first second
-   s.onActivity((MainActivity a)->{a.start.setText("1");});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText("1");});
    Thread.sleep(800);
    // a zoom on the timeline, the way a thumb would
    final int[] geo=new int[4];
-   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    final float[] z={0};
-   s.onActivity((MainActivity a)->{a.bar.zoomAround(geo[2]*0.5f,3f);z[0]=a.bar.zoomForTest();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.bar.zoomAround(geo[2]*0.5f,3f);z[0]=a.bar.zoomForTest();});
    Assert.assertTrue("the timeline must zoom in",z[0]>2.5f);
    shot("endtoend_editor.png");
    exportTo(s,out);
@@ -1108,13 +1108,13 @@ public class EditorDeviceTest {
   final File out=new File(ctx.getCacheDir(),"lane_export.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(base)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(base)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    // one lane: green_bg from 1000 ms for 1000 ms, through the app's own lane list
    final int[] laneCount={0};
-   s.onActivity((MainActivity a)->{a.currentLanes().clear();a.currentLanes().add(new VideoLanes.Lane(Uri.fromFile(lane).toString(),1000,1000,0));laneCount[0]=a.currentLanes().size();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.currentLanes().clear();a.currentLanes().add(new VideoLanes.Lane(Uri.fromFile(lane).toString(),1000,1000,0));laneCount[0]=a.currentLanes().size();});
    Assert.assertEquals("the lane was not added",1,laneCount[0]);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1146,19 +1146,19 @@ public class EditorDeviceTest {
   final File in=stage("red_blue.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("عنوان المعاينة");});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("عنوان المعاينة");});
    Thread.sleep(400);
    /* The range is set through the two fields, and the playhead through both the bar and the field the app
       reads, the way a real touch moves them. */
    final long[] inside={0},outside={0};
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     try{
      java.lang.reflect.Field f1=MainActivity.class.getDeclaredField("titleStart");f1.setAccessible(true);
      java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("titleEnd");f2.setAccessible(true);
@@ -1167,21 +1167,21 @@ public class EditorDeviceTest {
     a.bar.setPlayhead(1500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,1500);}catch(Exception e){throw new RuntimeException(e);}
     a.refreshTitlePreview();inside[0]=1;});
    Thread.sleep(300);
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     a.bar.setPlayhead(3000);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,3000);}catch(Exception e){throw new RuntimeException(e);}
     a.refreshTitlePreview();outside[0]=1;});
    Thread.sleep(300);
    final String[] shown={null, null};
-   s.onActivity((MainActivity a)->{shown[0]=a.titleView.showing();});
-   s.onActivity((MainActivity a)->{a.bar.setPlayhead(1500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,1500);}catch(Exception e){throw new RuntimeException(e);}a.refreshTitlePreview();});
+   onMain(()->{MainActivity a=current(MainActivity.class);shown[0]=a.titleView.showing();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.bar.setPlayhead(1500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,1500);}catch(Exception e){throw new RuntimeException(e);}a.refreshTitlePreview();});
    Thread.sleep(300);
-   s.onActivity((MainActivity a)->{shown[1]=a.titleView.showing();});
+   onMain(()->{MainActivity a=current(MainActivity.class);shown[1]=a.titleView.showing();});
    Assert.assertEquals("at 1.5 s the title must be on screen","عنوان المعاينة",shown[1]);
    Assert.assertEquals("at 3 s, outside the 1-2 s range, the title must not be drawn","",shown[0]);
    /* And it must actually paint: a view holding the right string but drawing nothing is the kind of
       green that this project has been burned by. */
    final int[] painted={0};
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(Math.max(2,a.titleView.getWidth()),Math.max(2,a.titleView.getHeight()),android.graphics.Bitmap.Config.ARGB_8888);
     android.graphics.Canvas c=new android.graphics.Canvas(b);a.titleView.draw(c);
     int n=0;for(int y=0;y<b.getHeight();y+=3)for(int x=0;x<b.getWidth();x+=3)if((b.getPixel(x,y)>>>24)>8)n++;
@@ -1198,26 +1198,26 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"keytitle.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("كي فريم");});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("كي فريم");});
    Thread.sleep(300);
    /* Key one at 0.5 s with the title at the top, key two at 3.5 s with it at the bottom. */
    final int[] keys={0};
-   s.onActivity((MainActivity a)->{a.setTitlePlaceForTest(0);a.setTitleSizeForTest(1);});
-   s.onActivity((MainActivity a)->{a.bar.setPlayhead(500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,500);}catch(Exception e){throw new RuntimeException(e);}a.addTitleKey();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setTitlePlaceForTest(0);a.setTitleSizeForTest(1);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.bar.setPlayhead(500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,500);}catch(Exception e){throw new RuntimeException(e);}a.addTitleKey();});
    Thread.sleep(300);
-   s.onActivity((MainActivity a)->{a.setTitlePlaceForTest(2);});
-   s.onActivity((MainActivity a)->{a.bar.setPlayhead(3500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,3500);}catch(Exception e){throw new RuntimeException(e);}a.addTitleKey();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setTitlePlaceForTest(2);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.bar.setPlayhead(3500);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,3500);}catch(Exception e){throw new RuntimeException(e);}a.addTitleKey();});
    Thread.sleep(300);
-   s.onActivity((MainActivity a)->{keys[0]=a.titleKeys.size();});
+   onMain(()->{MainActivity a=current(MainActivity.class);keys[0]=a.titleKeys.size();});
    Assert.assertEquals("two keys must be stored",2,keys[0]);
-   s.onActivity((MainActivity a)->{a.bar.setPlayhead(0);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,0);}catch(Exception e){throw new RuntimeException(e);}});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.bar.setPlayhead(0);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,0);}catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(400);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1250,22 +1250,22 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"ratio.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    openTool(s,"نسبة");
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"9:16");Assert.assertNotNull("9:16 chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findShownText(a.getWindow().getDecorView(),"9:16");Assert.assertNotNull("9:16 chip",c);c.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -1285,24 +1285,24 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),name);out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
-   s.onActivity((MainActivity a)->a.setExportForTest(res,fps,level));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setExportForTest(res,fps,level);});
    Thread.sleep(400);
-   final String[] got={""};s.onActivity((MainActivity a)->{got[0]=a.exportSettingsForTest();});
+   final String[] got={""};onMain(()->{MainActivity a=current(MainActivity.class);got[0]=a.exportSettingsForTest();});
    Assert.assertEquals("export settings were not kept after setting them",res+","+fps+","+level,got[0]);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{got[0]=a.exportSettingsForTest();});
+   onMain(()->{MainActivity a=current(MainActivity.class);got[0]=a.exportSettingsForTest();});
    Assert.assertEquals("export settings changed before export started",res+","+fps+","+level,got[0]);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1500);
@@ -1318,22 +1318,22 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"rot.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    openTool(s,"نسبة");
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"90°");Assert.assertNotNull("rotate 90 chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findShownText(a.getWindow().getDecorView(),"90°");Assert.assertNotNull("rotate 90 chip",c);c.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -1353,25 +1353,25 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"music.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{a.onActivityResult(13,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(music)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(13,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(music)));});
    Thread.sleep(1500);
    final String[] said={""};
-   s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();});
+   onMain(()->{MainActivity a=current(MainActivity.class);said[0]=a.status.getText().toString();});
    shot("ui_music.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -1390,14 +1390,14 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"shortmusic.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{a.onActivityResult(13,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(music)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(13,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(music)));});
    Thread.sleep(1500);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1413,9 +1413,9 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"cut47.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    // The window comes from the clip, not from a hardcoded 3..7: h264_aac.mp4 is 4 s, so asking for 7 was a
@@ -1424,7 +1424,7 @@ public class EditorDeviceTest {
    long srcMs=Long.parseLong(sr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));sr.release();
    final long endSec=Math.max(1,srcMs/1000-1);
    final long startSec=Math.max(0,endSec-4);
-   s.onActivity((MainActivity a)->{a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
    Thread.sleep(800);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1519,7 +1519,7 @@ public class EditorDeviceTest {
  private static long waitForClip(ActivityScenario<MainActivity> s) throws Exception {
   final long[] ms={0};
   for(int i=0;i<240;i++){
-   s.onActivity((MainActivity a)->{ms[0]=a.totalDurationMs();});
+   onMain(()->{MainActivity a=current(MainActivity.class);ms[0]=a.totalDurationMs();});
    if(ms[0]>0) return ms[0];
    Thread.sleep(250);
   }
@@ -1562,9 +1562,9 @@ public class EditorDeviceTest {
   final File out=new File(ctx.getCacheDir(),"longcut.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    // cut the first ten seconds and the last ten
@@ -1574,11 +1574,11 @@ public class EditorDeviceTest {
    // gate and proves nothing about speed. A short fixture now gets a short cut instead of a bad request.
    final long endSec=Math.max(2,(srcMs-10000)/1000);
    final long startSec=Math.min(10,Math.max(0,endSec-2));
-   s.onActivity((MainActivity a)->{a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
    // move the playhead into the clip, split, and delete the middle part
    final int[] geo=new int[4];
-   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -1596,18 +1596,18 @@ public class EditorDeviceTest {
    /* splitHere() reads MainActivity.lastHeadMs, not the bar's own playhead: moving the bar alone left
       the split looking at the old position and the test reported "no part was deleted after splitting
       at 15000 ms" (run 51324359743). Both are set, the way a touch sets both. */
-   s.onActivity((MainActivity a)->{long st=a.bar.startMs(),en=a.bar.endMs();long want=st+(en-st)/2;
+   onMain(()->{MainActivity a=current(MainActivity.class);long st=a.bar.startMs(),en=a.bar.endMs();long want=st+(en-st)/2;
     a.bar.setPlayhead(want);head[0]=want;
     try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("lastHeadMs");f.setAccessible(true);f.setLong(a,want);}
     catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
    Thread.sleep(1200);
-   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findButton(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
    Thread.sleep(1200);
    final long[] removed={0},trim={0};
-   s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted after splitting at "+head[0]+" ms (trim "+a.bar.startMs()+".."+a.bar.endMs()+")",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];trim[0]=a.bar.endMs()-a.bar.startMs();});
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);Assert.assertEquals("no part was deleted after splitting at "+head[0]+" ms (trim "+a.bar.startMs()+".."+a.bar.endMs()+")",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];trim[0]=a.bar.endMs()-a.bar.startMs();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1631,9 +1631,9 @@ public class EditorDeviceTest {
   final File out=new File(ctx.getCacheDir(),"longcut_nosplit.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
@@ -1642,9 +1642,9 @@ public class EditorDeviceTest {
    // about the speed path.
    final long endSec=Math.max(2,(srcMs-10000)/1000);
    final long startSec=Math.min(10,Math.max(0,endSec-2));
-   s.onActivity((MainActivity a)->{a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1667,15 +1667,15 @@ public class EditorDeviceTest {
   final File out=new File(ctx.getCacheDir(),"longcut_1x.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
    long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
    final long endSec=Math.max(20,(srcMs-10000)/1000);
-   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText(String.valueOf(endSec));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText("10");a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1699,9 +1699,9 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
    final long[] total={0};
-   s.onActivity((MainActivity a)->{total[0]=a.projectMs();});
+   onMain(()->{MainActivity a=current(MainActivity.class);total[0]=a.projectMs();});
    Assert.assertTrue("the project should hold both clips, got "+total[0]+" ms",total[0]>30000);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1722,14 +1722,14 @@ public class EditorDeviceTest {
   final File out=new File(ctx.getCacheDir(),"short_speed.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
-   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText("13");});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText("10");a.end.setText("13");});
    Thread.sleep(1200);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1750,17 +1750,17 @@ public class EditorDeviceTest {
   final File out=new File(ctx.getCacheDir(),"longcut_15x.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<60&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    MediaMetadataRetriever src=new MediaMetadataRetriever();src.setDataSource(in.getAbsolutePath());
    long srcMs=Long.parseLong(src.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));src.release();
    final long endSec=Math.max(20,(srcMs-10000)/1000);
-   s.onActivity((MainActivity a)->{a.start.setText("10");a.end.setText(String.valueOf(endSec));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText("10");a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"1.5×");Assert.assertNotNull("1.5x chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findText(a.getWindow().getDecorView(),"1.5×");Assert.assertNotNull("1.5x chip",c);c.performClick();});
    Thread.sleep(1000);
    exportTo(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
@@ -1779,7 +1779,7 @@ public class EditorDeviceTest {
  private void assertExportFinished(ActivityScenario<MainActivity> s,boolean ready) throws Exception {
   if(ready)return;
   final String[] said={""};
-  s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();});
+  onMain(()->{MainActivity a=current(MainActivity.class);said[0]=a.status.getText().toString();});
   Assert.fail("export did not finish in "+Thread.currentThread().getStackTrace()[2].getMethodName()+" (app said: "+said[0]+")");
  }
 
@@ -1788,7 +1788,7 @@ public class EditorDeviceTest {
   *  "did not finish" (run 51103717761, 480 s fixture). The wait follows the project length. */
  private int exportWaitTicks(ActivityScenario<MainActivity> s){
   final long[] project={0};
-  s.onActivity((MainActivity a)->{project[0]=a.projectMs();});
+  onMain(()->{MainActivity a=current(MainActivity.class);project[0]=a.projectMs();});
   return (int)Math.max(200,(project[0]/1000L)*4);
  }
 
@@ -1803,17 +1803,17 @@ public class EditorDeviceTest {
  }
 
  private void exportTo(ActivityScenario<MainActivity> s,final File out) throws Exception {
-  s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+  onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
   Thread.sleep(600);
-  s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+  onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
   boolean ready=false;
   // A five-minute source at 2x is a two-and-a-half-minute export at 1080p, and this emulator runs at about
   // 1.1x realtime: a hundred seconds of waiting was a timeout, not a measurement.
-  for(int i=0;i<900&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+  for(int i=0;i<900&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
   final String[] said={""};
-  s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();});
+  onMain(()->{MainActivity a=current(MainActivity.class);said[0]=a.status.getText().toString();});
   Assert.assertTrue("export did not finish (app said: "+said[0]+")",ready);
-  s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+  onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
   long deadline=System.currentTimeMillis()+25000;
   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
   Thread.sleep(1200);
@@ -1829,18 +1829,18 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    android.util.Log.i("MOOCUTMEASURE","STEP 2 pick video");
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    android.util.Log.i("MOOCUTMEASURE","STEP 3 editor open");
    final MainActivity[] act={null};
-   s.onActivity(a->{act[0]=a;});
+   onMain(()->{MainActivity a=current(MainActivity.class);act[0]=a;});
    android.util.Log.i("MOOCUTMEASURE","STEP 3b activity held="+(act[0]!=null));
    // move the playhead and cut the start there
    final int[] geo=new int[4];
-   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    android.util.Log.i("MOOCUTMEASURE","STEP 4 swipe the timeline");
@@ -1875,16 +1875,16 @@ public class EditorDeviceTest {
    android.util.Log.i("MOOCUTMEASURE","STEP 7 home shown, screenshot");
    shot("ui_projects.png");
    final android.view.View[] open={null};
-   for(int i=0;i<20&&open[0]==null;i++){Thread.sleep(300);s.onActivity((MainActivity a)->{open[0]=findTag(a.getWindow().getDecorView(),"project-card");});}
+   for(int i=0;i<20&&open[0]==null;i++){Thread.sleep(300);onMain(()->{MainActivity a=current(MainActivity.class);open[0]=findTag(a.getWindow().getDecorView(),"project-card");});}
    Assert.assertNotNull("no saved project on the home screen",open[0]);
    android.util.Log.i("MOOCUTMEASURE","STEP 8 project card found, reopen");
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->open[0].performClick());
    final android.view.View[] again={null};
-   for(int i=0;i<40&&again[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{again[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&again[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);again[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("the project did not reopen",again[0]);
    Thread.sleep(2500);
    final long[] back={-1};
-   s.onActivity((MainActivity a)->{back[0]=a.bar.startMs();});
+   onMain(()->{MainActivity a=current(MainActivity.class);back[0]=a.bar.startMs();});
    android.util.Log.i("MOOCUTMEASURE","STEP 9 reopened, screenshot");
    shot("ui_project_reopened.png");
    Assert.assertEquals("the saved cut did not come back",cut[0],back[0],60);
@@ -1897,26 +1897,26 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"tpl.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    openTool(s,"قوالب");
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View c=findShownText(a.getWindow().getDecorView(),"قالب ريلز");Assert.assertNotNull("reels template card on screen",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findShownText(a.getWindow().getDecorView(),"قالب ريلز");Assert.assertNotNull("reels template card on screen",c);c.performClick();});
    Thread.sleep(700);
    final String[] said={""};
-   s.onActivity((MainActivity a)->{said[0]=a.status.getText().toString();});
+   onMain(()->{MainActivity a=current(MainActivity.class);said[0]=a.status.getText().toString();});
    Assert.assertTrue("template was not applied: "+said[0],said[0].contains("ريلز"));
    shot("ui_templates.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -1935,23 +1935,23 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"titled.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("اختبار العنوان");});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("اختبار العنوان");});
    Thread.sleep(400);
    shot("ui_title.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -1972,13 +1972,13 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"captioned.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    final CaptionOverlay.Cue[] cue={null};
-   s.onActivity((MainActivity a)->{try{
+   onMain(()->{MainActivity a=current(MainActivity.class);try{
     java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(a);
     long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
     java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
@@ -1991,13 +1991,13 @@ public class EditorDeviceTest {
    Thread.sleep(400);
    openTool(s,"كابشن");
    Thread.sleep(600);shot("ui_caption_cue.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -2036,14 +2036,14 @@ public class EditorDeviceTest {
   final File in=stage("red_blue.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
-   s.onActivity((MainActivity a)->{a.saveProject();android.view.View b=findDesc(a.getWindow().getDecorView(),"رجوع");Assert.assertNotNull("back",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.saveProject();android.view.View b=findDesc(a.getWindow().getDecorView(),"رجوع");Assert.assertNotNull("back",b);b.performClick();});
    boolean thumb=false;
-   for(int i=0;i<20&&!thumb;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"project-card");if(c!=null){android.widget.ImageView iv=firstImage(c);v[0]=iv!=null&&iv.getDrawable()!=null;}});thumb=v[0];}
+   for(int i=0;i<20&&!thumb;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findTag(a.getWindow().getDecorView(),"project-card");if(c!=null){android.widget.ImageView iv=firstImage(c);v[0]=iv!=null&&iv.getDrawable()!=null;}});thumb=v[0];}
    Assert.assertTrue("project card with a thumbnail not shown",thumb);
    shot("ui_home_grid.png");
   }
@@ -2063,17 +2063,17 @@ public class EditorDeviceTest {
  @Test public void homeTabsShowTemplatesAndTools() throws Exception {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-1");Assert.assertNotNull("templates tab",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-1");Assert.assertNotNull("templates tab",b);b.performClick();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"template-card");Assert.assertNotNull("template card",c);Assert.assertTrue("template card shown",c.isShown());});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findTag(a.getWindow().getDecorView(),"template-card");Assert.assertNotNull("template card",c);Assert.assertTrue("template card shown",c.isShown());});
    shot("ui_tab_templates.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-2");Assert.assertNotNull("tools tab",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-2");Assert.assertNotNull("tools tab",b);b.performClick();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"tool-card");Assert.assertNotNull("tool card",c);Assert.assertTrue("tool card shown",c.isShown());});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findTag(a.getWindow().getDecorView(),"tool-card");Assert.assertNotNull("tool card",c);Assert.assertTrue("tool card shown",c.isShown());});
    shot("ui_tab_tools.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-0");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findTag(a.getWindow().getDecorView(),"home-tab-0");b.performClick();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{Assert.assertNotNull("new project button shown",findShownText(a.getWindow().getDecorView(),"مشروع جديد"));});
+   onMain(()->{MainActivity a=current(MainActivity.class);Assert.assertNotNull("new project button shown",findShownText(a.getWindow().getDecorView(),"مشروع جديد"));});
   }
  }
 
@@ -2083,9 +2083,9 @@ public class EditorDeviceTest {
   final File in=stage("red_blue.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.armTool(3);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.armTool(3);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] f={null};
-   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"أبيض وأسود");});}
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);f[0]=findShownText(a.getWindow().getDecorView(),"أبيض وأسود");});}
    Assert.assertNotNull("filter panel did not open after picking a video",f[0]);
    shot("ui_tool_flow.png");
   }
@@ -2096,9 +2096,9 @@ public class EditorDeviceTest {
   final File in=stage("red_blue.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.armTemplate(0);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.armTemplate(0);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] f={null};
-   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"تصدير");});}
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);f[0]=findShownText(a.getWindow().getDecorView(),"تصدير");});}
    Assert.assertNotNull("editor did not open",f[0]);
    Thread.sleep(2000);
    shot("ui_template_flow.png");
@@ -2113,13 +2113,13 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    MainActivity.lastPickIntent=null;
-   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"home-tool-card");Assert.assertNotNull("home tools grid",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findTag(a.getWindow().getDecorView(),"home-tool-card");Assert.assertNotNull("home tools grid",c);c.performClick();});
    Thread.sleep(500);
    Assert.assertNotNull("tool card tap did not request a video",MainActivity.lastPickIntent);
    Assert.assertEquals("tap opens the in-app gallery",GalleryActivity.class.getName(),MainActivity.lastPickIntent.getComponent().getClassName());
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] f={null};
-   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"البداية بالثواني");});}
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);f[0]=findShownText(a.getWindow().getDecorView(),"البداية بالثواني");});}
    Assert.assertNotNull("trim panel did not open after tool card tap + pick",f[0]);
    shot("ui_card_tap_tool.png");
   } finally {MainActivity.swallowPick=false;}
@@ -2127,14 +2127,14 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    MainActivity.lastPickIntent=null;
-   s.onActivity((MainActivity a)->{findTag(a.getWindow().getDecorView(),"home-tab-1").performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);findTag(a.getWindow().getDecorView(),"home-tab-1").performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View c=findTag(a.getWindow().getDecorView(),"template-card");Assert.assertNotNull(c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findTag(a.getWindow().getDecorView(),"template-card");Assert.assertNotNull(c);c.performClick();});
    Thread.sleep(500);
    Assert.assertNotNull("template card tap did not request a video",MainActivity.lastPickIntent);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] f={null};
-   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"تصدير");});}
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);f[0]=findShownText(a.getWindow().getDecorView(),"تصدير");});}
    Assert.assertNotNull("editor did not open after template card tap + pick",f[0]);
    Thread.sleep(2000);
    shot("ui_card_tap_template.png");
@@ -2149,10 +2149,10 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
    android.view.View[] f={null};
-   s.onActivity((MainActivity a)->{f[0]=findShownText(a.getWindow().getDecorView(),"لسه مفيش مشاريع");});
+   onMain(()->{MainActivity a=current(MainActivity.class);f[0]=findShownText(a.getWindow().getDecorView(),"لسه مفيش مشاريع");});
    shot("ui_home_empty.png");
    final String[] dbg={""};
-   s.onActivity((MainActivity a)->{try{java.lang.reflect.Field pf=MainActivity.class.getDeclaredField("projectList");pf.setAccessible(true);android.widget.LinearLayout pl=(android.widget.LinearLayout)pf.get(a);dbg[0]="children="+pl.getChildCount()+" size="+pl.getWidth()+"x"+pl.getHeight()+" shown="+pl.isShown();if(pl.getChildCount()>0){android.view.View c=pl.getChildAt(0);dbg[0]+=" c0="+c.getClass().getSimpleName()+" "+c.getWidth()+"x"+c.getHeight()+" vis="+c.getVisibility()+" txt="+(c instanceof android.widget.TextView?((android.widget.TextView)c).getText():"");}}catch(Exception e){dbg[0]="refl "+e;}});
+   onMain(()->{MainActivity a=current(MainActivity.class);try{java.lang.reflect.Field pf=MainActivity.class.getDeclaredField("projectList");pf.setAccessible(true);android.widget.LinearLayout pl=(android.widget.LinearLayout)pf.get(a);dbg[0]="children="+pl.getChildCount()+" size="+pl.getWidth()+"x"+pl.getHeight()+" shown="+pl.isShown();if(pl.getChildCount()>0){android.view.View c=pl.getChildAt(0);dbg[0]+=" c0="+c.getClass().getSimpleName()+" "+c.getWidth()+"x"+c.getHeight()+" vis="+c.getVisibility()+" txt="+(c instanceof android.widget.TextView?((android.widget.TextView)c).getText():"");}}catch(Exception e){dbg[0]="refl "+e;}});
    Assert.assertNotNull("empty-state hint not visible: "+dbg[0],f[0]);
   }
  }
@@ -2168,7 +2168,7 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2500);
    android.view.View[] f={null};
-   s.onActivity((MainActivity a)->{f[0]=findTag(a.getWindow().getDecorView(),"project-card");});
+   onMain(()->{MainActivity a=current(MainActivity.class);f[0]=findTag(a.getWindow().getDecorView(),"project-card");});
    shot("ui_home_cold_start.png");
    Assert.assertNotNull("saved project not shown on cold start",f[0]);
   }
@@ -2190,13 +2190,13 @@ public class EditorDeviceTest {
   try(java.io.OutputStream o=ctx.getContentResolver().openOutputStream(mu);java.io.InputStream is=new java.io.FileInputStream(in)){byte[] buf=new byte[65536];int n;while((n=is.read(buf))>0)o.write(buf,0,n);}
   try(ActivityScenario<GalleryActivity> s=ActivityScenario.launchActivityForResult(GalleryActivity.class)){
    android.view.View[] f={null};
-   for(int i=0;i<30&&f[0]==null;i++){Thread.sleep(500);s.onActivity((GalleryActivity a)->{f[0]=findTag(a.getWindow().getDecorView(),"gallery-item");});}
+   for(int i=0;i<30&&f[0]==null;i++){Thread.sleep(500);onMain(()->{GalleryActivity a=current(GalleryActivity.class);f[0]=findTag(a.getWindow().getDecorView(),"gallery-item");});}
    Assert.assertNotNull("gallery shows no video cell",f[0]);
    Thread.sleep(2500);
    shot("ui_gallery.png");
-   s.onActivity((GalleryActivity a)->{findTag(a.getWindow().getDecorView(),"gallery-item").performClick();});
+   onMain(()->{GalleryActivity a=current(GalleryActivity.class);findTag(a.getWindow().getDecorView(),"gallery-item").performClick();});
    Thread.sleep(400);
-   s.onActivity((GalleryActivity a)->{android.view.View n=findTag(a.getWindow().getDecorView(),"gallery-next");Assert.assertNotNull("confirm button",n);n.performClick();});
+   onMain(()->{GalleryActivity a=current(GalleryActivity.class);android.view.View n=findTag(a.getWindow().getDecorView(),"gallery-next");Assert.assertNotNull("confirm button",n);n.performClick();});
    Thread.sleep(800);
    android.app.Instrumentation.ActivityResult r=s.getResult();
    Assert.assertEquals(Activity.RESULT_OK,r.getResultCode());
@@ -2233,7 +2233,7 @@ public class EditorDeviceTest {
     long firstCells=-1,allThumbs=-1;int[] cnt={0,0};
     for(int i=0;i<120&&allThumbs<0;i++){
      Thread.sleep(250);
-     s.onActivity((GalleryActivity a)->{java.util.ArrayList<android.view.View> cells=new java.util.ArrayList<>();collectTagged(a.getWindow().getDecorView(),"gallery-item",cells);cnt[0]=cells.size();int th=0;for(android.view.View c:cells){android.view.ViewGroup g=(android.view.ViewGroup)c;android.widget.ImageView iv=(android.widget.ImageView)g.getChildAt(0);if(iv.getDrawable()!=null)th++;}cnt[1]=th;});
+     onMain(()->{GalleryActivity a=current(GalleryActivity.class);java.util.ArrayList<android.view.View> cells=new java.util.ArrayList<>();collectTagged(a.getWindow().getDecorView(),"gallery-item",cells);cnt[0]=cells.size();int th=0;for(android.view.View c:cells){android.view.ViewGroup g=(android.view.ViewGroup)c;android.widget.ImageView iv=(android.widget.ImageView)g.getChildAt(0);if(iv.getDrawable()!=null)th++;}cnt[1]=th;});
      if(firstCells<0&&cnt[0]>0)firstCells=System.currentTimeMillis()-t0;
      if(cnt[0]>=300&&cnt[1]>=300)allThumbs=System.currentTimeMillis()-t0;
     }
@@ -2274,12 +2274,12 @@ public class EditorDeviceTest {
    Uri secondCellFile=null;
    try(ActivityScenario<GalleryActivity> s=ActivityScenario.launchActivityForResult(GalleryActivity.class)){
     final java.util.ArrayList<android.view.View> cells=new java.util.ArrayList<>();
-    for(int i=0;i<30&&cells.size()<2;i++){Thread.sleep(500);cells.clear();s.onActivity((GalleryActivity x)->collectTagged(x.getWindow().getDecorView(),"gallery-item",cells));}
+    for(int i=0;i<30&&cells.size()<2;i++){Thread.sleep(500);cells.clear();onMain(()->{GalleryActivity x=current(GalleryActivity.class);collectTagged(x.getWindow().getDecorView(),"gallery-item",cells);});}
     Assert.assertTrue("need two cells, got "+cells.size(),cells.size()>=2);
     Thread.sleep(2500);
-    s.onActivity((GalleryActivity x)->{cells.get(1).performClick();});
+    onMain(()->{GalleryActivity x=current(GalleryActivity.class);cells.get(1).performClick();});
     Thread.sleep(500);
-    s.onActivity((GalleryActivity x)->{findTag(x.getWindow().getDecorView(),"gallery-next").performClick();});
+    onMain(()->{GalleryActivity x=current(GalleryActivity.class);findTag(x.getWindow().getDecorView(),"gallery-next").performClick();});
     Thread.sleep(800);
     android.app.Instrumentation.ActivityResult r=s.getResult();
     Assert.assertEquals(Activity.RESULT_OK,r.getResultCode());
@@ -2290,18 +2290,18 @@ public class EditorDeviceTest {
    }
    try(ActivityScenario<GalleryActivity> s=ActivityScenario.launchActivityForResult(GalleryActivity.class)){
     final java.util.ArrayList<android.view.View> cells=new java.util.ArrayList<>();
-    for(int i=0;i<30&&cells.size()<2;i++){Thread.sleep(500);cells.clear();s.onActivity((GalleryActivity x)->collectTagged(x.getWindow().getDecorView(),"gallery-item",cells));}
+    for(int i=0;i<30&&cells.size()<2;i++){Thread.sleep(500);cells.clear();onMain(()->{GalleryActivity x=current(GalleryActivity.class);collectTagged(x.getWindow().getDecorView(),"gallery-item",cells);});}
     Assert.assertTrue("need two cells, got "+cells.size(),cells.size()>=2);
     Thread.sleep(2500);
-    s.onActivity((GalleryActivity x)->{cells.get(1).performClick();});
+    onMain(()->{GalleryActivity x=current(GalleryActivity.class);cells.get(1).performClick();});
     Thread.sleep(300);
-    s.onActivity((GalleryActivity x)->{cells.get(0).performClick();});
+    onMain(()->{GalleryActivity x=current(GalleryActivity.class);cells.get(0).performClick();});
     Thread.sleep(500);
     final String[] label={""};
-    s.onActivity((GalleryActivity x)->{android.widget.TextView n=(android.widget.TextView)findTag(x.getWindow().getDecorView(),"gallery-next");label[0]=n.getText().toString();});
+    onMain(()->{GalleryActivity x=current(GalleryActivity.class);android.widget.TextView n=(android.widget.TextView)findTag(x.getWindow().getDecorView(),"gallery-next");label[0]=n.getText().toString();});
     shot("ui_gallery_multi.png");
     Assert.assertTrue("confirm button should say two were picked, said "+label[0],label[0].contains("2"));
-    s.onActivity((GalleryActivity x)->{findTag(x.getWindow().getDecorView(),"gallery-next").performClick();});
+    onMain(()->{GalleryActivity x=current(GalleryActivity.class);findTag(x.getWindow().getDecorView(),"gallery-next").performClick();});
     Thread.sleep(800);
     android.app.Instrumentation.ActivityResult r=s.getResult();
     Assert.assertEquals(Activity.RESULT_OK,r.getResultCode());
@@ -2322,11 +2322,11 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
    final long[] total={0};final long[] first={0};
-   s.onActivity((MainActivity x)->{total[0]=x.projectMs();first[0]=x.totalDurationMs();});
+   onMain(()->{MainActivity x=current(MainActivity.class);total[0]=x.projectMs();first[0]=x.totalDurationMs();});
    Assert.assertEquals("project length = the three clips\u2019 own lengths",durationOf(a)+durationOf(b)+durationOf(c),total[0],1500);
    Assert.assertEquals("the editor opens on the first clip, not on a joined file",durationOf(a),first[0],700);
    openClipsTool(s);
-   s.onActivity((MainActivity x)->{Assert.assertNotNull("clips panel summary",findShownText(x.getWindow().getDecorView(),"مدة المشروع"));});
+   onMain(()->{MainActivity x=current(MainActivity.class);Assert.assertNotNull("clips panel summary",findShownText(x.getWindow().getDecorView(),"مدة المشروع"));});
    shot("ui_clips_panel.png");
   }
  }
@@ -2340,10 +2340,10 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
    openClipsTool(s);
-   s.onActivity((MainActivity x)->{android.view.View d=findDesc(x.getWindow().getDecorView(),"حذف المقطع 2");Assert.assertNotNull("delete button for clip 2",d);d.performClick();});
+   onMain(()->{MainActivity x=current(MainActivity.class);android.view.View d=findDesc(x.getWindow().getDecorView(),"حذف المقطع 2");Assert.assertNotNull("delete button for clip 2",d);d.performClick();});
    Thread.sleep(2000);
    final int[] n={0};final long[] total={0};
-   s.onActivity((MainActivity x)->{n[0]=x.clipCount();total[0]=x.projectMs();});
+   onMain(()->{MainActivity x=current(MainActivity.class);n[0]=x.clipCount();total[0]=x.projectMs();});
    Assert.assertEquals("one clip should be gone",2,n[0]);
    Assert.assertEquals("remaining length = the two clips that were kept",durationOf(a)+durationOf(c),total[0],1200);
    shot("ui_clips_deleted.png");
@@ -2361,7 +2361,7 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
    openClipsTool(s);
-   s.onActivity((MainActivity x)->{android.view.View u=findDesc(x.getWindow().getDecorView(),"تقديم المقطع 2");Assert.assertNotNull("move clip 2 up",u);u.performClick();});
+   onMain(()->{MainActivity x=current(MainActivity.class);android.view.View u=findDesc(x.getWindow().getDecorView(),"تقديم المقطع 2");Assert.assertNotNull("move clip 2 up",u);u.performClick();});
    Thread.sleep(1500);
    shot("ui_clips_reordered.png");
    saveExport(s,out);
@@ -2405,7 +2405,7 @@ public class EditorDeviceTest {
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
-   s.onActivity((MainActivity x)->{x.setClipVolume(0);Assert.assertEquals("clip volume must be mute",0,x.clipVolumeOf(0));});
+   onMain(()->{MainActivity x=current(MainActivity.class);x.setClipVolume(0);Assert.assertEquals("clip volume must be mute",0,x.clipVolumeOf(0));});
    Thread.sleep(500);
    shot("ui_clip_volume_mute.png");
    saveExport(s,out);
@@ -2421,7 +2421,7 @@ public class EditorDeviceTest {
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
-   s.onActivity((MainActivity x)->{x.setClipVolume(1);Assert.assertEquals("clip volume must be half",1,x.clipVolumeOf(0));});
+   onMain(()->{MainActivity x=current(MainActivity.class);x.setClipVolume(1);Assert.assertEquals("clip volume must be half",1,x.clipVolumeOf(0));});
    Thread.sleep(500);
    saveExport(s,out);
    Assert.assertTrue("half volume must keep the audio track",hasAudio(out));
@@ -2436,7 +2436,7 @@ public class EditorDeviceTest {
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
-   s.onActivity((MainActivity x)->{x.openClipForTest(0);x.setClipVolume(0);Assert.assertEquals(0,x.clipVolumeOf(0));Assert.assertEquals("the other clip keeps its own volume",2,x.clipVolumeOf(1));});
+   onMain(()->{MainActivity x=current(MainActivity.class);x.openClipForTest(0);x.setClipVolume(0);Assert.assertEquals(0,x.clipVolumeOf(0));Assert.assertEquals("the other clip keeps its own volume",2,x.clipVolumeOf(1));});
    Thread.sleep(800);
    saveExport(s,out);
    Assert.assertTrue("the second clip's sound must survive muting the first one",hasAudio(out));
@@ -2451,9 +2451,9 @@ public class EditorDeviceTest {
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
-   s.onActivity((MainActivity x)->{x.openClipForTest(1);});
+   onMain(()->{MainActivity x=current(MainActivity.class);x.openClipForTest(1);});
    Thread.sleep(1500);
-   s.onActivity((MainActivity x)->{try{
+   onMain(()->{MainActivity x=current(MainActivity.class);try{
     java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(x);
     long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
     java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
@@ -2473,7 +2473,7 @@ public class EditorDeviceTest {
    // A second export of the same project with the cues cleared: comparing 4.2 s with 5.0 s of one file
    // compares two different pictures, so the difference cannot be pinned on the caption.
    final File plain=new File(app.getCacheDir(),"secondclip_nocaption.mp4");plain.delete();
-   s.onActivity((MainActivity x)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(x)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+   onMain(()->{MainActivity x=current(MainActivity.class);try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(x)).clear();}catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(400);
    saveExport(s,plain);
    MediaMetadataRetriever r2=new MediaMetadataRetriever();r2.setDataSource(plain.getAbsolutePath());
@@ -2495,12 +2495,12 @@ public class EditorDeviceTest {
   final File in=stage("red_blue.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{try{
+   onMain(()->{MainActivity a=current(MainActivity.class);try{
     java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
     java.util.List<CaptionOverlay.Cue> l=new java.util.ArrayList<>();l.add(new CaptionOverlay.Cue(2000,3000,"اختبار الكابشن"));cf.set(a,l);
     java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(a);
@@ -2511,10 +2511,10 @@ public class EditorDeviceTest {
     java.lang.reflect.Field sf=MainActivity.class.getDeclaredField("speedSpin");sf.setAccessible(true);((android.widget.Spinner)sf.get(a)).setSelection(3);
    }catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(2500);
    final String[] st={"",""};
-   s.onActivity((MainActivity a)->{st[0]=a.statusText();st[1]=a.lastExportError;});
+   onMain(()->{MainActivity a=current(MainActivity.class);st[0]=a.statusText();st[1]=a.lastExportError;});
    Assert.assertTrue("expected a clear frame-rate message, got: "+st[0]+" | "+st[1],st[0].contains("فريم في التانية"));
    Assert.assertTrue("no export should have started: "+st[1],st[1]==null||st[1].isEmpty());
   }
@@ -2522,12 +2522,12 @@ public class EditorDeviceTest {
 
  private void pickClips(ActivityScenario<MainActivity> s,final java.util.ArrayList<Uri> uris) throws Exception {
   Thread.sleep(1500);
-  s.onActivity((MainActivity x)->{android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});
+  onMain(()->{MainActivity x=current(MainActivity.class);android.content.Intent i=new android.content.Intent().setData(uris.get(0)).putParcelableArrayListExtra(GalleryActivity.EXTRA_URIS,uris);x.onActivityResult(10,Activity.RESULT_OK,i);});
   long deadline=System.currentTimeMillis()+180000;
   final int[] n={0};final String[] st={""};
   while(System.currentTimeMillis()<deadline&&n[0]<uris.size()){
    Thread.sleep(700);
-   s.onActivity((MainActivity x)->{n[0]=x.clipCount();st[0]=x.statusText();});
+   onMain(()->{MainActivity x=current(MainActivity.class);n[0]=x.clipCount();st[0]=x.statusText();});
    if(st[0].contains("فشل")||st[0].contains("مش مقروء"))break;
   }
   Assert.assertEquals("picked videos should open as separate clips (status: "+st[0]+")",uris.size(),n[0]);
@@ -2548,13 +2548,13 @@ public class EditorDeviceTest {
   Assert.assertTrue("asked for the frame at "+ms+" ms but "+f.getName()+" is only "+dur+" ms long",ms>=0&&ms<=dur);
   android.graphics.Bitmap b=r.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST);r.release();return b;}
  private void saveExport(ActivityScenario<MainActivity> s,File out) throws Exception {
-  s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull("export button",b);b.performClick();});
+  onMain(()->{MainActivity x=current(MainActivity.class);android.view.View b=findText(x.getWindow().getDecorView(),"تصدير");Assert.assertNotNull("export button",b);b.performClick();});
   Thread.sleep(800);
-  s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull("export confirm button",b);b.performClick();});
+  onMain(()->{MainActivity x=current(MainActivity.class);android.view.View b=findText(x.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull("export confirm button",b);b.performClick();});
   boolean ready=false;final String[] why={"",""};
-  for(int i=0;i<900&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity x)->{android.view.View b=findText(x.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;why[0]=x.statusText();why[1]=x.lastExportError;});ready=v[0];}
+  for(int i=0;i<900&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity x=current(MainActivity.class);android.view.View b=findText(x.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;why[0]=x.statusText();why[1]=x.lastExportError;});ready=v[0];}
   Assert.assertTrue("export did not finish (status: "+why[0]+" | error: "+why[1]+")",ready);
-  s.onActivity((MainActivity x)->{x.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+  onMain(()->{MainActivity x=current(MainActivity.class);x.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
   long deadline=System.currentTimeMillis()+30000;
   while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
   Thread.sleep(1200);
@@ -2580,12 +2580,12 @@ public class EditorDeviceTest {
   final File out=new File(app.getCacheDir(),"fast_captioned30.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{try{
+   onMain(()->{MainActivity a=current(MainActivity.class);try{
     java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(a);
     long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
     java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
@@ -2597,7 +2597,7 @@ public class EditorDeviceTest {
    }catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(600);
    final long[] rng={0};
-   s.onActivity((MainActivity a)->{rng[0]=a.bar.endMs()-a.bar.startMs();});
+   onMain(()->{MainActivity a=current(MainActivity.class);rng[0]=a.bar.endMs()-a.bar.startMs();});
    saveExport(s,out);
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long d2=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
@@ -2605,7 +2605,7 @@ public class EditorDeviceTest {
    MediaMetadataRetriever r2=new MediaMetadataRetriever();r2.setDataSource(out.getAbsolutePath());
    // Same project exported again with no captions: the frames must differ where the cue sits.
    final File plain=new File(app.getCacheDir(),"fast_nocaption30.mp4");plain.delete();
-   s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+   onMain(()->{MainActivity a=current(MainActivity.class);try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(500);
    saveExport(s,plain);
    // 750 ms, not 750000: frameAt takes milliseconds, and 750000 asked for the frame at 750 seconds, which
@@ -2655,12 +2655,12 @@ public class EditorDeviceTest {
    final File plain=new File(app.getCacheDir(),"scaled_plain_"+pos+".mp4");plain.delete();
    try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
     Thread.sleep(1500);
-    s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
     final android.view.View[] exp={null};
-    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
     Assert.assertNotNull("editor did not open at "+speed+"x",exp[0]);
     Thread.sleep(2500);
-    s.onActivity((MainActivity a)->{try{
+    onMain(()->{MainActivity a=current(MainActivity.class);try{
      java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(a);
      long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
      java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
@@ -2675,7 +2675,7 @@ public class EditorDeviceTest {
     // The cue is 1000-2000 ms of the project; the file runs at [speed], so it belongs here:
     long cueFrom=Math.round(1000/speed), cueTo=Math.round(2000/speed), mid=(cueFrom+cueTo)/2;
     long before=Math.max(0,Math.round(500/speed));
-    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+    onMain(()->{MainActivity a=current(MainActivity.class);try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
     Thread.sleep(500);
     saveExport(s,plain);
     android.graphics.Bitmap cueFrame=frameAtMillis(out,mid),plainCue=frameAtMillis(plain,mid);
@@ -2704,27 +2704,27 @@ public class EditorDeviceTest {
   final File plain=new File(app.getCacheDir(),"speech_plain.mp4");plain.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    // The model comes through the app's own download button: 77 MB cannot live in the repo, and this is the
    // path a person takes, size and hash check included.
    if(!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app))){
-    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
     long dl=System.currentTimeMillis()+600000;
     while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)))Thread.sleep(2000);
    }
    Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)));
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"1) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"1) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
    // the recogniser runs on the phone: wait for cues to appear rather than for a fixed number of seconds
    java.util.List<String> texts=new java.util.ArrayList<>();
    long deadline=System.currentTimeMillis()+300000;
    while(System.currentTimeMillis()<deadline){
     Thread.sleep(2000);
     final java.util.List<String>[] got=new java.util.List[]{null};
-    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);java.util.List<CaptionOverlay.Cue> l=(java.util.List<CaptionOverlay.Cue>)cf.get(a);if(!l.isEmpty()){java.util.List<String> t=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:l)t.add(c.startMs+"-"+c.endMs+"|"+c.text);got[0]=t;}}catch(Exception e){throw new RuntimeException(e);}});
+    onMain(()->{MainActivity a=current(MainActivity.class);try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);java.util.List<CaptionOverlay.Cue> l=(java.util.List<CaptionOverlay.Cue>)cf.get(a);if(!l.isEmpty()){java.util.List<String> t=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:l)t.add(c.startMs+"-"+c.endMs+"|"+c.text);got[0]=t;}}catch(Exception e){throw new RuntimeException(e);}});
     if(got[0]!=null){texts=got[0];break;}
    }
    for(String t:texts)android.util.Log.i("MOOCUTMEASURE","speech cue "+t);
@@ -2732,7 +2732,7 @@ public class EditorDeviceTest {
    int words=0;for(String t:texts)words+=t.split("\\|")[1].trim().split("\\s+").length;
    android.util.Log.i("MOOCUTMEASURE","speech caption: cues="+texts.size()+" words="+words);
    saveExport(s,out);
-   s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+   onMain(()->{MainActivity a=current(MainActivity.class);try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(a)).clear();}catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(400);
    saveExport(s,plain);
    // the first cue's own middle: the words must be burnt in there, and nowhere outside the band
@@ -2761,21 +2761,21 @@ public class EditorDeviceTest {
    // The model comes through the app's own download button: 77 MB cannot live in the repo, and this is the
    // path a person takes, hash and size check included.
    if(!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app))){
-    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
     long dl=System.currentTimeMillis()+600000;
     while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)))Thread.sleep(2000);
    }
    Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)));
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(known));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(known));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"1) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"1) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
    long deadline=System.currentTimeMillis()+300000;
    while(System.currentTimeMillis()<deadline&&got[0]==null){
     Thread.sleep(2000);
-    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);java.util.List<CaptionOverlay.Cue> l=(java.util.List<CaptionOverlay.Cue>)cf.get(a);if(!l.isEmpty()){java.util.List<String> t=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:l)t.add(c.startMs+"-"+c.endMs+"|"+c.text);got[0]=t;}}catch(Exception e){throw new RuntimeException(e);}});
+    onMain(()->{MainActivity a=current(MainActivity.class);try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);java.util.List<CaptionOverlay.Cue> l=(java.util.List<CaptionOverlay.Cue>)cf.get(a);if(!l.isEmpty()){java.util.List<String> t=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:l)t.add(c.startMs+"-"+c.endMs+"|"+c.text);got[0]=t;}}catch(Exception e){throw new RuntimeException(e);}});
    }
   }
   Assert.assertNotNull("the recogniser produced no cue from the known sentence",got[0]);
@@ -2812,21 +2812,21 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    if(!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app))){
-    s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تحميل ملف الكابشن — محتاج إنترنت مرة واحدة");Assert.assertNotNull("model download button",b);b.performClick();});
     long dl=System.currentTimeMillis()+600000;
     while(System.currentTimeMillis()<dl&&!ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)))Thread.sleep(2000);
    }
    Assert.assertTrue("the model never became ready on the device",ModelStore.ready(app.getFilesDir(),ModelStore.chosen(app)));
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(known));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(known));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"1) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"1) ولّد الكابشن تلقائي");Assert.assertNotNull("caption button",b);b.performClick();});
    long deadline=System.currentTimeMillis()+420000;
    while(System.currentTimeMillis()<deadline&&got[0]==null){
     Thread.sleep(2000);
-    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);java.util.List<CaptionOverlay.Cue> l=(java.util.List<CaptionOverlay.Cue>)cf.get(a);if(!l.isEmpty()){java.util.List<String> t=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:l)t.add(c.startMs+"-"+c.endMs+"|"+c.text);got[0]=t;}}catch(Exception e){throw new RuntimeException(e);}});
+    onMain(()->{MainActivity a=current(MainActivity.class);try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);java.util.List<CaptionOverlay.Cue> l=(java.util.List<CaptionOverlay.Cue>)cf.get(a);if(!l.isEmpty()){java.util.List<String> t=new java.util.ArrayList<>();for(CaptionOverlay.Cue c:l)t.add(c.startMs+"-"+c.endMs+"|"+c.text);got[0]=t;}}catch(Exception e){throw new RuntimeException(e);}});
    }
   }
   Assert.assertNotNull("the recogniser produced no cue from the recitation",got[0]);
@@ -2856,15 +2856,15 @@ public class EditorDeviceTest {
   final File out=new File(app.getCacheDir(),"maskpreview.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
-   s.onActivity((MainActivity a)->a.setMaskShapeForTest(1));
-   s.onActivity((MainActivity a)->a.showStillForTest(1000));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setMaskShapeForTest(1);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.showStillForTest(1000);});
    Thread.sleep(1500);
-   final Bitmap[] shot={null};s.onActivity((MainActivity a)->{shot[0]=a.previewBitmapForTest();});
+   final Bitmap[] shot={null};onMain(()->{MainActivity a=current(MainActivity.class);shot[0]=a.previewBitmapForTest();});
    Assert.assertNotNull("the preview has no still frame",shot[0]);
    final Bitmap previewBmp=shot[0].copy(Bitmap.Config.ARGB_8888,false);
    final int pw=previewBmp.getWidth(),ph=previewBmp.getHeight();
@@ -2891,16 +2891,16 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    // 9:16, no turn, crop: the still must be portrait whatever shape the source is.
-   s.onActivity((MainActivity a)->a.setFrameShapeForTest(1,0,0));
-   s.onActivity((MainActivity a)->a.showStillForTest(1000));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setFrameShapeForTest(1,0,0);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.showStillForTest(1000);});
    Thread.sleep(1500);
-   final Bitmap[] shot={null};s.onActivity((MainActivity a)->{shot[0]=a.previewBitmapForTest();});
+   final Bitmap[] shot={null};onMain(()->{MainActivity a=current(MainActivity.class);shot[0]=a.previewBitmapForTest();});
    Assert.assertNotNull("the preview has no still frame",shot[0]);
    int pw=shot[0].getWidth(),ph=shot[0].getHeight();
    saveFrame(shot[0],"preview_9x16");
@@ -2910,10 +2910,10 @@ public class EditorDeviceTest {
    Assert.assertTrue("the preview aspect is "+aspect+", not 9:16",Math.abs(aspect-9.0/16.0)<=0.03);
    shot[0].recycle();
    // a quarter turn with the aspect left alone: the still must be portrait too, because the file is.
-   s.onActivity((MainActivity a)->a.setFrameShapeForTest(0,1,0));
-   s.onActivity((MainActivity a)->a.showStillForTest(1000));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.setFrameShapeForTest(0,1,0);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.showStillForTest(1000);});
    Thread.sleep(1500);
-   final Bitmap[] turned={null};s.onActivity((MainActivity a)->{turned[0]=a.previewBitmapForTest();});
+   final Bitmap[] turned={null};onMain(()->{MainActivity a=current(MainActivity.class);turned[0]=a.previewBitmapForTest();});
    Assert.assertNotNull("the preview has no still frame after the turn",turned[0]);
    saveFrame(turned[0],"preview_turned90");
    int tw=turned[0].getWidth(),th=turned[0].getHeight();
@@ -2939,17 +2939,17 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    final String[] b={""};
-   s.onActivity((MainActivity a)->{b[0]=a.bar.bubbleText();});
+   onMain(()->{MainActivity a=current(MainActivity.class);b[0]=a.bar.bubbleText();});
    Assert.assertEquals("playhead bubble at the start","0:00",b[0]);
-   s.onActivity((MainActivity a)->{a.bar.setPlayhead(2500);});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.bar.setPlayhead(2500);});
    Thread.sleep(400);
-   s.onActivity((MainActivity a)->{b[0]=a.bar.bubbleText();});
+   onMain(()->{MainActivity a=current(MainActivity.class);b[0]=a.bar.bubbleText();});
    Assert.assertEquals("playhead bubble after moving","0:02",b[0]);
    shot("ui_timeline_bubble.png");
   }
@@ -2961,23 +2961,23 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"faded.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"تأثيرات");Assert.assertNotNull("effects tool",t);t.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View t=findDesc(a.getWindow().getDecorView(),"تأثيرات");Assert.assertNotNull("effects tool",t);t.performClick();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"بين الأجزاء + البداية والنهاية");Assert.assertNotNull("fade chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findText(a.getWindow().getDecorView(),"بين الأجزاء + البداية والنهاية");Assert.assertNotNull("fade chip",c);c.performClick();});
    Thread.sleep(400);
    shot("ui_fade.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<exportWaitTicks(s);i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -3027,26 +3027,26 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"cutout.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    openTool(s,"خلفية");
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View sw=findSwitch(a.getWindow().getDecorView(),"شيل الشخص");Assert.assertNotNull("person switch",sw);sw.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sw=findSwitch(a.getWindow().getDecorView(),"شيل الشخص");Assert.assertNotNull("person switch",sw);sw.performClick();});
    Thread.sleep(400);
    final boolean[] on={false};
-   s.onActivity((MainActivity a)->{android.view.View sw=findSwitch(a.getWindow().getDecorView(),"شيل الشخص");on[0]=sw instanceof android.widget.CompoundButton&&((android.widget.CompoundButton)sw).isChecked();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sw=findSwitch(a.getWindow().getDecorView(),"شيل الشخص");on[0]=sw instanceof android.widget.CompoundButton&&((android.widget.CompoundButton)sw).isChecked();});
    Assert.assertTrue("person cutout switch did not turn on",on[0]);
    shot("ui_cutout.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<240&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -3060,7 +3060,7 @@ public class EditorDeviceTest {
    int cr=(corner>>16)&255,cg=(corner>>8)&255,cb=corner&255;
    int fr=(face>>16)&255,fg=(face>>8)&255,fb=face&255;
    final String[] why={""};
-   s.onActivity((MainActivity a)->{why[0]=a.status==null?"":a.status.getText().toString();});
+   onMain(()->{MainActivity a=current(MainActivity.class);why[0]=a.status==null?"":a.status.getText().toString();});
    Assert.assertTrue("background corner was not cut out: "+cr+","+cg+","+cb+" | app said: "+why[0],cr<50&&cg<50&&cb<50);
    Assert.assertTrue("the person was cut out too: face "+fr+","+fg+","+fb,fr+fg+fb>120);
   }
@@ -3072,26 +3072,26 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"nobg.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    openTool(s,"خلفية");
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View sw=findText(a.getWindow().getDecorView(),"شيل لون الخلفية");Assert.assertNotNull("background switch",sw);sw.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sw=findText(a.getWindow().getDecorView(),"شيل لون الخلفية");Assert.assertNotNull("background switch",sw);sw.performClick();});
    Thread.sleep(400);
    final boolean[] on={false};
-   s.onActivity((MainActivity a)->{android.view.View sw=findText(a.getWindow().getDecorView(),"شيل لون الخلفية");on[0]=sw instanceof android.widget.CompoundButton&&((android.widget.CompoundButton)sw).isChecked();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sw=findText(a.getWindow().getDecorView(),"شيل لون الخلفية");on[0]=sw instanceof android.widget.CompoundButton&&((android.widget.CompoundButton)sw).isChecked();});
    Assert.assertTrue("background removal switch did not turn on",on[0]);
    shot("ui_bg_removal.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -3116,23 +3116,23 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"fast.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    openTool(s,"سرعة");
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findText(a.getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(500);
    shot("ui_speed.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -3151,7 +3151,7 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
    final MainActivity[] act={null};
-   s.onActivity(a->act[0]=a);
+   onMain(()->{MainActivity a=current(MainActivity.class);act[0]=a;});
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{act[0].onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{exp[0]=findText(act[0].getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
@@ -3218,23 +3218,23 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"silent.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
-   s.onActivity((MainActivity a)->{android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View t=findDesc(a.getWindow().getDecorView(),"صوت");Assert.assertNotNull("audio tool",t);t.performClick();});
    Thread.sleep(500);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"كتم");Assert.assertNotNull("mute chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findText(a.getWindow().getDecorView(),"كتم");Assert.assertNotNull("mute chip",c);c.performClick();});
    Thread.sleep(500);
    shot("ui_mute.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull(b);b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<160&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -3251,14 +3251,14 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"split.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    // drag the playhead leftwards on the timeline (the axis is centred on the playhead, so a left drag moves forward in time)
    final int[] geo=new int[4];
-   s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t0=android.os.SystemClock.uptimeMillis();
@@ -3271,26 +3271,26 @@ public class EditorDeviceTest {
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
    Thread.sleep(700);
    final long[] head={-1};
-   s.onActivity((MainActivity a)->{head[0]=a.lastHeadMs;});
+   onMain(()->{MainActivity a=current(MainActivity.class);head[0]=a.lastHeadMs;});
    Assert.assertTrue("playhead did not move off the start ("+head[0]+")",head[0]>300&&head[0]<3600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",b);b.performClick();});
    Thread.sleep(700);
    final int[] nsplit={-1};
-   s.onActivity((MainActivity a)->{nsplit[0]=a.splits.size();});
+   onMain(()->{MainActivity a=current(MainActivity.class);nsplit[0]=a.splits.size();});
    Assert.assertEquals("split button did not create a split",1,nsplit[0]);
-   s.onActivity((MainActivity a)->{android.view.View b=findButton(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findButton(a.getWindow().getDecorView(),"احذف الجزء ده");Assert.assertNotNull("delete button",b);b.performClick();});
    Thread.sleep(700);
    shot("ui_split_delete.png");
    final long[] removed={-1};
-   s.onActivity((MainActivity a)->{Assert.assertEquals("no part was deleted",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];});
+   onMain(()->{MainActivity a=current(MainActivity.class);Assert.assertEquals("no part was deleted",1,a.holes.size());long[] h=a.holes.get(0);removed[0]=h[1]-h[0];});
    Assert.assertTrue("deleted part is empty",removed[0]>300);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -3298,7 +3298,7 @@ public class EditorDeviceTest {
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    long d=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));r.release();
    final long[] rng={0};
-   s.onActivity((MainActivity a)->{rng[0]=a.bar.endMs()-a.bar.startMs();});
+   onMain(()->{MainActivity a=current(MainActivity.class);rng[0]=a.bar.endMs()-a.bar.startMs();});
    long expected=rng[0]-removed[0];
    Assert.assertEquals("exported length: trim range "+rng[0]+"ms minus deleted "+removed[0]+"ms",expected,d,700);
    {android.media.MediaExtractor ex=new android.media.MediaExtractor();ex.setDataSource(out.getAbsolutePath());long av=-1,vv=-1;for(int t=0;t<ex.getTrackCount();t++){android.media.MediaFormat f=ex.getTrackFormat(t);String m=f.getString(android.media.MediaFormat.KEY_MIME);if(m.startsWith("audio/")&&f.containsKey(android.media.MediaFormat.KEY_DURATION))av=f.getLong(android.media.MediaFormat.KEY_DURATION)/1000;if(m.startsWith("video/")&&f.containsKey(android.media.MediaFormat.KEY_DURATION))vv=f.getLong(android.media.MediaFormat.KEY_DURATION)/1000;}ex.release();
@@ -3320,26 +3320,26 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"faded.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    openTool(s,"شفافية");
    Thread.sleep(900);
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     android.view.View bar=shownSeekBar(a.getWindow().getDecorView());
     Assert.assertNotNull("opacity slider",bar);
     ((android.widget.SeekBar)bar).setProgress(50);
    });
    Thread.sleep(900);shot("ui_opacity.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -3356,12 +3356,12 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"trimmed.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     android.view.View lbl=findText(a.getWindow().getDecorView(),"البداية بالثواني");
     Assert.assertNotNull("start field label",lbl);
     android.view.ViewGroup col=(android.view.ViewGroup)lbl.getParent();
@@ -3372,13 +3372,13 @@ public class EditorDeviceTest {
     android.widget.EditText e2=(android.widget.EditText)col2.getChildAt(1);e2.setText("3");
    });
    Thread.sleep(900);shot("ui_trim_fields.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
    Thread.sleep(600);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1200);
@@ -3403,19 +3403,19 @@ public class EditorDeviceTest {
   final File out=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),"filtered.mp4");out.delete();
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    openTool(s,"فلاتر");
    Thread.sleep(900);
-   s.onActivity((MainActivity a)->{android.view.View c=findText(a.getWindow().getDecorView(),"أبيض وأسود");Assert.assertNotNull("black-and-white chip",c);c.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View c=findText(a.getWindow().getDecorView(),"أبيض وأسود");Assert.assertNotNull("black-and-white chip",c);c.performClick();});
    Thread.sleep(900);
    shot("ui_filter_mono.png");
    // the still frame in the preview must grey out too, not just the exported file
    final float[] prev={-1f};
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     android.view.View decor=a.getWindow().getDecorView();
     android.view.View frame=a.videoFrame;
     android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(decor.getWidth(),decor.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
@@ -3426,13 +3426,13 @@ public class EditorDeviceTest {
     prev[0]=n==0?-1f:(float)sum/n;
    });
    Assert.assertTrue("preview still colourful after picking black-and-white ("+prev[0]+")",prev[0]>=0f&&prev[0]<20f);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull("export tab",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");Assert.assertNotNull("export tab",b);b.performClick();});
    Thread.sleep(700);
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");Assert.assertNotNull(b);b.performClick();});
    boolean ready=false;
-   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
+   for(int i=0;i<140&&!ready;i++){Thread.sleep(500);final boolean[] v={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");v[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});ready=v[0];}
    assertExportFinished(s,ready);
-   s.onActivity((MainActivity a)->{a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(11,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(out)));});
    long deadline=System.currentTimeMillis()+25000;
    while(System.currentTimeMillis()<deadline&&out.length()<2000)Thread.sleep(300);
    Thread.sleep(1500);
@@ -3505,21 +3505,21 @@ public class EditorDeviceTest {
   final File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
    openTool(s,"فلاتر");
    Thread.sleep(1200);
    // real swipe gestures inside the sheet, bottom-up, like a finger would
    final int[] geo=new int[4];
-   s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());int[] loc=new int[2];sv.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=sv.getWidth();geo[3]=sv.getHeight();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sv=shownScroll(a.getWindow().getDecorView());int[] loc=new int[2];sv.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=sv.getWidth();geo[3]=sv.getHeight();});
    Assert.assertTrue("tool sheet not found",geo[3]>0);
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    for(int k=0;k<16;k++){
     final boolean[] more={false};
-    s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());more[0]=sv.canScrollVertically(1);});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sv=shownScroll(a.getWindow().getDecorView());more[0]=sv.canScrollVertically(1);});
     if(!more[0])break;
     float cx=geo[0]+geo[2]/2f, from=geo[1]+geo[3]*0.88f, to=geo[1]+geo[3]*0.12f;
     long t0=android.os.SystemClock.uptimeMillis();
@@ -3528,7 +3528,7 @@ public class EditorDeviceTest {
    }
    shot("ui_filters_scrolled.png");
    final int[] m={-1,-1,-1,-1};
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     android.view.View sv=shownScroll(a.getWindow().getDecorView());
     android.view.ViewGroup host=(android.view.ViewGroup)((android.widget.ScrollView)sv).getChildAt(0);
     android.view.View last=null;
@@ -3551,14 +3551,14 @@ public class EditorDeviceTest {
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(2000);
    shot("ui_home.png");
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor screen did not appear after picking a video",exp[0]);
    Thread.sleep(3000);shot("ui_editor.png");
    // layout proof: the tool bar sits fully on screen, below the timeline, not on top of it
    final int[] m={-1,-1,-1,-1,-1,-1};
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     android.view.View decor=a.getWindow().getDecorView();
     android.view.View trim=findType(decor,TrimBar.class);
     /* القياس جوه الـeditor نفسه: شاشة البيت فيها زرار اسمه «قص» برضه، ولو كانت مخفية
@@ -3587,7 +3587,7 @@ public class EditorDeviceTest {
     m[5]=maxb;
     android.util.Log.i("MOOCUTMEASURE","ICONS screen="+m[3]+" iconsBottom="+maxb+" padBottom="+(tb==null?-1:tb.getPaddingBottom()));
    });
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     android.view.View decor=a.getWindow().getDecorView();
     StringBuilder b=new StringBuilder();
     b.append("screen=").append(a.getResources().getDisplayMetrics().heightPixels);
@@ -3610,7 +3610,7 @@ public class EditorDeviceTest {
    openTool(s,"قص");Thread.sleep(1200);
    /* صف خانات البداية/النهاية لازم يبان كامل من غير أي سحب. */
    final int[] s0={-1,-1};
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     android.view.ViewGroup tb=a.toolBarView();int[] bl=new int[2];if(tb!=null)tb.getLocationOnScreen(bl);s0[0]=tb==null?-1:bl[1];
     android.view.View lbl=findText(a.getWindow().getDecorView(),"البداية بالثواني");
     int maxb=-1;
@@ -3624,22 +3624,22 @@ public class EditorDeviceTest {
    android.app.UiAutomation ua2=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    /* لقطة وسط الشيت: صف «البداية/النهاية بالثواني» وخاناته الاتنين كاملين في النص. */
    {final int[] g={0,0,0,0};
-    s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());int[] l=new int[2];sv.getLocationOnScreen(l);g[0]=l[0];g[1]=l[1];g[2]=sv.getWidth();g[3]=sv.getHeight();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sv=shownScroll(a.getWindow().getDecorView());int[] l=new int[2];sv.getLocationOnScreen(l);g[0]=l[0];g[1]=l[1];g[2]=sv.getWidth();g[3]=sv.getHeight();});
     swipe(ua2,android.os.SystemClock.uptimeMillis(),g[0]+g[2]/2f,g[1]+g[3]*0.70f,g[1]+g[3]*0.35f);
     Thread.sleep(900);}
    shot("ui_trim_fields.png");
    for(int k=0;k<16;k++){
     final boolean[] more={false};
-    s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());more[0]=sv!=null&&sv.canScrollVertically(1);});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sv=shownScroll(a.getWindow().getDecorView());more[0]=sv!=null&&sv.canScrollVertically(1);});
     if(!more[0])break;
     final int[] g={0,0,0,0};
-    s.onActivity((MainActivity a)->{android.view.View sv=shownScroll(a.getWindow().getDecorView());int[] l=new int[2];sv.getLocationOnScreen(l);g[0]=l[0];g[1]=l[1];g[2]=sv.getWidth();g[3]=sv.getHeight();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View sv=shownScroll(a.getWindow().getDecorView());int[] l=new int[2];sv.getLocationOnScreen(l);g[0]=l[0];g[1]=l[1];g[2]=sv.getWidth();g[3]=sv.getHeight();});
     swipe(ua2,android.os.SystemClock.uptimeMillis(),g[0]+g[2]/2f,g[1]+g[3]*0.85f,g[1]+g[3]*0.15f);
     Thread.sleep(400);
    }
    shot("ui_trim_end.png");
    final int[] sm={-1,-1,-1};
-   s.onActivity((MainActivity a)->{
+   onMain(()->{MainActivity a=current(MainActivity.class);
     android.view.ViewGroup tb=a.toolBarView();
     int[] bl=new int[2];if(tb!=null)tb.getLocationOnScreen(bl);
     sm[0]=tb==null?-1:bl[1];
@@ -3687,6 +3687,20 @@ public class EditorDeviceTest {
   }catch(Exception e){throw new RuntimeException("currentActivity",e);}
   return null;
  }
+ private static <T extends android.app.Activity> T current(Class<T> type){
+  try{
+   Class<?> at=Class.forName("android.app.ActivityThread");
+   Object th=at.getMethod("currentActivityThread").invoke(null);
+   java.lang.reflect.Field f=at.getDeclaredField("mActivities");f.setAccessible(true);
+   java.util.Map<?,?> acts=(java.util.Map<?,?>)f.get(th);
+   for(Object rec:acts.values()){
+    java.lang.reflect.Field af=rec.getClass().getDeclaredField("activity");af.setAccessible(true);
+    Object a=af.get(rec);
+    if(type.isInstance(a)&&!((android.app.Activity)a).isFinishing())return type.cast(a);
+   }
+  }catch(Exception e){throw new RuntimeException("current",e);}
+  return null;
+ }
  private static void onMain(Runnable r){InstrumentationRegistry.getInstrumentation().runOnMainSync(r);}
 
  private void closePanelIfOpen(ActivityScenario<MainActivity> s) throws Exception {
@@ -3732,14 +3746,14 @@ public class EditorDeviceTest {
   File in=stage("h264_aac.mp4");
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity((MainActivity a)->{a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity((MainActivity a)->{exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor screen did not appear after picking a video",exp[0]);
    Thread.sleep(2500);shot("ui_editor.png");
-   s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");b.performClick();});
    boolean saved=false;
-   for(int i=0;i<180&&!saved;i++){Thread.sleep(500);final boolean[] vis={false};s.onActivity((MainActivity a)->{android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");vis[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});saved=vis[0];}
+   for(int i=0;i<180&&!saved;i++){Thread.sleep(500);final boolean[] vis={false};onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"حفظ نسخة MP4");vis[0]=b!=null&&b.getVisibility()==android.view.View.VISIBLE;});saved=vis[0];}
    shot("ui_after_export.png");
    Assert.assertTrue("export did not finish (save button never appeared)",saved);
   }
@@ -3754,16 +3768,16 @@ public class EditorDeviceTest {
   final java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();uris.add(Uri.fromFile(a));uris.add(Uri.fromFile(b));
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    pickClips(s,uris);
-   s.onActivity((MainActivity x)->x.openClipForTest(0));
+   onMain(()->{MainActivity x=current(MainActivity.class);x.openClipForTest(0);});
    Thread.sleep(1200);
-   s.onActivity((MainActivity x)->{x.lastHeadMs=1500;x.bar.setPlayhead(1500);});
+   onMain(()->{MainActivity x=current(MainActivity.class);x.lastHeadMs=1500;x.bar.setPlayhead(1500);});
    Thread.sleep(500);
-   s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",v);v.performClick();});
+   onMain(()->{MainActivity x=current(MainActivity.class);android.view.View v=findText(x.getWindow().getDecorView(),"قسّم هنا");Assert.assertNotNull("split button",v);v.performClick();});
    Thread.sleep(700);
    final int[] ns={-1};
-   s.onActivity((MainActivity x)->{ns[0]=x.splits.size();});
+   onMain(()->{MainActivity x=current(MainActivity.class);ns[0]=x.splits.size();});
    Assert.assertEquals("the split did not happen",1,ns[0]);
-   s.onActivity((MainActivity x)->{try{
+   onMain(()->{MainActivity x=current(MainActivity.class);try{
     java.lang.reflect.Method rm=MainActivity.class.getDeclaredMethod("range");rm.setAccessible(true);Object r=rm.invoke(x);
     long st=r.getClass().getField("startMs").getLong(r),en=r.getClass().getField("endMs").getLong(r);
     java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);
@@ -3772,7 +3786,7 @@ public class EditorDeviceTest {
     java.lang.reflect.Field f2=MainActivity.class.getDeclaredField("captionEnd");f2.setAccessible(true);f2.setLong(x,en);
     java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("captionReview");rf.setAccessible(true);((android.widget.EditText)rf.get(x)).setText("مرحبا بيك في moocut");
    }catch(Exception e){throw new RuntimeException(e);}});
-   s.onActivity((MainActivity x)->{try{
+   onMain(()->{MainActivity x=current(MainActivity.class);try{
     java.lang.reflect.Field ff=MainActivity.class.getDeclaredField("filter");ff.setAccessible(true);((android.widget.Spinner)ff.get(x)).setSelection(1);
     java.lang.reflect.Field rf=MainActivity.class.getDeclaredField("ratioSpin");rf.setAccessible(true);((android.widget.Spinner)rf.get(x)).setSelection(1);
    }catch(Exception e){throw new RuntimeException(e);}});
@@ -3810,7 +3824,7 @@ public class EditorDeviceTest {
    // 0.9 s and 2.5 s are two different pictures of a moving match, so their bright counts say nothing about
    // the caption. The same project is exported again with the cues cleared and compared at 0.9 s.
    final File noCueFile=new File(app.getCacheDir(),"scenario_nocaption.mp4");noCueFile.delete();
-   s.onActivity((MainActivity x)->{try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(x)).clear();}catch(Exception e){throw new RuntimeException(e);}});
+   onMain(()->{MainActivity x=current(MainActivity.class);try{java.lang.reflect.Field cf=MainActivity.class.getDeclaredField("cues");cf.setAccessible(true);((java.util.List)cf.get(x)).clear();}catch(Exception e){throw new RuntimeException(e);}});
    Thread.sleep(400);
    saveExport(s,noCueFile);
    android.graphics.Bitmap capPlain=frameAtMillis(noCueFile,900);
@@ -3835,31 +3849,31 @@ public class EditorDeviceTest {
    try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
     Thread.sleep(2000);
     final long t0=System.nanoTime();
-    s.onActivity((MainActivity a)->a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in))));
+    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
     long open=-1;
     for(int i=0;i<120&&open<0;i++){
      Thread.sleep(50);
      final boolean[] ready={false};
-     s.onActivity((MainActivity a)->{ready[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص")!=null;});
+     onMain(()->{MainActivity a=current(MainActivity.class);ready[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص")!=null;});
      if(ready[0])open=(System.nanoTime()-t0)/1000000;
     }
     sb.append("open_editor_ms=").append(open).append("\n");
     Thread.sleep(2000);
     // start from no panel open, otherwise tapping «قص» would split instead of opening the panel
-    s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"تأكيد");if(v!=null)v.performClick();});
+    onMain(()->{MainActivity x=current(MainActivity.class);android.view.View v=findDesc(x.getWindow().getDecorView(),"تأكيد");if(v!=null)v.performClick();});
     Thread.sleep(500);
     String[] tools={"قص","صوت","نص","ملصقات","تأثيرات","فلاتر","نسبة","خلفية"};
     for(String tl:tools){
      final String label=tl;
      final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
      final long a0=System.nanoTime();
-     s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),label);Assert.assertNotNull("tool "+label,v);v.performClick();v.postOnAnimation(()->v.postOnAnimation(latch::countDown));});
+     onMain(()->{MainActivity x=current(MainActivity.class);android.view.View v=findDesc(x.getWindow().getDecorView(),label);Assert.assertNotNull("tool "+label,v);v.performClick();v.postOnAnimation(()->v.postOnAnimation(latch::countDown));});
      if(!latch.await(3,TimeUnit.SECONDS))sb.append("panel_").append(label).append("_ms=TIMEOUT\n");
      else sb.append("panel_").append(label).append("_ms=").append((System.nanoTime()-a0)/1000000).append("\n");
      final java.util.concurrent.CountDownLatch close=new java.util.concurrent.CountDownLatch(1);
      final long c0=System.nanoTime();
      final boolean[] hadTick={false};
-     s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"تأكيد");hadTick[0]=v!=null;if(v!=null){v.performClick();v.postOnAnimation(()->v.postOnAnimation(close::countDown));}});
+     onMain(()->{MainActivity x=current(MainActivity.class);android.view.View v=findDesc(x.getWindow().getDecorView(),"تأكيد");hadTick[0]=v!=null;if(v!=null){v.performClick();v.postOnAnimation(()->v.postOnAnimation(close::countDown));}});
      if(!hadTick[0])sb.append("close_").append(label).append("_ms=NO_TICK\n");
      else if(close.await(3,TimeUnit.SECONDS))sb.append("close_").append(label).append("_ms=").append((System.nanoTime()-c0)/1000000).append("\n");
      else sb.append("close_").append(label).append("_ms=TIMEOUT\n");
@@ -3884,14 +3898,14 @@ public class EditorDeviceTest {
   try{
    try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
     Thread.sleep(1500);
-    s.onActivity((MainActivity a)->a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in))));
+    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
     final android.view.View[] ready={null};
-    for(int i=0;i<60&&ready[0]==null;i++){Thread.sleep(100);s.onActivity((MainActivity a)->{ready[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
+    for(int i=0;i<60&&ready[0]==null;i++){Thread.sleep(100);onMain(()->{MainActivity a=current(MainActivity.class);ready[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
     Assert.assertNotNull("editor did not open",ready[0]);
     Thread.sleep(2500);
     // 1) drag the trim handle across the timeline, three times: one run on a shared emulator is too noisy
     final int[] geo=new int[4];
-    s.onActivity((MainActivity a)->{int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+    onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
     android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
     java.util.ArrayList<Integer> dragMax=new java.util.ArrayList<>();
     for(int round=1;round<=3;round++){
@@ -3909,7 +3923,7 @@ public class EditorDeviceTest {
     openTool(s,"تأثيرات");
     Thread.sleep(600);
     final int[] pg=new int[4];
-    s.onActivity((MainActivity a)->{try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("panelSheet");f.setAccessible(true);android.view.View v=(android.view.View)f.get(a);int[] loc=new int[2];v.getLocationOnScreen(loc);pg[0]=loc[0];pg[1]=loc[1];pg[2]=v.getWidth();pg[3]=v.getHeight();}catch(Exception e){throw new RuntimeException(e);}});
+    onMain(()->{MainActivity a=current(MainActivity.class);try{java.lang.reflect.Field f=MainActivity.class.getDeclaredField("panelSheet");f.setAccessible(true);android.view.View v=(android.view.View)f.get(a);int[] loc=new int[2];v.getLocationOnScreen(loc);pg[0]=loc[0];pg[1]=loc[1];pg[2]=v.getWidth();pg[3]=v.getHeight();}catch(Exception e){throw new RuntimeException(e);}});
     Frames f2=startFrames(s);
     float sx=pg[0]+pg[2]*0.5f,sy=pg[1]+pg[3]*0.75f;
     long t2=android.os.SystemClock.uptimeMillis();
@@ -3919,12 +3933,12 @@ public class EditorDeviceTest {
     Thread.sleep(400);
     sb.append(stopFrames(s,f2,"scroll_effects"));
     // 3) play the preview for two seconds
-    s.onActivity((MainActivity a)->{android.view.View v=findDesc(a.getWindow().getDecorView(),"تأكيد");if(v!=null)v.performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View v=findDesc(a.getWindow().getDecorView(),"تأكيد");if(v!=null)v.performClick();});
     Thread.sleep(500);
     Frames f3=startFrames(s);
-    s.onActivity((MainActivity a)->{android.view.View p=findText(a.getWindow().getDecorView(),"▶");if(p!=null)p.performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View p=findText(a.getWindow().getDecorView(),"▶");if(p!=null)p.performClick();});
     Thread.sleep(2000);
-    s.onActivity((MainActivity a)->{android.view.View p=findText(a.getWindow().getDecorView(),"⏸");if(p!=null)p.performClick();});
+    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View p=findText(a.getWindow().getDecorView(),"⏸");if(p!=null)p.performClick();});
     Thread.sleep(300);
     sb.append(stopFrames(s,f3,"play_preview"));
    }
@@ -3953,7 +3967,7 @@ public class EditorDeviceTest {
  private static final class Frames{final java.util.ArrayList<Long> ts=new java.util.ArrayList<>();volatile boolean on=false;}
  private Frames startFrames(ActivityScenario<MainActivity> s) throws Exception {
   final Frames f=new Frames();
-  s.onActivity((MainActivity a)->{
+  onMain(()->{MainActivity a=current(MainActivity.class);
    f.on=true;f.ts.clear();
    android.view.Choreographer.getInstance().postFrameCallback(new android.view.Choreographer.FrameCallback(){
     public void doFrame(long ns){if(!f.on)return;f.ts.add(ns);android.view.Choreographer.getInstance().postFrameCallback(this);}
@@ -3963,10 +3977,10 @@ public class EditorDeviceTest {
   return f;
  }
  private String stopFrames(ActivityScenario<MainActivity> s,final Frames f,final String name) throws Exception {
-  s.onActivity((MainActivity a)->{f.on=false;});
+  onMain(()->{MainActivity a=current(MainActivity.class);f.on=false;});
   Thread.sleep(80);
   final String[] out={""};
-  s.onActivity((MainActivity a)->{
+  onMain(()->{MainActivity a=current(MainActivity.class);
    java.util.ArrayList<Long> ts=new java.util.ArrayList<>(f.ts);
    long max=0;int over32=0,over48=0;
    for(int i=1;i<ts.size();i++){long d=(ts.get(i)-ts.get(i-1))/1000000;if(d>max)max=d;if(d>32)over32++;if(d>48)over48++;}
@@ -3987,16 +4001,16 @@ public class EditorDeviceTest {
   Assert.assertTrue("expected at least 1.5 s of pauses, found "+expected,expected>=1500);
   try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
    Thread.sleep(1500);
-   s.onActivity(a->a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in))));
+   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    final android.view.View[] exp={null};
-   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);s.onActivity(a->exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص"));}
+   for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    openTool(s,"قص");
    Thread.sleep(800);
-   s.onActivity(a->{android.view.View b=findButton(a.getWindow().getDecorView(),"احذف السكتات");Assert.assertNotNull("silence button",b);b.performClick();});
+   onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findButton(a.getWindow().getDecorView(),"احذف السكتات");Assert.assertNotNull("silence button",b);b.performClick();});
    final long[] removed={-1};
-   for(int i=0;i<60&&removed[0]<=0;i++){Thread.sleep(500);s.onActivity(a->removed[0]=a.holes.isEmpty()?-1:Segments.total(a.holes));}
+   for(int i=0;i<60&&removed[0]<=0;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);removed[0]=a.holes.isEmpty()?-1:Segments.total(a.holes);});}
    Assert.assertTrue("«احذف السكتات» added no deleted parts",removed[0]>0);
    File out=new File(app.getCacheDir(),"silence_out.mp4");out.delete();
    saveExport(s,out);
