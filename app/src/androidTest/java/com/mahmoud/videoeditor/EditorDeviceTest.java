@@ -897,6 +897,14 @@ public class EditorDeviceTest {
  }
 
  /** The strip's geometry on screen, and the editor open on the given file. */
+ /** مكان الميلي ثانية دي على الشريط، بسؤال الشريط نفسه (bisect على msAtForTest) بدل افتراض إن
+  *  نسبة من العرض = نسبة من المدة: الشريط ليه هامش ٤٨dp على كل ناحية. */
+ private static float xForMs(TrimBar bar,float ms){
+  float lo=0,hi=bar.getWidth();
+  for(int i=0;i<40;i++){float mid=(lo+hi)/2f;if(bar.msAtForTest(mid)<ms)lo=mid;else hi=mid;}
+  return (lo+hi)/2f;
+ }
+
  private int[] openEditorAndMeasureBar(ActivityScenario<MainActivity> s,File in) throws Exception {
   Thread.sleep(1500);
   onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
@@ -932,10 +940,13 @@ public class EditorDeviceTest {
   final File in=stage("red_blue.mp4");
   {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    int[] geo=openEditorAndMeasureBar(s,in);
-   // Press at the middle (2000 ms of 4 s) and drag 10% of the strip to the left: the head should gain 400 ms.
-   gestureOnBar(s,geo[0]+geo[2]*0.5f,geo[1]+geo[3]/2f,-geo[2]*0.1f);
+   /* وسط الشريط مش نص المدة: الهامش ٤٨dp على كل ناحية بيخلّي وسط العرض عند ~١٫٩ ثانية في مقطع ٤ ثواني،
+      و١٠٪ من العرض = ~٥٢٠ مللي مش ٤٠٠. فالتست بيسأل الشريط عن مكان ٢٠٠٠ و١٦٠٠ ويسحب المسافة بينهم. */
+   final float[] xs={0f,0f};
+   onMain(()->{MainActivity a=current(MainActivity.class);xs[0]=xForMs(a.bar,2000f);xs[1]=xForMs(a.bar,1600f);});
+   gestureOnBar(s,geo[0]+xs[0],geo[1]+geo[3]/2f,xs[1]-xs[0]);
    final long[] head={-1};onMain(()->{MainActivity a=current(MainActivity.class);head[0]=a.lastHeadMs;});
-   Assert.assertTrue("pressing at the middle then dragging 10% left should put the head near 2400 ms, it is at "+head[0],head[0]>1900&&head[0]<2900);
+   Assert.assertTrue("a drag from where the strip says 2 s to where it says 1.6 s must land near 1600 ms, it is at "+head[0],head[0]>1500&&head[0]<1750);
   }
  }
 
@@ -1194,7 +1205,9 @@ public class EditorDeviceTest {
     android.graphics.Canvas c=new android.graphics.Canvas(b);a.titleView.draw(c);
     int n=0;for(int y=0;y<b.getHeight();y+=3)for(int x=0;x<b.getWidth();x+=3)if((b.getPixel(x,y)>>>24)>8)n++;
     b.recycle();painted[0]=n;});
-   Assert.assertTrue("the title preview drew "+painted[0]+" pixels; it must draw something",painted[0]>20);
+   final int[] size={0,0,0};
+   onMain(()->{MainActivity a=current(MainActivity.class);size[0]=a.titleView.getWidth();size[1]=a.titleView.getHeight();size[2]=a.titleView.isLaidOut()?1:0;});
+   Assert.assertTrue("the title preview drew "+painted[0]+" pixels; it must draw something (view "+size[0]+"x"+size[1]+" laidOut="+size[2]+")",painted[0]>20);
   }
  }
 
