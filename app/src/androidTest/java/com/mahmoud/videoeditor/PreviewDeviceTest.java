@@ -205,11 +205,11 @@ public class PreviewDeviceTest {
     return Long.parseLong(m.group(1)) * 60 + Long.parseLong(m.group(2));
   }
 
-  /** The number after «مختار», in seconds. */
+  /** The number after «مختار», in whole seconds, floor — same rule as the clock: «14.7 ث» is second 14. */
   private static long selectedSecondsOf(String line) {
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("مختار\\s+(\\d+(?:\\.\\d+)?)").matcher(ascii(line));
     if (!m.find()) return -1;
-    return Math.round(Double.parseDouble(m.group(1)));
+    return (long) Math.floor(Double.parseDouble(m.group(1)));
   }
 
   private void exec(String shell) throws Exception {
@@ -362,7 +362,7 @@ public class PreviewDeviceTest {
          التطبيق حرّكه فعلًا، والمختار = طول الاختيار — مش إن الرقمين زي بعض. */
       final long[] rng = new long[2];
       onMain(() -> { rng[0] = ACT.bar.startMs(); rng[1] = ACT.bar.endMs(); });
-      long movedSec = Math.round(Math.abs(rng[0] - 0) < Math.abs(rng[1] - 30000) ? rng[0] / 1000.0 : rng[1] / 1000.0);
+      long movedSec = rng[0] <= 1000 ? Math.round(rng[1] / 1000.0) : Math.round(rng[0] / 1000.0);
       long lenSec = Math.round((rng[1] - rng[0]) / 1000.0);
       log("while held: range " + rng[0] + ".." + rng[1] + " (moved handle " + movedSec + " s, length " + lenSec + " s)");
       Assert.assertEquals("the clock does not show the handle that moved (range " + rng[0] + ".." + rng[1] + ")",
