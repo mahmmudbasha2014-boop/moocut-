@@ -1932,9 +1932,15 @@ public class EditorDeviceTest {
    android.util.Log.i("MOOCUTMEASURE","STEP 5f after runOnMainSync(startMs) cut="+cut[0]);
    /* الحكم على اللي التطبيق عرضه: الساعة على الشاشة قبل الضغط هي المكان اللي المستخدم شايفه،
       والقص لازم يبقى هو هو. مش رقم ثابت مكتوب هنا. */
-   Assert.assertTrue("the swipe did not move the playhead off zero (clock "+head+", clip "+dur[0]+" ms)",headSec>0);
-   Assert.assertEquals("the cut is not where the playhead was on screen ("+head+" but start is "+cut[0]+" ms)",
-       headSec,cut[0]/1000);
+   /* الساعة بتعرض ثانية صحيحة بالـfloor، فمشغّل على ٦٣٣ مللي بيقرا 00:00 — «الساعة > ٠» مش دليل إن
+      المؤشر اتحرك. الدليل هو موضع المؤشر نفسه، والساعة لازم تطابق ثانيته. */
+   final long[] ph={-1};
+   onMain(()->{ph[0]=act[0].lastHeadMs;});
+   android.util.Log.i("MOOCUTMEASURE","STEP 5g playhead "+ph[0]+" ms, clock \""+head[0]+"\" = "+headSec+" s, clip "+dur[0]+" ms");
+   Assert.assertTrue("the swipe did not move the playhead off zero (playhead "+ph[0]+" ms, clip "+dur[0]+" ms)",ph[0]>0);
+   Assert.assertTrue("the playhead left the clip ("+ph[0]+" of "+dur[0]+" ms)",ph[0]<dur[0]);
+   Assert.assertEquals("the clock on screen does not show the playhead's second (playhead "+ph[0]+" ms, clock \""+head[0]+"\")",ph[0]/1000,headSec);
+   Assert.assertEquals("the cut is not where the playhead was (playhead "+ph[0]+" ms, start "+cut[0]+" ms)",ph[0],cut[0],60);
    Assert.assertTrue("the cut reached the end of the clip ("+cut[0]+" of "+dur[0]+" ms)",cut[0]<dur[0]-50);
    android.util.Log.i("MOOCUTMEASURE","STEP 6 cut done, go home");
    // go home: the project must be listed
