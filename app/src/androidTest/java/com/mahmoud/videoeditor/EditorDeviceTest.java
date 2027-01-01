@@ -853,11 +853,6 @@ public class EditorDeviceTest {
    }
    android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
    Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
-   /* مدة المقطع من التطبيق، مش رقم مفترض: red_blue.mp4 مدته ٤ ثواني، و«٨٠٠ مللي» المكتوبة
-      بالإيد كانت بتفشل لما السحب يقع على ٦٣٣ من ٤ ثواني — والقص كان حصل فعلاً. */
-   final long[] dur={0};
-   onMain(()->{dur[0]=act[0].bar.endMs();});
-   android.util.Log.i("MOOCUTMEASURE","STEP 3d clip length "+dur[0]+" ms");
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -1629,11 +1624,6 @@ public class EditorDeviceTest {
    }
    android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
    Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
-   /* مدة المقطع من التطبيق، مش رقم مفترض: red_blue.mp4 مدته ٤ ثواني، و«٨٠٠ مللي» المكتوبة
-      بالإيد كانت بتفشل لما السحب يقع على ٦٣٣ من ٤ ثواني — والقص كان حصل فعلاً. */
-   final long[] dur={0};
-   onMain(()->{dur[0]=act[0].bar.endMs();});
-   android.util.Log.i("MOOCUTMEASURE","STEP 3d clip length "+dur[0]+" ms");
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -3348,11 +3338,6 @@ public class EditorDeviceTest {
    }
    android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
    Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
-   /* مدة المقطع من التطبيق، مش رقم مفترض: red_blue.mp4 مدته ٤ ثواني، و«٨٠٠ مللي» المكتوبة
-      بالإيد كانت بتفشل لما السحب يقع على ٦٣٣ من ٤ ثواني — والقص كان حصل فعلاً. */
-   final long[] dur={0};
-   onMain(()->{dur[0]=act[0].bar.endMs();});
-   android.util.Log.i("MOOCUTMEASURE","STEP 3d clip length "+dur[0]+" ms");
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t0=android.os.SystemClock.uptimeMillis();
