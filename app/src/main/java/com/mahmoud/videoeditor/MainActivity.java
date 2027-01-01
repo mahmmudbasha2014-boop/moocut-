@@ -1274,7 +1274,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private void updateStickerCount(){if(stickerCount!=null)stickerCount.setText(stickers.isEmpty()?"مفيش ملصقات على المشروع.":"ملصقات على المشروع: "+stickers.size());}
  private TextView stickerCount;
  /** Arabic-Indic digits for the adjust labels. */
- private String arabicNumber(int n){String v=String.valueOf(Math.abs(n));StringBuilder b=new StringBuilder();if(n<0)b.append('\u066B');for(char c:v.toCharArray())b.append((char)('\u0660'+(c-'0')));return b.toString();}
+ /** أرقام لاتينية زي ما محمود طلب. كانت بتحوّل الرقم لعربي-هندي وبتكتب السالب بفاصلة
+  *  عشرية عربية؛ بقت String.valueOf عادي. */
+ private String arabicNumber(int n){return String.valueOf(n);}
  private void scheduleSave(){if(handler==null)return;handler.removeCallbacks(saveTask);handler.postDelayed(saveTask,800);}
  void saveProject(){ProjectStore.Project p=snap();if(p==null)return;ProjectStore.save(this,p);if(homeScreen.getVisibility()==View.VISIBLE)renderProjects();}
  /** The home screen list of saved projects. */
