@@ -1107,7 +1107,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       clock on a value that disagreed with the handle it had just placed (00:17 against 18.0 s). */
    if(!fin)lastHeadMs=movedStart?s0:e0;
    if(!video.isPlaying()){thumb.setVisibility(View.VISIBLE);showFrameThrottled(movedStart?s0:Math.max(s0,e0-300));}
-   timecode.setText(clockLine(fin?lastHeadMs:(movedStart?s0:e0),!fin));
+   /* الساعة والمختار لازم يقروا نفس الثانية بعد ما الإصبع يتشال كمان: كان بعد الرفع بيرجع للـfloor
+      (00:23) والمختار بيقول 24.0 — نفس التناقض اللي التست شافه على الجهاز. */
+   timecode.setText(clockLine(fin?lastHeadMs:(movedStart?s0:e0),true));
    if(fin)commitTrim();});
   Button notices=button("الخطوط والمكتبات وتراخيصها",box);notices.setOnClickListener(v->showLicenses());
   android.text.TextWatcher invalidate=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){if(!exporting&&!saving)discardOutput();}public void afterTextChanged(android.text.Editable e){}};

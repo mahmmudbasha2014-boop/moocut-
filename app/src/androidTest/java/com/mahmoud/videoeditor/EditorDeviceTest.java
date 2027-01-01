@@ -869,7 +869,9 @@ public class EditorDeviceTest {
    ex.release();
    MediaMetadataRetriever r=new MediaMetadataRetriever();r.setDataSource(out.getAbsolutePath());
    java.util.ArrayList<Integer> got=new java.util.ArrayList<>();
-   for(int i=0;i*1000/15<dur;i++){android.graphics.Bitmap f=r.getFrameAtTime(i*1000000L/15+30000,MediaMetadataRetriever.OPTION_CLOSEST);if(f==null)break;got.add(frameIndexOf(f));f.recycle();}
+   /* آخر فريم بيتعرض لحد آخر المدة، فالقراءة عند +30ms بعد آخر فريم بترجّعه تاني —
+      كانت بتقرا ٦٠ لقطة لـ٥٩ فريم ويفشل التست على تكرار وهمي. بنقرا لحد نص فريم قبل النهاية. */
+   for(int i=0;i*1000/15<dur-20;i++){android.graphics.Bitmap f=r.getFrameAtTime(i*1000000L/15+30000,MediaMetadataRetriever.OPTION_CLOSEST);if(f==null)break;got.add(frameIndexOf(f));f.recycle();}
    r.release();
    // What the plan means in frames: 15 frames a second, so ms/66.67.
    java.util.ArrayList<Integer> want=new java.util.ArrayList<>();
@@ -913,9 +915,15 @@ public class EditorDeviceTest {
   final File in=stage("red_blue.mp4");
   {ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
    int[] geo=openEditorAndMeasureBar(s,in);
-   gestureOnBar(s,geo[0]+geo[2]*0.75f,geo[1]+geo[3]/2f,0f);
+   /* ٧٥٪ من عرض الشريط مش ٧٥٪ من مدة المقطع: الشريط ليه هامش ٤٨dp على كل ناحية، فالضغط على ٠٫٧٥ من
+      العرض بيقع عند ~٣٫٤ ثانية في مقطع ٤ ثواني (الرن 53094362517: 3444 بدل 3000). التست بيسأل الشريط
+      نفسه فين ٣ ثواني وبيضغط هناك — اللي بيختبره إن اللمسة تحرّك المؤشر للمكان اللي الشريط بيحسبه. */
+   final float[] target={0f};
+   onMain(()->{MainActivity a=current(MainActivity.class);float lo=0,hi=a.bar.getWidth();
+    for(int i=0;i<40;i++){float mid=(lo+hi)/2f;if(a.bar.msAtForTest(mid)<3000f)lo=mid;else hi=mid;}target[0]=(lo+hi)/2f;});
+   gestureOnBar(s,geo[0]+target[0],geo[1]+geo[3]/2f,0f);
    final long[] head={-1};onMain(()->{MainActivity a=current(MainActivity.class);head[0]=a.lastHeadMs;});
-   Assert.assertTrue("a touch at 75% of a 4 s clip must put the playhead near 3000 ms, it is at "+head[0],head[0]>2600&&head[0]<3400);
+   Assert.assertTrue("a touch where the strip says 3 s must put the playhead near 3000 ms, it is at "+head[0],head[0]>2800&&head[0]<3200);
   }
  }
 
