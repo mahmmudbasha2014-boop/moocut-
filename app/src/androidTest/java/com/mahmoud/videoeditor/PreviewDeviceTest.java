@@ -132,11 +132,11 @@ public class PreviewDeviceTest {
       int x2 = barBox[0] + barBox[2] * 3 / 4;
       log("gesture down " + x1 + "," + y + " move/up " + x2 + "," + y);
       long t0 = System.currentTimeMillis();
-      exec("input motionevent DOWN " + x1 + " " + y);
+      touchDown(x1, y);
       log("down sent after " + (System.currentTimeMillis() - t0) + " ms");
-      exec("input motionevent MOVE " + x2 + " " + y);
+      touchMove(x1, x2, y);
       log("move sent after " + (System.currentTimeMillis() - t0) + " ms");
-      exec("input motionevent UP " + x2 + " " + y);
+      touchUp(x2, y);
       log("up sent after " + (System.currentTimeMillis() - t0) + " ms");
       // sample the main thread while it is busy: the read below answered after 11.1 s in run 52295726688, so the
       // stack has to be taken while the work is happening, not after it has finished
@@ -335,12 +335,12 @@ public class PreviewDeviceTest {
       int from = handleX;
       int to = box[0] + (int) (left + durMs * ppm * 0.60f);
       log("handle at " + handleX + " (ppm=" + ppm + " left=" + left + ")");
-      exec("input motionevent DOWN " + from + " " + y);
-      exec("input motionevent MOVE " + to + " " + y);
+      touchDown(from, y);
+      touchMove(from, to, y);
       Thread.sleep(1500);
       String during = lineOf(ACT);
       log("clip line while the handle is held: " + during);
-      exec("input motionevent UP " + to + " " + y);
+      touchUp(to, y);
       Thread.sleep(4000);
 
       String after = lineOf(ACT);
@@ -400,15 +400,15 @@ public class PreviewDeviceTest {
     int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
     int to = box[0] + (int) (left + durMs * ppm * (20000f / durMs));
     log("keyframe shot: handle from " + from + " to " + to + " (ppm=" + ppm + ")");
-    exec("input motionevent DOWN " + from + " " + y);
-    exec("input motionevent MOVE " + to + " " + y);
+    touchDown(from, y);
+    touchMove(from, to, y);
     Thread.sleep(2500);
     String during = lineOf(ACT);
     log("keyframe shot line while held: " + during);
     /* اللقطة بتتاخد والمقبض لسه ماسك: بعد ما يسب، الساعة بترجع لموضع المشغل اللي متساب
        300 مللي جوه الاختيار فبتقرا 00:19 — والرقم المحروق في الفريم 20، فيتناقضوا في الصورة. */
     shot("trim_20s.png");
-    exec("input motionevent UP " + to + " " + y);
+    touchUp(to, y);
     Thread.sleep(4000);
     String top = execCapture("dumpsys activity top");
     log("keyframe shot: the app is in front: " + top.contains("com.mahmoud.videoeditor"));
@@ -460,13 +460,13 @@ public class PreviewDeviceTest {
     String[] lines = new String[2];
     for (int i = 0; i < targets.length; i++) {
       int to = box[0] + (int) (left + durMs * ppm * (targets[i] / durMs));
-      exec("input motionevent DOWN " + from + " " + y);
-      exec("input motionevent MOVE " + to + " " + y);
+      touchDown(from, y);
+      touchMove(from, to, y);
       Thread.sleep(2500);
       lines[i] = lineOf(ACT);
       log("two keyframes " + i + " target " + (targets[i] / 1000) + " s: " + lines[i]);
       shot("trim_" + (targets[i] / 1000) + "s.png");
-      exec("input motionevent UP " + to + " " + y);
+      touchUp(to, y);
       Thread.sleep(3000);
       from = to;   // المقبض بقى مكانه الجديد
     }
@@ -517,5 +517,37 @@ public class PreviewDeviceTest {
   private static MainActivity ACT;
   private static void bind(ActivityScenario<MainActivity> s) { onMain(() -> { ACT = current(); }); }
   private static String lineOf(MainActivity a) { return a == null ? "" : a.timecode.getText().toString(); }
+
+
+  /* إدخال اللمس بـUiAutomation بخطوات زمنية، مش `input motionevent` اللي بيبعت DOWN/MOVE/UP كأوامر
+     شل منفصلة: الـMOVE الواحد بيوصل كقفزة واحدة والتطبيق بيحسب المكان من آخر نقطة، فالضغطة كانت
+     بتقع على ٢٤ ثانية مرة وعلى ١٥ مرة وعلى ٢٠ مرة. نفس الطريقة اللي في EditorDeviceTest.gestureOnBar. */
+  private static void touchDown(int x, int y) {
+    android.app.UiAutomation ua = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+    long t = android.os.SystemClock.uptimeMillis();
+    android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+    e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+    ua.injectInputEvent(e, true);
+    e.recycle();
+  }
+  private static void touchMove(int fromX, int toX, int y) {
+    android.app.UiAutomation ua = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+    long t0 = android.os.SystemClock.uptimeMillis();
+    for (int i = 1; i <= 20; i++) {
+      float x = fromX + (toX - fromX) * i / 20f;
+      android.view.MotionEvent e = android.view.MotionEvent.obtain(t0, t0 + i * 18L, android.view.MotionEvent.ACTION_MOVE, x, y, 0);
+      e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+      ua.injectInputEvent(e, true);
+      e.recycle();
+    }
+  }
+  private static void touchUp(int x, int y) {
+    android.app.UiAutomation ua = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+    long t = android.os.SystemClock.uptimeMillis();
+    android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t + 18, android.view.MotionEvent.ACTION_UP, x, y, 0);
+    e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+    ua.injectInputEvent(e, true);
+    e.recycle();
+  }
 
 }
