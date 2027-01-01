@@ -853,6 +853,11 @@ public class EditorDeviceTest {
    }
    android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
    Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
+   /* مدة المقطع من التطبيق، مش رقم مفترض: red_blue.mp4 مدته ٤ ثواني، و«٨٠٠ مللي» المكتوبة
+      بالإيد كانت بتفشل لما السحب يقع على ٦٣٣ من ٤ ثواني — والقص كان حصل فعلاً. */
+   final long[] dur={0};
+   onMain(()->{dur[0]=act[0].bar.endMs();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 3d clip length "+dur[0]+" ms");
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -1624,6 +1629,11 @@ public class EditorDeviceTest {
    }
    android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
    Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
+   /* مدة المقطع من التطبيق، مش رقم مفترض: red_blue.mp4 مدته ٤ ثواني، و«٨٠٠ مللي» المكتوبة
+      بالإيد كانت بتفشل لما السحب يقع على ٦٣٣ من ٤ ثواني — والقص كان حصل فعلاً. */
+   final long[] dur={0};
+   onMain(()->{dur[0]=act[0].bar.endMs();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 3d clip length "+dur[0]+" ms");
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -1895,6 +1905,11 @@ public class EditorDeviceTest {
    }
    android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
    Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
+   /* مدة المقطع من التطبيق، مش رقم مفترض: red_blue.mp4 مدته ٤ ثواني، و«٨٠٠ مللي» المكتوبة
+      بالإيد كانت بتفشل لما السحب يقع على ٦٣٣ من ٤ ثواني — والقص كان حصل فعلاً. */
+   final long[] dur={0};
+   onMain(()->{dur[0]=act[0].bar.endMs();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 3d clip length "+dur[0]+" ms");
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    android.util.Log.i("MOOCUTMEASURE","STEP 4 swipe the timeline");
@@ -1905,6 +1920,12 @@ public class EditorDeviceTest {
    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-72f,py,0);
    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
    Thread.sleep(700);
+   final String[] head={""};
+   onMain(()->{head[0]=act[0].timecode.getText().toString();});
+   long headSec=0;
+   { String first=head[0].split("/")[0].trim(); String[] hm=first.split(":");
+     try{ headSec=Long.parseLong(hm[hm.length-1].trim())+(hm.length>1?60L*Long.parseLong(hm[hm.length-2].trim()):0L); }catch(Exception ignored){} }
+   android.util.Log.i("MOOCUTMEASURE","STEP 4b clock after the swipe \""+head[0]+"\" = "+headSec+" s");
    /* السؤال الوحيد: البلوك بيوصل للمين ثريد ولا لأ؟ سطر قبله، وسطر جوّاه، وسطر بعده. */
    /* onActivity بيستنى الأكتيفيتي ترجع RESUMED، ووقت التجميد البلوك ما وصلش للمين ثريد أصلًا
       (STEP 5a طلع و5b ما طلعش). runOnMainSync بينفّذ على المين ثريد من غير الشرط ده. */
@@ -1919,7 +1940,12 @@ public class EditorDeviceTest {
    android.util.Log.i("MOOCUTMEASURE","STEP 5d before runOnMainSync(startMs)");
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.util.Log.i("MOOCUTMEASURE","STEP 5e inside runOnMainSync(startMs)");cut[0]=act[0].bar.startMs();});
    android.util.Log.i("MOOCUTMEASURE","STEP 5f after runOnMainSync(startMs) cut="+cut[0]);
-   Assert.assertTrue("the start was not cut ("+cut[0]+")",cut[0]>800);
+   /* الحكم على اللي التطبيق عرضه: الساعة على الشاشة قبل الضغط هي المكان اللي المستخدم شايفه،
+      والقص لازم يبقى هو هو. مش رقم ثابت مكتوب هنا. */
+   Assert.assertTrue("the swipe did not move the playhead off zero (clock "+head+", clip "+dur[0]+" ms)",headSec>0);
+   Assert.assertEquals("the cut is not where the playhead was on screen ("+head+" but start is "+cut[0]+" ms)",
+       headSec,cut[0]/1000);
+   Assert.assertTrue("the cut reached the end of the clip ("+cut[0]+" of "+dur[0]+" ms)",cut[0]<dur[0]-50);
    android.util.Log.i("MOOCUTMEASURE","STEP 6 cut done, go home");
    // go home: the project must be listed
    android.util.Log.i("MOOCUTMEASURE","STEP 6a before runOnMainSync(close) state="+uiState(act[0]));
@@ -3322,6 +3348,11 @@ public class EditorDeviceTest {
    }
    android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
    Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
+   /* مدة المقطع من التطبيق، مش رقم مفترض: red_blue.mp4 مدته ٤ ثواني، و«٨٠٠ مللي» المكتوبة
+      بالإيد كانت بتفشل لما السحب يقع على ٦٣٣ من ٤ ثواني — والقص كان حصل فعلاً. */
+   final long[] dur={0};
+   onMain(()->{dur[0]=act[0].bar.endMs();});
+   android.util.Log.i("MOOCUTMEASURE","STEP 3d clip length "+dur[0]+" ms");
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t0=android.os.SystemClock.uptimeMillis();
