@@ -1172,8 +1172,12 @@ public class EditorDeviceTest {
    Thread.sleep(2500);
    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View t=findDesc(a.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",t);t.performClick();});
    Thread.sleep(500);
-   onMain(()->{MainActivity a=current(MainActivity.class);android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("عنوان المعاينة");});
-   Thread.sleep(400);
+   onMain(()->{MainActivity a=current(MainActivity.class);android.widget.EditText e=titleField(a.getWindow().getDecorView());Assert.assertNotNull("title field",e);e.setText("عنوان المعاينة");
+    /* الكيبورد مفتوح زي ما بيبقى وقت الكتابة الحقيقية: قبل كده المعاينة كانت بتنضغط لـ٦ بكسل والتست
+       كان بيقيس حاجة مش موجودة على الشاشة (view 308x6). */
+    e.requestFocus();android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+    if(imm!=null)imm.showSoftInput(e,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});
+   Thread.sleep(1500);
    /* The range is set through the two fields, and the playhead through both the bar and the field the app
       reads, the way a real touch moves them. */
    final long[] inside={0},outside={0};
