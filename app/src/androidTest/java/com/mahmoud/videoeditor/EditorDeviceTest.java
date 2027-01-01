@@ -3712,6 +3712,8 @@ public class EditorDeviceTest {
  }
  private static <T extends android.app.Activity> T current(Class<T> type){
   T fallback=null;
+  android.app.Activity cur=CURRENT_ACT;
+  if(cur!=null&&type.isInstance(cur)&&!cur.isFinishing())return type.cast(cur);
   try{
    Class<?> at=Class.forName("android.app.ActivityThread");
    Object th=at.getMethod("currentActivityThread").invoke(null);
@@ -3735,16 +3737,43 @@ public class EditorDeviceTest {
   *  فالإغلاق بيعلّق التست في آخره (الستاك: Idler.waitForIdle ← waitForIdleSync ← moveToState ← close).
   *  الإغلاق المتوازي ده بيخلّي التست يخلص حتى لو الإغلاق نفسه علّق. */
  private static final java.util.List<ActivityScenario<?>> OPEN=new java.util.ArrayList<>();
- private static <T extends android.app.Activity> ActivityScenario<T> trackLaunch(ActivityScenario<T> sc){OPEN.add(sc);return sc;}
+ private static volatile android.app.Activity CURRENT_ACT;
+ private static <T extends android.app.Activity> ActivityScenario<T> trackLaunch(ActivityScenario<T> sc){
+  OPEN.add(sc);
+  /* بعد launch النشاط الجديد هو اللي عليه focus. بنسجّله هنا عشان current() ما ترجعش نشاط قديم
+     لسه حي من تست سابق (ده اللي خلّى تست العنوان وتست الحفظ يفشلوا جوه الشظية ويعدّوا لوحدهم). */
+  onMain(()->{for(android.app.Activity a:liveActivities())if(a.hasWindowFocus()){CURRENT_ACT=a;break;}});
+  return sc;
+ }
  private static void closeQuietly(final ActivityScenario<?> sc){
   Thread t=new Thread(()->{try{sc.close();}catch(Throwable ignored){}},"close-scenario");
   t.setDaemon(true);t.start();
   try{t.join(5000);}catch(InterruptedException e){Thread.currentThread().interrupt();}
   if(t.isAlive())android.util.Log.i("MOOCUTMEASURE","SCENARIO close did not return in 5s - left it running");
  }
+ private static java.util.List<android.app.Activity> liveActivities(){
+  java.util.List<android.app.Activity> out=new java.util.ArrayList<>();
+  try{
+   Class<?> at=Class.forName("android.app.ActivityThread");
+   Object th=at.getMethod("currentActivityThread").invoke(null);
+   java.lang.reflect.Field f=at.getDeclaredField("mActivities");f.setAccessible(true);
+   java.util.Map<?,?> acts=(java.util.Map<?,?>)f.get(th);
+   for(Object rec:acts.values()){
+    java.lang.reflect.Field af=rec.getClass().getDeclaredField("activity");af.setAccessible(true);
+    Object a=af.get(rec);
+    if(a instanceof android.app.Activity&&!((android.app.Activity)a).isFinishing())out.add((android.app.Activity)a);
+   }
+  }catch(Exception e){throw new RuntimeException("liveActivities",e);}
+  return out;
+ }
  @org.junit.After public void closeScenarios(){
   for(ActivityScenario<?> sc:new java.util.ArrayList<>(OPEN))closeQuietly(sc);
   OPEN.clear();
+  /* النشاط اللي فضل حي بيسيب المشغل والكوديك مفتوحين، والتست اللي بعده بياخد فيديو مش جاهز
+     (vw/vh = 0) فالعنوان بيرسم صفر بكسل. بنقفله هنا صريح. */
+  onMain(()->{for(android.app.Activity a:liveActivities()){try{a.finish();}catch(Throwable ignored){}}});
+  CURRENT_ACT=null;
+  try{Thread.sleep(300);}catch(InterruptedException e){Thread.currentThread().interrupt();}
  }
 
  private void closePanelIfOpen(ActivityScenario<MainActivity> s) throws Exception {
