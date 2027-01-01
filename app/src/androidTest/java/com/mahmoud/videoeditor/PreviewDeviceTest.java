@@ -103,6 +103,7 @@ public class PreviewDeviceTest {
     final File clip = stage("clip30.mp4");
     {
       ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+      bind(s);
       Thread.sleep(1500);
       onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
           new Intent().setData(Uri.fromFile(clip)));});
@@ -224,6 +225,7 @@ public class PreviewDeviceTest {
     // الإغلاق بيستنى waitForIdleSync، والـqueue بعد gesture بيفضل فيها sync barrier ما بينزلش،
     // فالتست كان بيعلّق في الآخر مش في النص. بنقفل على ثريد لوحده بحد ٥ ثواني.
     final ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    bind(s);
     try {
       Thread.sleep(1500);
       onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
@@ -298,13 +300,11 @@ public class PreviewDeviceTest {
   /** A trimmed selection must say how much is selected: the clock's denominator is the whole clip, and a
    *  reader can take it for the length of the file that will be saved. This test is separate from the drag
    *  one on purpose: the drag test has to keep proving what it proved before. */
-  /* مقبض النهاية مرسوم عند آخر الشريط بالظبط. الضغط قبله بـ٧dp (برّه الشريط) كان بيمسك مقبض
-     البداية في بعض الرنّات، فالساعة تقرا وقت البداية والمختار يقيس الطول — رقمين مختلفين لحاجة واحدة.
-     بنمسك ٣dp جوه الشريط، على المقبض نفسه. */
   @Test public void aTrimmedSelectionSaysHowMuchIsSelected() throws Exception {
     final File clip = stage("clip30.mp4");
     {
       ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+      bind(s);
       Thread.sleep(1500);
       onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
           new Intent().setData(Uri.fromFile(clip)));});
@@ -316,7 +316,7 @@ public class PreviewDeviceTest {
         int[] loc = new int[2];
         a.bar.getLocationOnScreen(loc);
         box[0] = loc[0]; box[1] = loc[1]; box[2] = a.bar.getWidth(); box[3] = a.bar.getHeight();
-        before[0] = MainActivity.lastClockLine;
+        before[0] = lineOf(ACT);
       };});
       log("clip line before any trim: " + before[0]);
       shot("trim_before.png");
@@ -331,19 +331,19 @@ public class PreviewDeviceTest {
       float durMs = 30000f;
       float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
       float left = (box[2] - durMs * ppm) / 2f;
-      int handleX = box[0] + (int) (left + durMs * ppm - 3 * dens);
+      int handleX = box[0] + (int) (left + durMs * ppm + 7 * dens);
       int from = handleX;
       int to = box[0] + (int) (left + durMs * ppm * 0.60f);
       log("handle at " + handleX + " (ppm=" + ppm + " left=" + left + ")");
       exec("input motionevent DOWN " + from + " " + y);
       exec("input motionevent MOVE " + to + " " + y);
       Thread.sleep(1500);
-      String during = MainActivity.lastClockLine;
+      String during = lineOf(ACT);
       log("clip line while the handle is held: " + during);
       exec("input motionevent UP " + to + " " + y);
       Thread.sleep(4000);
 
-      String after = MainActivity.lastClockLine;
+      String after = lineOf(ACT);
       log("clip line after the trim: " + after);
       String top = execCapture("dumpsys activity top");
       boolean inApp = top.contains("com.mahmoud.videoeditor");
@@ -369,6 +369,7 @@ public class PreviewDeviceTest {
   @Test public void aTrimToAKeyframeKeepsTheBurnedNumberAndTheClockTogether() throws Exception {
     final File clip = stage("clip30.mp4");
     ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    bind(s);
     Thread.sleep(1500);
     onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
         new Intent().setData(Uri.fromFile(clip)));});
@@ -386,13 +387,13 @@ public class PreviewDeviceTest {
     float durMs = 30000f;
     float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
     float left = (box[2] - durMs * ppm) / 2f;
-    int from = box[0] + (int) (left + durMs * ppm - 3 * dens);
+    int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
     int to = box[0] + (int) (left + durMs * ppm * (20000f / durMs));
     log("keyframe shot: handle from " + from + " to " + to + " (ppm=" + ppm + ")");
     exec("input motionevent DOWN " + from + " " + y);
     exec("input motionevent MOVE " + to + " " + y);
     Thread.sleep(2500);
-    String during = MainActivity.lastClockLine;
+    String during = lineOf(ACT);
     log("keyframe shot line while held: " + during);
     /* اللقطة بتتاخد والمقبض لسه ماسك: بعد ما يسب، الساعة بترجع لموضع المشغل اللي متساب
        300 مللي جوه الاختيار فبتقرا 00:19 — والرقم المحروق في الفريم 20، فيتناقضوا في الصورة. */
@@ -414,6 +415,7 @@ public class PreviewDeviceTest {
   @Test public void twoKeyframesShowTwoDifferentFrames() throws Exception {
     final File clip = stage("clip30.mp4");
     ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    bind(s);
     Thread.sleep(1500);
     onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
         new Intent().setData(Uri.fromFile(clip)));});
@@ -431,7 +433,7 @@ public class PreviewDeviceTest {
     float durMs = 30000f;
     float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
     float left = (box[2] - durMs * ppm) / 2f;
-    int from = box[0] + (int) (left + durMs * ppm - 3 * dens);
+    int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
 
     long[] targets = {10000L, 20000L};
     String[] lines = new String[2];
@@ -440,7 +442,7 @@ public class PreviewDeviceTest {
       exec("input motionevent DOWN " + from + " " + y);
       exec("input motionevent MOVE " + to + " " + y);
       Thread.sleep(2500);
-      lines[i] = MainActivity.lastClockLine;
+      lines[i] = lineOf(ACT);
       log("two keyframes " + i + " target " + (targets[i] / 1000) + " s: " + lines[i]);
       shot("trim_" + (targets[i] / 1000) + "s.png");
       exec("input motionevent UP " + to + " " + y);
@@ -487,5 +489,12 @@ public class PreviewDeviceTest {
     return null;
   }
   private static void onMain(Runnable r) { InstrumentationRegistry.getInstrumentation().runOnMainSync(r); }
+
+
+  /** السطر من نشاط التست نفسه، مش من الحقل الساكن: لو فضل نشاط قديم حي بيكتب في نفس الحقل الساكن
+   *  التست بيقرا سطر مش بتاعه. */
+  private static MainActivity ACT;
+  private static void bind(ActivityScenario<MainActivity> s) { onMain(() -> { ACT = current(); }); }
+  private static String lineOf(MainActivity a) { return a == null ? "" : a.timecode.getText().toString(); }
 
 }
