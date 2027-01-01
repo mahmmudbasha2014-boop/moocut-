@@ -842,8 +842,17 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
+   /* الشريط بيتقاس بعد ما يتخطّط فعلاً: تحت حمل الـshard كان العرض بيتقري صفر، فالضغطة تقع على
+      الحافة الشمال والسحب ما بيحركش المشغل، والقص يطلع ٦٣٨ مللي بدل ما يعدّي ٨٠٠ — والتست كان
+      بيفشل قبل ما يوصل لحفظ المشروع أصلاً. */
    final int[] geo=new int[4];
-   onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   for(int i=0;i<40;i++){
+     onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+     if(geo[2]>200&&geo[3]>40)break;
+     Thread.sleep(250);
+   }
+   android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
+   Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -1604,8 +1613,17 @@ public class EditorDeviceTest {
    onMain(()->{MainActivity a=current(MainActivity.class);a.start.setText(String.valueOf(startSec));a.end.setText(String.valueOf(endSec));});
    Thread.sleep(1200);
    // move the playhead into the clip, split, and delete the middle part
+   /* الشريط بيتقاس بعد ما يتخطّط فعلاً: تحت حمل الـshard كان العرض بيتقري صفر، فالضغطة تقع على
+      الحافة الشمال والسحب ما بيحركش المشغل، والقص يطلع ٦٣٨ مللي بدل ما يعدّي ٨٠٠ — والتست كان
+      بيفشل قبل ما يوصل لحفظ المشروع أصلاً. */
    final int[] geo=new int[4];
-   onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   for(int i=0;i<40;i++){
+     onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+     if(geo[2]>200&&geo[3]>40)break;
+     Thread.sleep(250);
+   }
+   android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
+   Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t1=android.os.SystemClock.uptimeMillis();
@@ -1866,8 +1884,17 @@ public class EditorDeviceTest {
    onMain(()->{MainActivity a=current(MainActivity.class);act[0]=a;});
    android.util.Log.i("MOOCUTMEASURE","STEP 3b activity held="+(act[0]!=null));
    // move the playhead and cut the start there
+   /* الشريط بيتقاس بعد ما يتخطّط فعلاً: تحت حمل الـshard كان العرض بيتقري صفر، فالضغطة تقع على
+      الحافة الشمال والسحب ما بيحركش المشغل، والقص يطلع ٦٣٨ مللي بدل ما يعدّي ٨٠٠ — والتست كان
+      بيفشل قبل ما يوصل لحفظ المشروع أصلاً. */
    final int[] geo=new int[4];
-   onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   for(int i=0;i<40;i++){
+     onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+     if(geo[2]>200&&geo[3]>40)break;
+     Thread.sleep(250);
+   }
+   android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
+   Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    android.util.Log.i("MOOCUTMEASURE","STEP 4 swipe the timeline");
@@ -3284,8 +3311,17 @@ public class EditorDeviceTest {
    Assert.assertNotNull("editor did not open",exp[0]);
    Thread.sleep(2500);
    // drag the playhead leftwards on the timeline (the axis is centred on the playhead, so a left drag moves forward in time)
+   /* الشريط بيتقاس بعد ما يتخطّط فعلاً: تحت حمل الـshard كان العرض بيتقري صفر، فالضغطة تقع على
+      الحافة الشمال والسحب ما بيحركش المشغل، والقص يطلع ٦٣٨ مللي بدل ما يعدّي ٨٠٠ — والتست كان
+      بيفشل قبل ما يوصل لحفظ المشروع أصلاً. */
    final int[] geo=new int[4];
-   onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+   for(int i=0;i<40;i++){
+     onMain(()->{MainActivity a=current(MainActivity.class);int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
+     if(geo[2]>200&&geo[3]>40)break;
+     Thread.sleep(250);
+   }
+   android.util.Log.i("MOOCUTMEASURE","STEP 3c bar geometry "+geo[0]+","+geo[1]+" "+geo[2]+"x"+geo[3]);
+   Assert.assertTrue("the trim bar was never laid out ("+geo[2]+"x"+geo[3]+")",geo[2]>200&&geo[3]>40);
    android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
    long t0=android.os.SystemClock.uptimeMillis();

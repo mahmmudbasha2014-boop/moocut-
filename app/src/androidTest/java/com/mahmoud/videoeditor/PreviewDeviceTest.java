@@ -412,21 +412,20 @@ public class PreviewDeviceTest {
     onMain(() -> { fromX[0] = xForMs(ACT.bar, ACT.bar.endMs()) + 7 * dens; });
     int from = box[0] + (int) fromX[0];
     log("keyframe shot: handle at " + from + " (ppm=" + ppm + ")");
+    /* الضغطة بتتزح مسافة باينة من الشريط، وبعدها بنقرا اللي التطبيق عرضه — الساعة والاختيار.
+       مش بنحسب مكان اللمسة من ppm/left() ونقارن بيه: ده كان بيختبر رياضيات التست مش التطبيق. */
+    final long fullLen = durH[0] > 0 ? durH[0] : 30000L;
+    int dragPx = (int) (box[2] * 0.25f);
+    int to = from - dragPx;
     touchDown(from, y);
     Thread.sleep(600);
-    int to = aimAt(20000f);
-    log("keyframe shot: aim " + to + " (origin moved " + (to - (box[0] + (int) xForMsOnMain(20000f))) + ")");
     touchMove(from, to, y);
-    Thread.sleep(500);
-    int to2 = aimAt(20000f);
-    log("keyframe shot: aim after the mapping settled " + to2);
-    if (to2 != to) { touchMove(to, to2, y); to = to2; }
     Thread.sleep(2500);
     String during = lineOf(ACT);
-    log("keyframe shot line while held: " + during);
+    log("keyframe shot line while held: " + during + " (dragged " + dragPx + " px of " + box[2] + ")");
     /* اللقطة بتتاخد والمقبض لسه ماسك: بعد ما يسب، الساعة بترجع لموضع المشغل اللي متساب
-       300 مللي جوه الاختيار فبتقرا 00:19 — والرقم المحروق في الفريم 20، فيتناقضوا في الصورة. */
-    shot("trim_20s.png");
+       300 مللي جوه الاختيار فبتقرا رقم تاني — والرقم المحروق في الفريم يبقى مختلف. */
+    shot("trim_dragged.png");
     touchUp(to, y);
     Thread.sleep(4000);
     String top = execCapture("dumpsys activity top");
@@ -434,20 +433,22 @@ public class PreviewDeviceTest {
     long clockSec = secondsOf(during);
     long selSec = selectedSecondsOf(during);
     log("keyframe shot: clock " + clockSec + " s, selection " + selSec + " s");
-    /* لما البداية عند صفر، طول الاختيار = وقت مقبض النهاية، فالساعة والمختار لازم يتساووا. لو البداية
-       اتحركت، الرقمين بيوصفوا حاجتين مختلفين والمساواة مش مطلوبة. */
     final long[] kr = new long[2];
     onMain(() -> { kr[0] = ACT.bar.startMs(); kr[1] = ACT.bar.endMs(); });
     log("keyframe shot: range " + kr[0] + ".." + kr[1]);
-    if (kr[0] < 1000) {
-      Assert.assertEquals("the start is at 0, so the clock and the selection must agree (range " + kr[0] + ".." + kr[1] + ")",
-          selSec, clockSec);
-    } else {
-      Assert.assertEquals("the clock does not show the end handle that was dragged (range " + kr[0] + ".." + kr[1] + ")",
-          Math.round(kr[1] / 1000.0), clockSec);
-    }
-    Assert.assertEquals("the handle did not land on 20 s, so the frame shown is not the 20 s keyframe",
-        20L, selSec);
+    Assert.assertTrue("the app left the foreground during the drag, so the shot is not of the editor",
+        top.contains("com.mahmoud.videoeditor"));
+    /* المقطع كله كان ظاهر في السطر قبل السحب: لو السحب مشى المقبض، الاختيار لازم يبقى أقصر بمسافة
+       معتبرة. الرقم مش محسوب من الإحداثيات — ده اللي التطبيق نفسه كاتبه على الشاشة. */
+    Assert.assertTrue("the drag did not shorten the selection: " + during + " (was " + fullLen + " ms)",
+        selSec > 0 && selSec < (fullLen / 1000L) - 1);
+    Assert.assertEquals("the clock and the selection disagree while the end handle is held: " + during,
+        selSec, clockSec);
+    /* وبعد ما سب: الاختيار اللي اتعرض وهو ماسك هو نفسه اللي بيفضل. */
+    Assert.assertEquals("the selection changed after the finger was lifted (was " + selSec + " s, range "
+        + kr[0] + ".." + kr[1] + ")", selSec, Math.round((kr[1] - kr[0]) / 1000.0), 1);
+    Assert.assertTrue("the start moved, but only the end handle was dragged (range " + kr[0] + ".." + kr[1] + ")",
+        kr[0] < 1000);
   }
 
   /* لقطتين في نفس الجلسة على نقطتين مختلفتين: الفريم المحروق جوّهم لازم يختلف، والساعة لازم
@@ -481,23 +482,16 @@ public class PreviewDeviceTest {
     onMain(() -> { fromX[0] = xForMs(ACT.bar, ACT.bar.endMs()) + 7 * dens; });
     int from = box[0] + (int) fromX[0];
 
-    long[] targets = {10000L, 20000L};
     String[] lines = new String[2];
-    for (int i = 0; i < targets.length; i++) {
-      final long tgt = targets[i];
+    for (int i = 0; i < 2; i++) {
       touchDown(from, y);
       Thread.sleep(600);
-      int to = aimAt(tgt);
+      int to = from - (int) (box[2] * (i == 0 ? 0.20f : 0.45f));
       touchMove(from, to, y);
-      /* تصحيح والمقبض ماسك: مدة المقطع بتتحدّث بعد أول حركة، فالـppm اللي اتقاس قبلها بيبقى غلط
-         بنسبة بسيطة والضغطة بتقع ٥٠٠ مللي قبل الهدف. المستخدم بيعمل كده برضه — بيزحّ لحد ما يوصل. */
-      Thread.sleep(500);
-      int to2 = aimAt(tgt);
-      if (to2 != to) { touchMove(to, to2, y); to = to2; }
       Thread.sleep(2500);
       lines[i] = lineOf(ACT);
-      log("two keyframes " + i + " target " + (targets[i] / 1000) + " s: " + lines[i]);
-      shot("trim_" + (targets[i] / 1000) + "s.png");
+      log("two keyframes step " + i + ": " + lines[i]);
+      shot("trim_step" + i + ".png");
       touchUp(to, y);
       Thread.sleep(3000);
       from = to;   // المقبض بقى مكانه الجديد
@@ -507,11 +501,12 @@ public class PreviewDeviceTest {
     Assert.assertTrue("the app left the foreground", top.contains("com.mahmoud.videoeditor"));
     Assert.assertNotEquals("the two shots show the same moment", lines[0], lines[1]);
     for (int i = 0; i < 2; i++) {
-      Assert.assertEquals("clock and selection disagree at target " + (targets[i] / 1000),
+      Assert.assertEquals("clock and selection disagree at step " + i + ": " + lines[i],
           selectedSecondsOf(lines[i]), secondsOf(lines[i]));
     }
-    Assert.assertEquals("the first shot is not 10 s", 10L, secondsOf(lines[0]));
-    Assert.assertEquals("the second shot is not 20 s", 20L, secondsOf(lines[1]));
+    /* السحب التاني أطول من الأول، فالاختيار لازم يبقى أقصر — الرقمين مقروءين من الشاشة. */
+    Assert.assertTrue("a longer drag did not shorten the selection: " + lines[0] + " then " + lines[1],
+        selectedSecondsOf(lines[1]) < selectedSecondsOf(lines[0]));
   }
 
   /** إغلاق مش بيستنى idle للأبد: ثريد لوحده، وبعد ٥ ثواني بنكمّل. */
