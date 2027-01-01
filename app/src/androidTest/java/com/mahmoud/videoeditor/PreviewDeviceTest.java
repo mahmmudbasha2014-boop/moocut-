@@ -339,12 +339,11 @@ public class PreviewDeviceTest {
       onMain(() -> { hX[0] = xForMs(ACT.bar, ACT.bar.endMs()) + 7 * dens; });
       int handleX = box[0] + (int) hX[0];
       int from = handleX;
-      final float[] toX = new float[1];
-      onMain(() -> { toX[0] = xForMs(ACT.bar, durMs * 0.60f); });
-      int to = box[0] + (int) toX[0];
-      log("handle at " + handleX + " (ppm=" + ppm + " left=" + left + ")");
       touchDown(from, y);
+      Thread.sleep(600);
+      int to = aimAt(durMs * 0.60f);
       touchMove(from, to, y);
+      log("handle at " + handleX + " aim " + to + " (ppm=" + ppm + " left=" + left + ")");
       Thread.sleep(1500);
       String during = lineOf(ACT);
       log("clip line while the handle is held: " + during);
@@ -412,11 +411,11 @@ public class PreviewDeviceTest {
     final float[] fromX = new float[1];
     onMain(() -> { fromX[0] = xForMs(ACT.bar, ACT.bar.endMs()) + 7 * dens; });
     int from = box[0] + (int) fromX[0];
-    final float[] toX = new float[1];
-    onMain(() -> { toX[0] = xForMs(ACT.bar, 20000f); });
-    int to = box[0] + (int) toX[0];
-    log("keyframe shot: handle from " + from + " to " + to + " (ppm=" + ppm + ")");
+    log("keyframe shot: handle at " + from + " (ppm=" + ppm + ")");
     touchDown(from, y);
+    Thread.sleep(600);
+    int to = aimAt(20000f);
+    log("keyframe shot: aim " + to + " (origin moved " + (to - (box[0] + (int) xForMsOnMain(20000f))) + ")");
     touchMove(from, to, y);
     Thread.sleep(2500);
     String during = lineOf(ACT);
@@ -481,11 +480,10 @@ public class PreviewDeviceTest {
     long[] targets = {10000L, 20000L};
     String[] lines = new String[2];
     for (int i = 0; i < targets.length; i++) {
-      final float[] toX = new float[1];
       final long tgt = targets[i];
-      onMain(() -> { toX[0] = xForMs(ACT.bar, tgt); });
-      int to = box[0] + (int) toX[0];
       touchDown(from, y);
+      Thread.sleep(600);
+      int to = aimAt(tgt);
       touchMove(from, to, y);
       Thread.sleep(2500);
       lines[i] = lineOf(ACT);
@@ -578,10 +576,21 @@ public class PreviewDeviceTest {
 
   /** مكان الميلي ثانية دي على الشريط، بسؤال الشريط نفسه — مش بحساب ppm من مدة مفترضة.
    *  كل الأرقام كانت بتقع ٥٪ قبل الهدف لأن الـppm المحسوب في التست مش نفس الـppm اللي الشريط بيرسم بيه. */
+  private static float xForMsOnMain(float ms) { final float[] o = new float[1]; onMain(() -> { o[0] = xForMs(ACT.bar, ms); }); return o[0]; }
   private static float xForMs(TrimBar bar, float ms) {
     float lo = 0, hi = bar.getWidth();
     for (int i = 0; i < 40; i++) { float mid = (lo + hi) / 2f; if (bar.msAtForTest(mid) < ms) lo = mid; else hi = mid; }
     return (lo + hi) / 2f;
+  }
+
+
+  /** مكان الهدف على الشاشة، مقروء من الشريط لحظة الحساب: أصل الشريط على الشاشة بيتزح بعد أول لمسة
+   *  (سطر الساعة بيتغير عرضه فالتخطيط بيتحرك)، فالرقم المحسوب قبل اللمسة بيقع ٥–١٣ بكسل بعيد. */
+  private static int aimAt(float ms) {
+    final int[] out = new int[1];
+    onMain(() -> { int[] loc = new int[2]; ACT.bar.getLocationOnScreen(loc);
+      out[0] = loc[0] + (int) xForMs(ACT.bar, ms); });
+    return out[0];
   }
 
 }
