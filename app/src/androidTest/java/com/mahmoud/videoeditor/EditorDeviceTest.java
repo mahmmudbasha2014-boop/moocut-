@@ -1205,9 +1205,11 @@ public class EditorDeviceTest {
     android.graphics.Canvas c=new android.graphics.Canvas(b);a.titleView.draw(c);
     int n=0;for(int y=0;y<b.getHeight();y+=3)for(int x=0;x<b.getWidth();x+=3)if((b.getPixel(x,y)>>>24)>8)n++;
     b.recycle();painted[0]=n;});
-   final int[] size={0,0,0};
-   onMain(()->{MainActivity a=current(MainActivity.class);size[0]=a.titleView.getWidth();size[1]=a.titleView.getHeight();size[2]=a.titleView.isLaidOut()?1:0;});
-   Assert.assertTrue("the title preview drew "+painted[0]+" pixels; it must draw something (view "+size[0]+"x"+size[1]+" laidOut="+size[2]+")",painted[0]>20);
+   final int[] size={0,0,0,0,0};
+   onMain(()->{MainActivity a=current(MainActivity.class);size[0]=a.titleView.getWidth();size[1]=a.titleView.getHeight();size[2]=a.titleView.isLaidOut()?1:0;
+    try{java.lang.reflect.Field fw=CaptionPreview.class.getDeclaredField("vw");fw.setAccessible(true);size[3]=fw.getInt(a.titleView);
+        java.lang.reflect.Field fh=CaptionPreview.class.getDeclaredField("vh");fh.setAccessible(true);size[4]=fh.getInt(a.titleView);}catch(Exception ignored){}});
+   Assert.assertTrue("the title preview drew "+painted[0]+" pixels; it must draw something (view "+size[0]+"x"+size[1]+" laidOut="+size[2]+" video "+size[3]+"x"+size[4]+")",painted[0]>20);
   }
  }
 
