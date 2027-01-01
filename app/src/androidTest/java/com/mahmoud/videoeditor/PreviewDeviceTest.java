@@ -298,6 +298,9 @@ public class PreviewDeviceTest {
   /** A trimmed selection must say how much is selected: the clock's denominator is the whole clip, and a
    *  reader can take it for the length of the file that will be saved. This test is separate from the drag
    *  one on purpose: the drag test has to keep proving what it proved before. */
+  /* مقبض النهاية مرسوم عند آخر الشريط بالظبط. الضغط قبله بـ٧dp (برّه الشريط) كان بيمسك مقبض
+     البداية في بعض الرنّات، فالساعة تقرا وقت البداية والمختار يقيس الطول — رقمين مختلفين لحاجة واحدة.
+     بنمسك ٣dp جوه الشريط، على المقبض نفسه. */
   @Test public void aTrimmedSelectionSaysHowMuchIsSelected() throws Exception {
     final File clip = stage("clip30.mp4");
     {
@@ -328,7 +331,7 @@ public class PreviewDeviceTest {
       float durMs = 30000f;
       float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
       float left = (box[2] - durMs * ppm) / 2f;
-      int handleX = box[0] + (int) (left + durMs * ppm + 7 * dens);
+      int handleX = box[0] + (int) (left + durMs * ppm - 3 * dens);
       int from = handleX;
       int to = box[0] + (int) (left + durMs * ppm * 0.60f);
       log("handle at " + handleX + " (ppm=" + ppm + " left=" + left + ")");
@@ -383,7 +386,7 @@ public class PreviewDeviceTest {
     float durMs = 30000f;
     float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
     float left = (box[2] - durMs * ppm) / 2f;
-    int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
+    int from = box[0] + (int) (left + durMs * ppm - 3 * dens);
     int to = box[0] + (int) (left + durMs * ppm * (20000f / durMs));
     log("keyframe shot: handle from " + from + " to " + to + " (ppm=" + ppm + ")");
     exec("input motionevent DOWN " + from + " " + y);
@@ -428,7 +431,7 @@ public class PreviewDeviceTest {
     float durMs = 30000f;
     float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
     float left = (box[2] - durMs * ppm) / 2f;
-    int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
+    int from = box[0] + (int) (left + durMs * ppm - 3 * dens);
 
     long[] targets = {10000L, 20000L};
     String[] lines = new String[2];

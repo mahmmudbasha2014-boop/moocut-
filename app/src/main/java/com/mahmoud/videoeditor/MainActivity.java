@@ -809,9 +809,19 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    if(panelSheet==null)return;
    int avail=b-t;if(avail<=0)return;
    int gap=dp(34)+dp(84)+dp(4), previewMin=dp(150), sheetMin=dp(120);
-   int sheetH=Math.max(dp(170),Math.min(dp(360),(int)(avail*0.45f)));
-   int room=avail-gap;
-   if(room-sheetH<previewMin)sheetH=Math.max(sheetMin,room-previewMin);
+   int room=Math.max(0,avail-gap);
+   int wantSheet=Math.max(dp(170),Math.min(dp(360),(int)(avail*0.45f)));
+   android.view.ViewGroup.LayoutParams flp=fl.getLayoutParams();
+   boolean tight=room-wantSheet<previewMin;
+   /* مساحة ضيقة (كيبورد مفتوح): المعاينة بارتفاع ثابت previewMin والشيت تاخد الباقي.
+      مساحة كافية: المعاينة weight والشيت ٤٥٪ زي الأصل. غير كده الـweight بيضغط المعاينة لصفر
+      (الرن 53116294119: "the title preview drew 0 pixels (view 308x0)"). */
+   int wantFlWeight=tight?0:1, wantFlH=tight?previewMin:0;
+   if(flp instanceof LinearLayout.LayoutParams){
+    LinearLayout.LayoutParams q=(LinearLayout.LayoutParams)flp;
+    if(q.weight!=wantFlWeight||q.height!=wantFlH){q.weight=wantFlWeight;q.height=wantFlH;fl.setLayoutParams(q);}
+   }
+   int sheetH=tight?Math.max(sheetMin,room-previewMin):wantSheet;
    android.view.ViewGroup.LayoutParams lp=panelSheet.getLayoutParams();
    if(lp!=null&&lp.height!=sheetH){lp.height=sheetH;panelSheet.setLayoutParams(lp);}
   });
