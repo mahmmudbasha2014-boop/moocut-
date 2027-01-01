@@ -417,6 +417,10 @@ public class PreviewDeviceTest {
     int to = aimAt(20000f);
     log("keyframe shot: aim " + to + " (origin moved " + (to - (box[0] + (int) xForMsOnMain(20000f))) + ")");
     touchMove(from, to, y);
+    Thread.sleep(500);
+    int to2 = aimAt(20000f);
+    log("keyframe shot: aim after the mapping settled " + to2);
+    if (to2 != to) { touchMove(to, to2, y); to = to2; }
     Thread.sleep(2500);
     String during = lineOf(ACT);
     log("keyframe shot line while held: " + during);
@@ -485,6 +489,11 @@ public class PreviewDeviceTest {
       Thread.sleep(600);
       int to = aimAt(tgt);
       touchMove(from, to, y);
+      /* تصحيح والمقبض ماسك: مدة المقطع بتتحدّث بعد أول حركة، فالـppm اللي اتقاس قبلها بيبقى غلط
+         بنسبة بسيطة والضغطة بتقع ٥٠٠ مللي قبل الهدف. المستخدم بيعمل كده برضه — بيزحّ لحد ما يوصل. */
+      Thread.sleep(500);
+      int to2 = aimAt(tgt);
+      if (to2 != to) { touchMove(to, to2, y); to = to2; }
       Thread.sleep(2500);
       lines[i] = lineOf(ACT);
       log("two keyframes " + i + " target " + (targets[i] / 1000) + " s: " + lines[i]);
