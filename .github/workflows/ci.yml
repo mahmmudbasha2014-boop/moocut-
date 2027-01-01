@@ -182,7 +182,7 @@ jobs:
             cat feel_perf.txt || true
             ls -l scenario_export.mp4 || true
             adb exec-out screencap -p > screen_end.png || true
-            exit $(cat /tmp/rc.txt)
+            rc=$(cat /tmp/rc.txt); if [ "$rc" = "124" ]; then last=$(grep -a "INSTRUMENTATION_STATUS: test=" /tmp/res-${{ matrix.name }}.log 2>/dev/null | tail -1 | sed "s/.*test=//"); echo "::error title=timeout::${{ matrix.name }} hit its ${{ matrix.cap }}s cap while running $last — this is a TIME CAP, not a failing test"; echo "==== SHARD TIMEOUT ${{ matrix.name }} cap=${{ matrix.cap }}s last_test=$last ===="; exit 124; fi; exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
