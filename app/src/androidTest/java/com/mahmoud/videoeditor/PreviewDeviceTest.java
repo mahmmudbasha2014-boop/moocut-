@@ -328,7 +328,11 @@ public class PreviewDeviceTest {
          12 px inside was in the system back gesture (run 52346450077 left the app). */
       float dens = InstrumentationRegistry.getInstrumentation().getTargetContext()
           .getResources().getDisplayMetrics().density;
-      float durMs = 30000f;
+      /* مدة المقطع من التطبيق نفسه، مش ٣٠٠٠٠ مفترضة: clip30.mp4 مدته الحقيقية أقل من ٣٠ ثانية،
+       فكل نقطة محسوبة على ٣٠ ثانية كانت بتقع ٥٪ قبل الهدف (١٠ ث → 9.5، ٢٠ ث → 19). */
+    final long[] durH = new long[1];
+    onMain(() -> { durH[0] = ACT.bar.endMs() - ACT.bar.startMs(); });
+    float durMs = durH[0] > 0 ? durH[0] : 30000f;
       float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
       float left = (box[2] - durMs * ppm) / 2f;
       int handleX = box[0] + (int) (left + durMs * ppm + 7 * dens);
@@ -394,7 +398,11 @@ public class PreviewDeviceTest {
     int y = box[1] + box[3] / 2;
     float dens = InstrumentationRegistry.getInstrumentation().getTargetContext()
         .getResources().getDisplayMetrics().density;
-    float durMs = 30000f;
+    /* مدة المقطع من التطبيق نفسه، مش ٣٠٠٠٠ مفترضة: clip30.mp4 مدته الحقيقية أقل من ٣٠ ثانية،
+       فكل نقطة محسوبة على ٣٠ ثانية كانت بتقع ٥٪ قبل الهدف (١٠ ث → 9.5، ٢٠ ث → 19). */
+    final long[] durH = new long[1];
+    onMain(() -> { durH[0] = ACT.bar.endMs() - ACT.bar.startMs(); });
+    float durMs = durH[0] > 0 ? durH[0] : 30000f;
     float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
     float left = (box[2] - durMs * ppm) / 2f;
     int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
@@ -451,7 +459,11 @@ public class PreviewDeviceTest {
     int y = box[1] + box[3] / 2;
     float dens = InstrumentationRegistry.getInstrumentation().getTargetContext()
         .getResources().getDisplayMetrics().density;
-    float durMs = 30000f;
+    /* مدة المقطع من التطبيق نفسه، مش ٣٠٠٠٠ مفترضة: clip30.mp4 مدته الحقيقية أقل من ٣٠ ثانية،
+       فكل نقطة محسوبة على ٣٠ ثانية كانت بتقع ٥٪ قبل الهدف (١٠ ث → 9.5، ٢٠ ث → 19). */
+    final long[] durH = new long[1];
+    onMain(() -> { durH[0] = ACT.bar.endMs() - ACT.bar.startMs(); });
+    float durMs = durH[0] > 0 ? durH[0] : 30000f;
     float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
     float left = (box[2] - durMs * ppm) / 2f;
     int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
