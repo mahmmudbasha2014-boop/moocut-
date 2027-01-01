@@ -3672,17 +3672,37 @@ public class EditorDeviceTest {
   return null;
  }
  /** Closes whichever panel is open, so the tool bar can be used again. */
+ /** آخر MainActivity حية، من غير ActivityScenario.onActivity.
+  *  السبب: onActivity بتنادي Instrumentation.waitForIdleSync الأول، واللي بيستنى الـmain queue تبقى
+  *  idle. بعد أي gesture بيفضل في الـqueue sync barrier ما بينزلش، فالتست يعلّق للأبد (الستاك كان:
+  *  Idler.waitForIdle ← waitForIdleSync ← ActivityScenario.onActivity). runOnMainSync بتنفّذ من غير
+  *  ما تستنى idle، فبنجيب الـactivity من ActivityThread وبعدين نستخدمها. */
+ private static MainActivity currentActivity(){
+  try{
+   Class<?> at=Class.forName("android.app.ActivityThread");
+   Object th=at.getMethod("currentActivityThread").invoke(null);
+   java.lang.reflect.Field f=at.getDeclaredField("mActivities");f.setAccessible(true);
+   java.util.Map<?,?> acts=(java.util.Map<?,?>)f.get(th);
+   for(Object rec:acts.values()){
+    java.lang.reflect.Field af=rec.getClass().getDeclaredField("activity");af.setAccessible(true);
+    Object a=af.get(rec);
+    if(a instanceof MainActivity&&!((MainActivity)a).isFinishing())return (MainActivity)a;
+   }
+  }catch(Exception e){throw new RuntimeException("currentActivity",e);}
+  return null;
+ }
+ private static void onMain(Runnable r){InstrumentationRegistry.getInstrumentation().runOnMainSync(r);}
+
  private void closePanelIfOpen(ActivityScenario<MainActivity> s) throws Exception {
   final boolean[] open={false};
-  s.onActivity((MainActivity x)->{android.view.View v=findText(x.getWindow().getDecorView(),"تأكيد");open[0]=v!=null&&v.isShown();if(open[0])v.performClick();});
+  onMain(()->{MainActivity x=currentActivity();android.view.View v=findText(x.getWindow().getDecorView(),"تأكيد");open[0]=v!=null&&v.isShown();if(open[0])v.performClick();});
   if(open[0])Thread.sleep(500);
  }
- /** Opens a tool in the eight-tool bar. The older tools now live as chips inside «قص», and the
-  *  auto-caption switch lives inside «نص», so this walks that path when the bar has no such icon. */
  /** Clicks a control inside one panel only, so a same-named home-screen tile is never hit instead. */
  private boolean clickInPanel(ActivityScenario<MainActivity> s,final int idx,final String label) throws Exception {
   final boolean[] hit={false};
-  s.onActivity((MainActivity x)->{try{
+  onMain(()->{try{
+   MainActivity x=currentActivity();
    java.lang.reflect.Field f=MainActivity.class.getDeclaredField("panels");f.setAccessible(true);
    android.view.ViewGroup[] ps=(android.view.ViewGroup[])f.get(x);
    android.view.View v=ps[idx]==null?null:findText(ps[idx],label);
@@ -3695,14 +3715,14 @@ public class EditorDeviceTest {
   *  auto-caption switch lives inside «نص», so this walks that path when the bar has no such icon. */
  private void openTool(ActivityScenario<MainActivity> s,String label) throws Exception {
   final boolean[] hit={false};
-  s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),label);if(v!=null){v.performClick();hit[0]=true;}});
+  onMain(()->{MainActivity x=currentActivity();android.view.View v=findDesc(x.getWindow().getDecorView(),label);if(v!=null){v.performClick();hit[0]=true;}});
   if(hit[0]){Thread.sleep(700);return;}
   closePanelIfOpen(s);
-  s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"قص");Assert.assertNotNull("trim tool",v);v.performClick();});
+  onMain(()->{MainActivity x=currentActivity();android.view.View v=findDesc(x.getWindow().getDecorView(),"قص");Assert.assertNotNull("trim tool",v);v.performClick();});
   Thread.sleep(700);
   if(clickInPanel(s,0,label))return;
   closePanelIfOpen(s);
-  s.onActivity((MainActivity x)->{android.view.View v=findDesc(x.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",v);v.performClick();});
+  onMain(()->{MainActivity x=currentActivity();android.view.View v=findDesc(x.getWindow().getDecorView(),"نص");Assert.assertNotNull("text tool",v);v.performClick();});
   Thread.sleep(700);
   Assert.assertTrue("no control named "+label,clickInPanel(s,2,label));
  }
