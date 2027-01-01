@@ -104,13 +104,13 @@ public class PreviewDeviceTest {
     {
       ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
       Thread.sleep(1500);
-      s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
-          new Intent().setData(Uri.fromFile(clip))));
+      onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
+          new Intent().setData(Uri.fromFile(clip)));});
       Thread.sleep(6000);
 
       final int[] barBox = new int[4];
       final String[] clockBefore = new String[1];
-      s.onActivity(a -> {
+      onMain(() -> {MainActivity a = current();{
         int[] loc = new int[2];
         a.bar.getLocationOnScreen(loc);
         barBox[0] = loc[0];
@@ -118,7 +118,7 @@ public class PreviewDeviceTest {
         barBox[2] = a.bar.getWidth();
         barBox[3] = a.bar.getHeight();
         clockBefore[0] = a.timecode.getText().toString();
-      });
+      };});
       log("trim bar at " + barBox[0] + "," + barBox[1] + " size " + barBox[2] + "x" + barBox[3]
           + " clock before=" + clockBefore[0]);
       shot("scrub_before.png");
@@ -226,12 +226,12 @@ public class PreviewDeviceTest {
     final ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
     try {
       Thread.sleep(1500);
-      s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
-          new Intent().setData(Uri.fromFile(clip))));
+      onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
+          new Intent().setData(Uri.fromFile(clip)));});
       // wait for the editor to open
       for (int i = 0; i < 40; i++) {
         final boolean[] open = {false};
-        s.onActivity(a -> open[0] = a.video != null);
+        onMain(() -> {MainActivity a = current();open[0] = a.video != null;});
         if (open[0]) break;
         Thread.sleep(500);
       }
@@ -240,37 +240,37 @@ public class PreviewDeviceTest {
       // 1. play the way a person does: press the play button, so the app's own tick runs and hides the
       //    still-frame thumbnail. Calling video.start() directly leaves that thumbnail on top of the
       //    surface, and a screenshot then shows the thumbnail - which is not the same thing as the player.
-      s.onActivity(a -> { a.video.seekTo(0); clickPlay(a); });
+      onMain(() -> {MainActivity a = current();{ a.video.seekTo(0); clickPlay(a); };});
       Thread.sleep(2500);
       final int[] p1 = {0};
       final boolean[] playing = {false};
       final int[] size = {0, 0};
-      s.onActivity(a -> { p1[0] = a.video.getCurrentPosition(); playing[0] = a.video.isPlaying(); size[0] = a.video.videoW(); size[1] = a.video.videoH(); });
+      onMain(() -> {MainActivity a = current();{ p1[0] = a.video.getCurrentPosition(); playing[0] = a.video.isPlaying(); size[0] = a.video.videoW(); size[1] = a.video.videoH(); };});
       log("playing=" + playing[0] + " position=" + p1[0] + " size=" + size[0] + "x" + size[1]);
       final int[] beforeShot = {0};
-      s.onActivity(a -> beforeShot[0] = a.video.getCurrentPosition());
+      onMain(() -> {MainActivity a = current();beforeShot[0] = a.video.getCurrentPosition();});
       shot("preview_playing.png");
       final int[] afterShot = {0};
       final boolean[] stillOn = {false};
-      s.onActivity(a -> { afterShot[0] = a.video.getCurrentPosition(); stillOn[0] = a.video.isPlaying(); });
+      onMain(() -> {MainActivity a = current();{ afterShot[0] = a.video.getCurrentPosition(); stillOn[0] = a.video.isPlaying(); };});
       log("during the shot: " + beforeShot[0] + " -> " + afterShot[0] + " isPlaying=" + stillOn[0]);
 
       Thread.sleep(2000);
       final int[] p2 = {0};
-      s.onActivity(a -> p2[0] = a.video.getCurrentPosition());
+      onMain(() -> {MainActivity a = current();p2[0] = a.video.getCurrentPosition();});
       log("position after 2s=" + p2[0]);
       Assert.assertTrue("the preview is not playing", playing[0]);
       Assert.assertTrue("the position did not advance: " + p1[0] + " -> " + p2[0], p2[0] > p1[0] + 800);
 
       // 2. pause: the position must stop
-      s.onActivity(a -> { clickPlay(a); });
+      onMain(() -> {MainActivity a = current();{ clickPlay(a); };});
       Thread.sleep(400);
       final int[] p3 = {0};
-      s.onActivity(a -> p3[0] = a.video.getCurrentPosition());
+      onMain(() -> {MainActivity a = current();p3[0] = a.video.getCurrentPosition();});
       Thread.sleep(1200);
       final int[] p4 = {0};
       final boolean[] stillPlaying = {false};
-      s.onActivity(a -> { p4[0] = a.video.getCurrentPosition(); stillPlaying[0] = a.video.isPlaying(); });
+      onMain(() -> {MainActivity a = current();{ p4[0] = a.video.getCurrentPosition(); stillPlaying[0] = a.video.isPlaying(); };});
       log("paused at " + p3[0] + ", 1.2s later " + p4[0] + ", isPlaying=" + stillPlaying[0]);
       Assert.assertFalse("the preview kept playing after pause", stillPlaying[0]);
       Assert.assertTrue("the position moved while paused: " + p3[0] + " -> " + p4[0], Math.abs(p4[0] - p3[0]) < 250);
@@ -279,10 +279,10 @@ public class PreviewDeviceTest {
       //    UI is a number here instead of a guess.
       final Stall probe = new Stall();
       new android.os.Handler(android.os.Looper.getMainLooper()).post(probe);
-      s.onActivity(a -> a.video.seekTo(20000));
+      onMain(() -> {MainActivity a = current();a.video.seekTo(20000);});
       Thread.sleep(1500);
       final int[] p5 = {0};
-      s.onActivity(a -> p5[0] = a.video.getCurrentPosition());
+      onMain(() -> {MainActivity a = current();p5[0] = a.video.getCurrentPosition();});
       probe.run = false;
       log("main-thread worst gap around the seek: " + probe.worst + " ms");
       log("after seeking to 20000 the position is " + p5[0]);
@@ -303,18 +303,18 @@ public class PreviewDeviceTest {
     {
       ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
       Thread.sleep(1500);
-      s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
-          new Intent().setData(Uri.fromFile(clip))));
+      onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
+          new Intent().setData(Uri.fromFile(clip)));});
       Thread.sleep(6000);
 
       final int[] box = new int[4];
       final String[] before = new String[1];
-      s.onActivity(a -> {
+      onMain(() -> {MainActivity a = current();{
         int[] loc = new int[2];
         a.bar.getLocationOnScreen(loc);
         box[0] = loc[0]; box[1] = loc[1]; box[2] = a.bar.getWidth(); box[3] = a.bar.getHeight();
         before[0] = MainActivity.lastClockLine;
-      });
+      };});
       log("clip line before any trim: " + before[0]);
       shot("trim_before.png");
 
@@ -367,16 +367,16 @@ public class PreviewDeviceTest {
     final File clip = stage("clip30.mp4");
     ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
     Thread.sleep(1500);
-    s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
-        new Intent().setData(Uri.fromFile(clip))));
+    onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
+        new Intent().setData(Uri.fromFile(clip)));});
     Thread.sleep(6000);
 
     final int[] box = new int[4];
-    s.onActivity(a -> {
+    onMain(() -> {MainActivity a = current();{
       int[] loc = new int[2];
       a.bar.getLocationOnScreen(loc);
       box[0] = loc[0]; box[1] = loc[1]; box[2] = a.bar.getWidth(); box[3] = a.bar.getHeight();
-    });
+    };});
     int y = box[1] + box[3] / 2;
     float dens = InstrumentationRegistry.getInstrumentation().getTargetContext()
         .getResources().getDisplayMetrics().density;
@@ -412,16 +412,16 @@ public class PreviewDeviceTest {
     final File clip = stage("clip30.mp4");
     ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
     Thread.sleep(1500);
-    s.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_OK,
-        new Intent().setData(Uri.fromFile(clip))));
+    onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
+        new Intent().setData(Uri.fromFile(clip)));});
     Thread.sleep(6000);
 
     final int[] box = new int[4];
-    s.onActivity(a -> {
+    onMain(() -> {MainActivity a = current();{
       int[] loc = new int[2];
       a.bar.getLocationOnScreen(loc);
       box[0] = loc[0]; box[1] = loc[1]; box[2] = a.bar.getWidth(); box[3] = a.bar.getHeight();
-    });
+    };});
     int y = box[1] + box[3] / 2;
     float dens = InstrumentationRegistry.getInstrumentation().getTargetContext()
         .getResources().getDisplayMetrics().density;
@@ -463,5 +463,26 @@ public class PreviewDeviceTest {
     t.start();
     try { t.join(5000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
   }
+
+
+  /** آخر MainActivity حية، من غير ActivityScenario.onActivity: onActivity بتنادي waitForIdleSync،
+   *  والـmain queue بعد أي gesture بيفضل فيه sync barrier ما بينزلش فالتست يعلّق. */
+  private static MainActivity current() {
+    try {
+      Class<?> at = Class.forName("android.app.ActivityThread");
+      Object th = at.getMethod("currentActivityThread").invoke(null);
+      java.lang.reflect.Field f = at.getDeclaredField("mActivities");
+      f.setAccessible(true);
+      java.util.Map<?, ?> acts = (java.util.Map<?, ?>) f.get(th);
+      for (Object rec : acts.values()) {
+        java.lang.reflect.Field af = rec.getClass().getDeclaredField("activity");
+        af.setAccessible(true);
+        Object a = af.get(rec);
+        if (a instanceof MainActivity && !((MainActivity) a).isFinishing()) return (MainActivity) a;
+      }
+    } catch (Exception e) { throw new RuntimeException("current", e); }
+    return null;
+  }
+  private static void onMain(Runnable r) { InstrumentationRegistry.getInstrumentation().runOnMainSync(r); }
 
 }
