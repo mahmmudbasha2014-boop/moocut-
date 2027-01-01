@@ -810,7 +810,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    int avail=b-t;if(avail<=0)return;
    int gap=dp(34)+dp(84)+dp(4), previewMin=dp(150), sheetMin=dp(120);
    int room=Math.max(0,avail-gap);
-   int wantSheet=Math.max(dp(170),Math.min(dp(360),(int)(avail*0.45f)));
+   /* ٠٫٣٤ مش ٠٫٤٥: الشيت كانت بتاخد نص المساحة تقريبًا والمعاينة تفضل صغيرة — كاب كات بيدي
+      المعاينة معظم الشاشة والشيت تفضل قد صف أو صفين. الحد الأدنى ١٧٠dp زي ما هو عشان الكيبورد. */
+   int wantSheet=Math.max(dp(170),Math.min(dp(360),(int)(avail*0.34f)));
    android.view.ViewGroup.LayoutParams flp=fl.getLayoutParams();
    boolean tight=room-wantSheet<previewMin;
    /* مساحة ضيقة (كيبورد مفتوح): المعاينة بارتفاع ثابت previewMin والشيت تاخد الباقي.
