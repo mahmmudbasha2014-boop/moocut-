@@ -335,9 +335,13 @@ public class PreviewDeviceTest {
     float durMs = durH[0] > 0 ? durH[0] : 30000f;
       float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
       float left = (box[2] - durMs * ppm) / 2f;
-      int handleX = box[0] + (int) (left + durMs * ppm + 7 * dens);
+      final float[] hX = new float[1];
+      onMain(() -> { hX[0] = xForMs(ACT.bar, ACT.bar.endMs()) + 7 * dens; });
+      int handleX = box[0] + (int) hX[0];
       int from = handleX;
-      int to = box[0] + (int) (left + durMs * ppm * 0.60f);
+      final float[] toX = new float[1];
+      onMain(() -> { toX[0] = xForMs(ACT.bar, durMs * 0.60f); });
+      int to = box[0] + (int) toX[0];
       log("handle at " + handleX + " (ppm=" + ppm + " left=" + left + ")");
       touchDown(from, y);
       touchMove(from, to, y);
@@ -405,8 +409,12 @@ public class PreviewDeviceTest {
     float durMs = durH[0] > 0 ? durH[0] : 30000f;
     float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
     float left = (box[2] - durMs * ppm) / 2f;
-    int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
-    int to = box[0] + (int) (left + durMs * ppm * (20000f / durMs));
+    final float[] fromX = new float[1];
+    onMain(() -> { fromX[0] = xForMs(ACT.bar, ACT.bar.endMs()) + 7 * dens; });
+    int from = box[0] + (int) fromX[0];
+    final float[] toX = new float[1];
+    onMain(() -> { toX[0] = xForMs(ACT.bar, 20000f); });
+    int to = box[0] + (int) toX[0];
     log("keyframe shot: handle from " + from + " to " + to + " (ppm=" + ppm + ")");
     touchDown(from, y);
     touchMove(from, to, y);
@@ -466,12 +474,17 @@ public class PreviewDeviceTest {
     float durMs = durH[0] > 0 ? durH[0] : 30000f;
     float ppm = Math.min(400 * dens / 1000f, (box[2] - 2 * TrimBar.SIDE_INSET_DP * dens) / durMs);
     float left = (box[2] - durMs * ppm) / 2f;
-    int from = box[0] + (int) (left + durMs * ppm + 7 * dens);
+    final float[] fromX = new float[1];
+    onMain(() -> { fromX[0] = xForMs(ACT.bar, ACT.bar.endMs()) + 7 * dens; });
+    int from = box[0] + (int) fromX[0];
 
     long[] targets = {10000L, 20000L};
     String[] lines = new String[2];
     for (int i = 0; i < targets.length; i++) {
-      int to = box[0] + (int) (left + durMs * ppm * (targets[i] / durMs));
+      final float[] toX = new float[1];
+      final long tgt = targets[i];
+      onMain(() -> { toX[0] = xForMs(ACT.bar, tgt); });
+      int to = box[0] + (int) toX[0];
       touchDown(from, y);
       touchMove(from, to, y);
       Thread.sleep(2500);
@@ -560,6 +573,15 @@ public class PreviewDeviceTest {
     e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
     ua.injectInputEvent(e, true);
     e.recycle();
+  }
+
+
+  /** مكان الميلي ثانية دي على الشريط، بسؤال الشريط نفسه — مش بحساب ppm من مدة مفترضة.
+   *  كل الأرقام كانت بتقع ٥٪ قبل الهدف لأن الـppm المحسوب في التست مش نفس الـppm اللي الشريط بيرسم بيه. */
+  private static float xForMs(TrimBar bar, float ms) {
+    float lo = 0, hi = bar.getWidth();
+    for (int i = 0; i < 40; i++) { float mid = (lo + hi) / 2f; if (bar.msAtForTest(mid) < ms) lo = mid; else hi = mid; }
+    return (lo + hi) / 2f;
   }
 
 }
