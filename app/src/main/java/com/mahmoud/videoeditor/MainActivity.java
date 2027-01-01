@@ -801,11 +801,20 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      export, so a person set a title and saw it for the first time in the finished file. */
   titleView=new CaptionPreview(this);fl.addView(titleView,new FrameLayout.LayoutParams(-1,-1));
   video.onSize=()->runOnUiThread(()->{refreshMask();refreshCaptionPreview();refreshTitlePreview();});
-  /* المعاينة بارتفاع ثابت محسوب من الشاشة، مش weight: لما الكيبورد يفتح المساحة الحرة بتقِل،
-     والـweight كان بيضغط المعاينة لـ٦ بكسل — يعني اللي بيكتب عنوان مش شايفه. الرن 53106966212:
-     "the title preview drew 0 pixels (view 308x6)". */
-  {int previewH=Math.max(dp(150),Math.min(dp(300),Math.round(getResources().getDisplayMetrics().heightPixels*0.26f)));
-   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,previewH);vp.setMargins(dp(6),dp(2),dp(6),dp(2));editor.addView(fl,vp);}
+  {LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,0,1);vp.setMargins(dp(6),dp(2),dp(6),dp(2));editor.addView(fl,vp);}
+  /* المعاينة ليها حد أدنى، والشيت بتاخد اللي فاضل. قبل كده الشيت كان ارتفاعها ٤٥٪ من ارتفاع الشاشة
+     الكامل (panelHeight) مش من المتاح، فلما الكيبورد يفتح المساحة بتقِل والشيت بتفضل بنفس الحجم
+     والـweight بيضغط المعاينة لـ٦ بكسل (الرن 53106966212: "the title preview drew 0 pixels (view 308x6)"). */
+  content.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,orr,ob)->{
+   if(panelSheet==null)return;
+   int avail=b-t;if(avail<=0)return;
+   int gap=dp(34)+dp(84)+dp(4), previewMin=dp(150), sheetMin=dp(120);
+   int sheetH=Math.max(dp(170),Math.min(dp(360),(int)(avail*0.45f)));
+   int room=avail-gap;
+   if(room-sheetH<previewMin)sheetH=Math.max(sheetMin,room-previewMin);
+   android.view.ViewGroup.LayoutParams lp=panelSheet.getLayoutParams();
+   if(lp!=null&&lp.height!=sheetH){lp.height=sheetH;panelSheet.setLayoutParams(lp);}
+  });
   videoFrame=fl;fl.setVisibility(View.GONE);
   LinearLayout playRow=new LinearLayout(this);playRow.setOrientation(LinearLayout.HORIZONTAL);playRow.setGravity(Gravity.CENTER_VERTICAL);playRow.setPadding(dp(10),0,dp(10),0);editor.addView(playRow,new LinearLayout.LayoutParams(-1,dp(34)));
   play=new Button(this);play.setAllCaps(false);play.setText("▶");play.setTextSize(13);android.graphics.drawable.GradientDrawable pg=new android.graphics.drawable.GradientDrawable();pg.setShape(android.graphics.drawable.GradientDrawable.OVAL);pg.setColor(0xff00D8F0);play.setBackground(pg);play.setTextColor(0xff06121A);play.setPadding(0,0,0,0);play.setMinWidth(0);play.setMinimumWidth(0);play.setOnClickListener(v->togglePlay());
