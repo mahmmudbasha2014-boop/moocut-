@@ -3180,7 +3180,11 @@ public class EditorDeviceTest {
    Thread.sleep(700);
    final long[] removed={-1};
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{Assert.assertEquals("no part was deleted",1,act[0].holes.size());long[] h=act[0].holes.get(0);removed[0]=h[1]-h[0];});
-   openTool(s,"سرعة");
+   /* بعد السحب بالإصبع الـmain queue بيفضل فيه sync barrier ما بينزلش، وActivityScenario.onActivity
+      بتنادي waitForIdleSync الأول فتقعد مستنية للأبد (الستاك: Idler.waitForIdle ← waitForIdleSync
+      ← ActivityScenario.onActivity). runOnMainSync بتpost وبتنفّذ من غير ما تستنى idle. */
+   InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View v=findDesc(act[0].getWindow().getDecorView(),"سرعة");Assert.assertNotNull("speed tool",v);v.performClick();});
+   Thread.sleep(900);
    Thread.sleep(600);
    InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{android.view.View c=findText(act[0].getWindow().getDecorView(),"2×");Assert.assertNotNull("2x chip",c);c.performClick();});
    Thread.sleep(600);
