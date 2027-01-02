@@ -33,7 +33,14 @@ jobs:
             sleep 10
             adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -2 || true
             adb shell uiautomator dump --compressed /sdcard/ui0.xml; adb pull /sdcard/ui0.xml ui0.xml || true
-            for i in 1 2 3 4 5 6 7 8; do adb shell input tap 284 618 || true; sleep 3; adb shell screencap -p /sdcard/ref_step$i.png; adb pull /sdcard/ref_step$i.png ref_step$i.png || true; adb shell uiautomator dump --compressed /sdcard/ui_step$i.xml >/dev/null 2>&1; adb pull /sdcard/ui_step$i.xml ui_step$i.xml >/dev/null 2>&1 || true; done
+            adb shell uiautomator dump --compressed /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1 || true
+            python3 scripts/refnav.py /tmp/u.xml --list | head -20 || true
+            XY=$(python3 scripts/refnav.py /tmp/u.xml "Start fresh"); echo "tap Start fresh -> $XY"
+            adb shell input tap $XY || true
+            sleep 8
+            adb shell screencap -p /sdcard/ref_home.png; adb pull /sdcard/ref_home.png ref_home.png || true
+            adb shell uiautomator dump --compressed /sdcard/ui_home.xml >/dev/null 2>&1; adb pull /sdcard/ui_home.xml ui_home.xml >/dev/null 2>&1 || true
+            python3 scripts/refnav.py ui_home.xml --list | head -40 || true
             adb shell dumpsys window | grep -E "mCurrentFocus" | head -2 || true
             sleep 6
             adb shell screencap -p /sdcard/ref_01_launch.png; adb pull /sdcard/ref_01_launch.png ref_01_launch.png || true
