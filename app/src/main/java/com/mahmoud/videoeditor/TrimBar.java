@@ -285,7 +285,17 @@ public class TrimBar extends View {
   }
   p.setColor(0xff16202c);c.drawRect(x0,aTop,x1,aBot,p);
   if(!audioName.isEmpty()){long ae=Math.max(100,Math.min(audioMs>0?audioMs:duration,duration-audioStartMs));float ax0=x(audioStartMs),ax1=x(audioStartMs+ae);rf.set(ax0,aTop+2*d,ax1,aBot-2*d);p.setColor(0xff0e7490);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);String al="♪ "+audioName;float acx=Math.max(ax0,x0)+(Math.min(ax1,w)-Math.max(ax0,x0))/2f;float aw=p.measureText(al);if(aw>Math.min(ax1,w)-Math.max(ax0,x0)-8*d&&aw>0)p.setTextSize(Math.max(8*d,11*d*(Math.min(ax1,w)-Math.max(ax0,x0)-8*d)/aw));c.drawText(al,acx,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
-  else{rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(waveState==2?0xfff0a6a6:0xff9fb0c6);p.setTextSize(11*d);p.setTextAlign(Paint.Align.CENTER);c.drawText(waveState==2?"مسار الصوت: المقطع مافيهوش صوت — مفيش موجة تترسم":waveState==1?"مسار الصوت: صوت الفيديو شغّال — مفيش موسيقى مضافة":"مسار الصوت: بيقيس الصوت…",(Math.max(x0,0)+Math.min(x1,w))/2f,aBot-6*d,p);p.setTextAlign(Paint.Align.LEFT);}
+  else{
+   /* This row is the music row, so it talks about music. Whether the clip itself carries sound belongs to the
+      sound row above it — one sentence was doing both jobs in the wrong row. */
+   rf.set(x0+2*d,aTop+2*d,x1-2*d,aBot-2*d);p.setColor(0xff22303f);c.drawRoundRect(rf,6*d,6*d,p);
+   String music=waveState==0?"بيقرا الصوت…":"مفيش موسيقى مضافة";
+   rowText(c,music,(Math.max(x0,0)+Math.min(x1,w))/2f,aBot-6*d,Math.min(x1,w)-Math.max(x0,0)-12*d,11*d,0xff9fb0c6);
+  }
+  /* The sound row says the clip has no sound where the waveform would be, instead of leaving an empty band. */
+  if(waveState==2&&(wave==null||wave.length==0)){
+   rowText(c,"المقطع مافيهوش صوت",(Math.max(x0,0)+Math.min(x1,w))/2f,(wTop+wBot)/2f+2.5f*d,Math.min(x1,w)-Math.max(x0,0)-10*d,8*d,0xfff0a6a6);
+  }
   for(int li=0;li<lanes.size();li++){
     float rowTop=laneTop()+li*laneRowH(),rowBot=rowTop+16*d;
     p.setColor(0xff16202c);c.drawRect(x0,rowTop,x1,rowBot,p);
@@ -316,6 +326,16 @@ public class TrimBar extends View {
   rowLabel(c,tTop,tBot,"نص",cueSpans==null||cueSpans.length==0?"":cueSpans.length+" كابشن");
   baseDirty=false;
  }
+ /** Centred text inside a row that shrinks until it fits: a sentence that runs past its row is unreadable. */
+ private void rowText(Canvas c,String text,float cx,float baseline,float maxW,float size,int color){
+  if(maxW<=0)return;
+  p.setTypeface(Typeface.DEFAULT);p.setTextSize(size);p.setTextAlign(Paint.Align.CENTER);p.setColor(color);
+  float tw=p.measureText(text);
+  if(tw>maxW&&tw>0)p.setTextScaleX(Math.max(0.45f,maxW/tw));
+  c.drawText(text,cx,baseline,p);
+  p.setTextScaleX(1f);p.setTextAlign(Paint.Align.LEFT);
+ }
+
  /** One row's name, in the margin left of the strip; a small badge on the row's left edge when there is no room.
    The name ends clear of the start handle, which is drawn over that margin and would otherwise hide its first
    letter, and it is squeezed horizontally rather than dropped when the margin is narrow. Canvas only. */
