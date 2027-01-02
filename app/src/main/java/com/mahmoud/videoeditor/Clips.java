@@ -28,6 +28,8 @@ final class Clips {
     final ArrayList<Long> splits = new ArrayList<>();
     final ArrayList<long[]> holes = new ArrayList<>();
     final ArrayList<Long> order = new ArrayList<>();
+    /** Frames held still inside this clip, in source time. */
+    final ArrayList<Freeze> freezes = new ArrayList<>();
 
     Clip(Uri uri, long sourceDurationMs, String name) {
       this.uri = uri;
@@ -148,6 +150,69 @@ final class Clips {
     m.holes.addAll(a.holes);
     m.holes.addAll(b.holes);
     return m;
+  }
+
+  /** One frozen frame inside a clip: the source moment it holds and how long it holds. */
+  static final class Freeze {
+    /** Shorter than this and the hold is a stutter, not a freeze; longer and the timeline gets away from you. */
+    static final long MIN_HOLD_MS = 200, MAX_HOLD_MS = 30000;
+    final long atMs, holdMs;
+    Freeze(long atMs, long holdMs) { this.atMs = atMs; this.holdMs = holdMs; }
+  }
+
+  /**
+   * Whether a frame can be held at this moment: inside the clip's kept pieces (a freeze inside a deleted
+   * part would bring back the part that was removed), a sane hold length, and not on top of another freeze.
+   */
+  static boolean canFreeze(Clip c, long atMs, long holdMs) {
+    if (c == null) return false;
+    if (holdMs < Freeze.MIN_HOLD_MS || holdMs > Freeze.MAX_HOLD_MS) return false;
+    boolean kept = false;
+    for (long[] sg : c.segments()) if (atMs >= sg[0] && atMs <= sg[1]) { kept = true; break; }
+    if (!kept) return false;
+    for (Freeze f : c.freezes) if (Math.abs(f.atMs - atMs) < 200) return false;
+    return true;
+  }
+
+  /** Holds the frame at atMs for holdMs. Returns false and changes nothing when {@link #canFreeze} says no. */
+  static boolean freezeAt(Clip c, long atMs, long holdMs) {
+    if (!canFreeze(c, atMs, holdMs)) return false;
+    c.freezes.add(new Freeze(atMs, holdMs));
+    return true;
+  }
+
+  /** Removes the freeze at that moment, which is exactly what undoing one has to do. */
+  static boolean unfreeze(Clip c, long atMs) {
+    if (c == null) return false;
+    for (int i = 0; i < c.freezes.size(); i++) {
+      if (Math.abs(c.freezes.get(i).atMs - atMs) < 200) { c.freezes.remove(i); return true; }
+    }
+    return false;
+  }
+
+  /** How long the clip plays including the frames it holds still. */
+  static long lengthWithFreezes(Clip c) {
+    long t = c.lengthMs();
+    for (Freeze f : c.freezes) t += f.holdMs;
+    return t;
+  }
+
+  /** Where a moment of the source file lands in the exported file, ignoring the holds. */
+  static long exportOffsetOf(Clip c, long sourceMs) {
+    long off = 0;
+    for (long[] sg : c.segments()) {
+      if (sourceMs <= sg[0]) return off;
+      if (sourceMs < sg[1]) return off + (sourceMs - sg[0]);
+      off += sg[1] - sg[0];
+    }
+    return off;
+  }
+
+  /** Where a freeze starts in the exported file: the moment it holds, moved by the cuts and by every hold before it. */
+  static long freezeExportMs(Clip c, Freeze f) {
+    long off = exportOffsetOf(c, f.atMs);
+    for (Freeze g : c.freezes) if (g.atMs < f.atMs) off += g.holdMs;
+    return off;
   }
 
   static long total(List<Clip> clips) { long t = 0; for (Clip c : clips) t += c.lengthMs(); return t; }
