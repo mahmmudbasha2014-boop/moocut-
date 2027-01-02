@@ -119,7 +119,7 @@ public class TrimBar extends View {
     per side an end handle sat 23 dp from the edge - inside the system back gesture on a phone with a wide
     gesture inset, and a drag from there both moved the handle and left the app (run 52346450077). 48 dp per
     side puts the handle 41 dp in, clear of the gesture, and the strip still spans the same width. */
- static final float SIDE_INSET_DP = 48f;
+ static final float SIDE_INSET_DP = 68f;
  private float fitPpm(){float fit=(getWidth()-2*SIDE_INSET_DP*d)/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
  private float ppm(){return fitPpm()*zoom;}
  private void clampPan(){float viewMs=getWidth()/Math.max(0.0001f,ppm());panMs=Math.max(0f,Math.min(Math.max(0f,duration-viewMs),panMs));}
@@ -186,9 +186,11 @@ public class TrimBar extends View {
   if(segA>=0&&segB>segA){float sx0=x(segA),sx1=x(segB);p.setStyle(Paint.Style.STROKE);p.setColor(0xff22d3ee);p.setStrokeWidth(3*d);c.drawRect(sx0+1.5f*d,top+1.5f*d,sx1-1.5f*d,bot-1.5f*d,p);p.setStyle(Paint.Style.FILL);}
   p.setStyle(Paint.Style.FILL);p.setColor(0xffffffff);p.setStrokeWidth(2*d);c.drawLine(a,top,b,top,p);c.drawLine(a,bot,b,bot,p);
   float hw=14*d;
-  rf.set(a-hw,top-2*d,a,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
-  rf.set(b,top-2*d,b+hw,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
-  p.setColor(0xff0f172a);float cy=(top+bot)/2;c.drawRect(a-hw/2-d,cy-8*d,a-hw/2+d,cy+8*d,p);c.drawRect(b+hw/2-d,cy-8*d,b+hw/2+d,cy+8*d,p);
+  /* The handles sit beside the strip, not on it: drawn inside, the start handle covered the first frame of
+     the clip, which is exactly the frame a person looks at when they cut. */
+  rf.set(a-hw-7*d,top-2*d,a-7*d,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
+  rf.set(b+7*d,top-2*d,b+hw+7*d,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
+  p.setColor(0xff0f172a);float cy=(top+bot)/2;c.drawRect(a-hw-7*d+4*d,cy-8*d,a-hw-7*d+6*d,cy+8*d,p);c.drawRect(b+7*d+hw-6*d,cy-8*d,b+7*d+hw-4*d,cy+8*d,p);
   float rulerTop=3*d;
   if(selA!=startMs||selB!=endMs){selA=startMs;selB=endMs;selCache="المختار "+ar(String.format(java.util.Locale.US,"%.1f",(endMs-startMs)/1000.0))+" ث";}
   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);p.setTextAlign(Paint.Align.LEFT);
@@ -219,7 +221,9 @@ public class TrimBar extends View {
    lastT=(duration/step)*step;
    lastLb=(lastT/60000)+":"+String.format(java.util.Locale.US,"%02d",(lastT/1000)%60);
    lastLw=p.measureText(lastLb);lastLx=x(lastT)+3*d;
-   if(lastLx+lastLw>badgeL-4*d)lastLx=Math.max(x0,badgeL-4*d-lastLw);
+   /* A real gap, not a hairline: the badge and the last time mark were touching, so they read as one run-on
+      line. Ten dp keeps them two separate things. */
+   if(lastLx+lastLw>badgeL-10*d)lastLx=Math.max(x0,badgeL-10*d-lastLw);
    long prevT=lastT-step;
    if(prevT>0&&guard<6){String pl=(prevT/60000)+":"+String.format(java.util.Locale.US,"%02d",(prevT/1000)%60);
     if(x(prevT)+3*d+p.measureText(pl)>lastLx-4*d){step*=2;if(step>duration)break;continue;}}
@@ -237,9 +241,9 @@ public class TrimBar extends View {
       covered by the line. */
    p.setColor(0xffffffff);c.drawRect(px-d,rulerTop,px+d,getHeight()-2*d,p);
    p.setStyle(Paint.Style.FILL);p.setColor(0xffffffff);
-   rf.set(a-hw,top-2*d,a,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
-   rf.set(b,top-2*d,b+hw,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
-   p.setColor(0xff0f172a);float cy2=(top+bot)/2;c.drawRect(a-hw/2-d,cy2-8*d,a-hw/2+d,cy2+8*d,p);c.drawRect(b+hw/2-d,cy2-8*d,b+hw/2+d,cy2+8*d,p);
+   rf.set(a-hw-7*d,top-2*d,a-7*d,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
+   rf.set(b+7*d,top-2*d,b+hw+7*d,bot+2*d);c.drawRoundRect(rf,4*d,4*d,p);
+   p.setColor(0xff0f172a);float cy2=(top+bot)/2;c.drawRect(a-hw-7*d+4*d,cy2-8*d,a-hw-7*d+6*d,cy2+8*d,p);c.drawRect(b+7*d+hw-6*d,cy2-8*d,b+7*d+hw-4*d,cy2+8*d,p);
    p.setColor(0xff22d3ee);rf.set(px-6*d,rulerTop,px+6*d,rulerTop+7*d);c.drawRoundRect(rf,2*d,2*d,p);
    p.setColor(0xff0f172a);c.drawRect(bx-1*d,rulerTop-1*d,bx+tw2+9*d,rulerTop+12*d,p);
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);
@@ -345,7 +349,9 @@ public class TrimBar extends View {
      the detail under, in the same margin: the row says what it is without taking a pixel from the strip. */
   boolean two=detail!=null&&!detail.isEmpty()&&(rowBot-rowTop)>=14*d;
   float base=two?cy-size*0.15f:cy+size*0.36f;
-  float right=x(0)-14*d,avail=right-2*d;
+  /* The handle now sits beside the strip (7 dp gap + 14 dp wide + 4 dp of air), so the name has to clear
+     that whole block, not just the strip edge. */
+  float right=x(0)-25*d,avail=right-2*d;
   p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(size);
   float tw=p.measureText(name);
   /* A name squeezed past three quarters of its width stops being readable, and one squeezed to the floor

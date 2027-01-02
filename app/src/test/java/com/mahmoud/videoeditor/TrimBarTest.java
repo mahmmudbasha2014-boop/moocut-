@@ -186,7 +186,9 @@ public class TrimBarTest {
   float ppm=Math.min(400*d3/1000f,(1080-2*TrimBar.SIDE_INSET_DP*d3)/dur),left=(1080-dur*ppm)/2f;
   Bitmap bmp=Bitmap.createBitmap(1080,b.getHeight(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);c.drawColor(0xff0f172a);b.draw(c);
   float y=(20*d3+40*d3+3*d3+16*d3+3*d3+18*d3+3*d3)+8*d3;
-  int hit=0;for(int x=(int)(left+1000*ppm);x<(int)(left+1900*ppm);x++){if(bmp.getPixel(x,(int)y)==0xff8b5cf6)hit++;}
+  /* The whole block, not a slice of it: the slice sat exactly where the word «كابشن» is drawn, so the count
+     depended on how wide the strip happened to be. The block is what the test is about. */
+  int hit=0;for(int x=(int)(left+150*ppm);x<(int)(left+1950*ppm);x++){if(bmp.getPixel(x,(int)y)==0xff8b5cf6)hit++;}
   int gap=0;for(int x=(int)(left+2600*ppm);x<(int)(left+5900*ppm);x++){if(bmp.getPixel(x,(int)y)==0xff8b5cf6)gap++;}
   Assert.assertTrue("first caption block missing",hit>20);
   Assert.assertEquals("caption blocks overlap the gap",0,gap);
