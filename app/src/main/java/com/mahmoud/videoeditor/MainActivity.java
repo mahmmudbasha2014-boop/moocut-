@@ -911,7 +911,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  panels[7].addView(text("المؤثر بيتحط عند الخط الأبيض في الشريط، وبيتسمع فوق الفيديو زي ما هو في الملف المُصدَّر. مفيش معاينة للصوت جوه التطبيق.",13,0xff94a3b8));
  /* Latin digits, like every other number on this screen: inside an Arabic run the font's own locale
     feature turns "2" into "٢", so the text is given the US locale explicitly. */
- sfxHead=text("المؤثرات المحطوطة",13,0xffcbd5e1);sfxHead.setTextLocale(java.util.Locale.US);panels[7].addView(sfxHead);
+ /* The count is its own TextView holding nothing but " (2)": a string with no Arabic in it cannot be
+    shaped by the Arabic font's locale feature, so the digit is a Latin 2 the way every other number here is. */
+ sfxHead=text("المؤثرات المحطوطة",13,0xffcbd5e1);
+ sfxCount=text("",13,0xffcbd5e1);sfxCount.setTextLocale(java.util.Locale.US);
+ {LinearLayout sfxHeadRow=new LinearLayout(this);sfxHeadRow.setOrientation(LinearLayout.HORIZONTAL);
+  sfxHeadRow.addView(sfxHead);sfxHeadRow.addView(sfxCount);panels[7].addView(sfxHeadRow);}
  sfxItems=new LinearLayout(this);sfxItems.setOrientation(LinearLayout.VERTICAL);panels[7].addView(sfxItems);
  panels[7].addView(text("ضيف مؤثر",13,0xffcbd5e1));
  {LinearLayout sfxGrid=new LinearLayout(this);sfxGrid.setOrientation(LinearLayout.VERTICAL);panels[7].addView(sfxGrid);
@@ -1244,7 +1249,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  String lastExportError="";
  private final java.util.ArrayList<Integer> segClip=new java.util.ArrayList<>();
  /** Sound effects placed on the project: {atMs (Long), name (String)}. */
- private final java.util.ArrayList<Object[]> sfx=new java.util.ArrayList<>(); private LinearLayout sfxItems; private TextView sfxHead; private boolean revReady=false; private java.util.List<java.io.File[]> revFrames=new java.util.ArrayList<>(); private float revFps=30f; private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
+ private final java.util.ArrayList<Object[]> sfx=new java.util.ArrayList<>(); private LinearLayout sfxItems; private TextView sfxHead; private TextView sfxCount; private boolean revReady=false; private java.util.List<java.io.File[]> revFrames=new java.util.ArrayList<>(); private float revFps=30f; private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
  void bgInfo(){if(bgInfo==null)return;if(bgPerson!=null&&bgPerson.isChecked()){bgInfo.setText("بيحدد الشخص في الفيديو ويسيب الباقي أسود. بيشتغل على الموبايل من غير إنترنت ومن غير رفع. بيظهر في الملف المُصدَّر، ومش شغال مع تقسيم أو ترتيب أو تغيير سرعة لسه.");return;}boolean on=bgSwitch!=null&&bgSwitch.isChecked();bgInfo.setText(on?"الخلفية اللي بنفس اللون هتتحول لأسود في الملف المُصدَّر. لو اللون مش موحّد، زوّد «قوة الإزالة» شوية أو غيّر لون الخلفية. بتظهر على الصورة اللي واقف عليها في المعاينة، ومش أثناء التشغيل. «مفتاح هنا» بيسجّل قوة الإزالة عند رأس التشغيل، ومفتاحين بيخلّوا الإزالة تقوى أو تضعف مع الوقت.":"فعّل الخلفية لو عايز تشيل لون واحد منها وتخلي مكانه أسود. بيشتغل على الخلفية الموحّدة زي شاشة خضراء أو حيطة بلون واحد. تحديد الشخص بالذكاء الاصطناعي لسه مش موجود.");}
  private Spinner setting(LinearLayout box,String label,String[] values){final boolean inl=inlineSettings;if(!inl)box.addView(text(label,14,0xffcbd5e1));final TextView[] chips=new TextView[values.length];
   final Spinner sp=new Spinner(this){@Override public void setSelection(int pos){super.setSelection(pos);for(int k=0;k<chips.length;k++)if(chips[k]!=null)styleChip(chips[k],k==pos);if(settingHook!=null)settingHook.run();}};
@@ -2379,17 +2384,8 @@ private final Runnable progressTick=new Runnable(){public void run(){
   if(sfxItems==null)return;
   sfxItems.removeAllViews();
   if(bar!=null){long[] ts=new long[sfx.size()];for(int n=0;n<sfx.size();n++)ts[n]=(Long)sfx.get(n)[0];bar.setSfx(ts);}
-  if(sfxHead!=null){
-   if(sfx.isEmpty())sfxHead.setText("المؤثرات المحطوطة");
-   else{
-    /* The count in Latin digits like the rest of the screen. Inside an Arabic run the font's own locale
-       feature drew "2" as "٢"; the digit is given a Latin-only face so it stays "2". */
-    String h="المؤثرات المحطوطة ("+String.format(java.util.Locale.US,"%d",sfx.size())+")";
-    android.text.SpannableString sp=new android.text.SpannableString(h);
-    sp.setSpan(new android.text.style.TypefaceSpan("monospace"),h.length()-2,h.length()-1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    sfxHead.setText(sp);
-   }
-  }
+  if(sfxHead!=null)sfxHead.setText(sfx.isEmpty()?"المؤثرات المحطوطة":"المؤثرات المحطوطة");
+  if(sfxCount!=null)sfxCount.setText(sfx.isEmpty()?"":" ("+String.format(java.util.Locale.US,"%d",sfx.size())+")");
   if(sfx.isEmpty()){sfxItems.addView(text("مفيش مؤثرات لسه. اضغط على واحد من اللي تحت وهو هيتحط عند الخط الأبيض.",14,0xff94a3b8));return;}
   java.util.ArrayList<Object[]> ordered=new java.util.ArrayList<>(sfx);
   java.util.Collections.sort(ordered,(a,b)->Long.compare((Long)a[0],(Long)b[0]));

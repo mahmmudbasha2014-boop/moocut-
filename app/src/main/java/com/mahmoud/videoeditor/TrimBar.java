@@ -124,6 +124,8 @@ public class TrimBar extends View {
     on a narrow bar 68 dp of margin left the strip itself too thin to drag (312 px wide bar, run 53291913905:
     a drag at a quarter of the width landed in the margin, so the playhead stayed at 0:00). */
  private float insetPx(){float want=SIDE_INSET_DP*d,max=getWidth()*0.225f;return Math.min(want,max);}
+ /** How much of the bar the draggable strip gets: the test asks for it instead of recomputing the margin. */
+ float stripWidthForTest(){return getWidth()-2*insetPx();}
  private float fitPpm(){float fit=(getWidth()-2*insetPx())/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
  private float ppm(){return fitPpm()*zoom;}
  private void clampPan(){float viewMs=getWidth()/Math.max(0.0001f,ppm());panMs=Math.max(0f,Math.min(Math.max(0f,duration-viewMs),panMs));}

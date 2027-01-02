@@ -133,6 +133,12 @@ public class UIShotTest {
     r.setAccessible(true);
     r.invoke(a);
     org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    java.lang.reflect.Field cf = MainActivity.class.getDeclaredField("sfxCount");
+    cf.setAccessible(true);
+    android.widget.TextView cnt = (android.widget.TextView) cf.get(a);
+    StringBuilder cps = new StringBuilder();
+    for (char ch : cnt.getText().toString().toCharArray()) cps.append(String.format(java.util.Locale.US, "U+%04X ", (int) ch));
+    System.out.println("SFXCOUNT text=[" + cnt.getText() + "] codepoints=" + cps);
     java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("panelScroll");
     pf.setAccessible(true);
     android.widget.ScrollView ps = (android.widget.ScrollView) pf.get(a);
@@ -145,5 +151,34 @@ public class UIShotTest {
     ps.scrollTo(0, Math.max(0, top - 40));
     org.robolectric.shadows.ShadowLooper.idleMainLooper();
     shot(decor, "panel-sfx");
+  }
+
+  /** The narrow bar that broke run 53291913905 (312 px): the strip keeps at least half the width, so a drag
+      lands on the strip instead of the margin, and the row names still have their column. */
+  @Test @org.robolectric.annotation.Config(qualifiers = "w320dp-h480dp-mdpi")
+  public void narrowBarKeepsTheStripDraggable() throws Exception {
+    MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+    View decor = a.getWindow().getDecorView();
+    Uri uri = Uri.parse("content://media/external/video/9");
+    DataSource ds = DataSource.toDataSource(a, uri);
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, "24000");
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, "1080");
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, "1920");
+    Bitmap b = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888);
+    new Canvas(b).drawColor(Color.rgb(60, 120, 70));
+    ShadowMediaMetadataRetriever.addFrame(ds, 0L, b);
+    a.load(uri, null, null);
+    long end = System.currentTimeMillis() + 6000;
+    while (System.currentTimeMillis() < end && a.findViewById(android.R.id.content).findViewWithTag("editor").getVisibility() != View.VISIBLE) {
+      Thread.sleep(50);
+      org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    }
+    java.lang.reflect.Field bf = MainActivity.class.getDeclaredField("bar");
+    bf.setAccessible(true);
+    TrimBar bar = (TrimBar) bf.get(a);
+    float w = bar.getWidth(), strip = bar.stripWidthForTest();
+    System.out.println("NARROWBAR width=" + w + " strip=" + strip + " ratio=" + (strip / w));
+    Assert.assertTrue("الشريط لازم يفضل نص العرض على الأقل: " + strip + " من " + w, w > 0 && strip >= w * 0.5f);
+    shot(decor, "editor-narrow");
   }
 }
