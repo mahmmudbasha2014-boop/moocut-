@@ -684,6 +684,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private int previewHeight(float frac){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(340),(int)(h*frac)));}
  private void showPanel(int i){syncCueBlocks();updateQualityChip();/* صف البداية/النهاية لازم يبان كامل من أول فتحة على أي مقاس شاشة: بنسحب عليه بعد التخطيط. */if(i==0&&panelScroll!=null&&trimHeadRow!=null){panelScroll.post(()->{try{panelScroll.scrollTo(0,Math.max(0,trimHeadRow.getTop()-dp(10)));}catch(Exception ignored){}});}if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();refreshTitlePreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
  /** The music the project carries is heard while the preview plays, at its own level and from its own start. */
+ /** The speed the panel is set to, as the number the preview and the export both use. */
+ float currentSpeed(){
+  int i=speedSpin==null?1:Math.max(0,Math.min(SPEEDS.length-1,speedSpin.getSelectedItemPosition()));
+  return SPEEDS[i];
+ }
+
  void startPreviewMusic(){
   stopPreviewMusic();
   if(music==null)return;
@@ -696,6 +702,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    mp.prepare();
    int at=(int)Math.max(0,musicStartMs);
    if(at>0&&at<mp.getDuration())mp.seekTo(at);
+   /* The music runs at the project's speed too: a 2x project that plays its music at 1x sounds wrong the
+      moment you hear it. */
+   try{mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(currentSpeed()));}catch(Exception ignored){}
    mp.start();
    previewMusic=mp;
   }catch(Exception e){previewMusic=null;}

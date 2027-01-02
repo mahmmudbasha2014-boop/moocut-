@@ -631,4 +631,31 @@ public class PreviewDeviceTest {
     Assert.assertFalse("the music kept playing after the preview paused", stopped[0]);
     closeQuietly(s);
   }
+
+  /** The frame the project will be exported in, on screen: 16:9, then 9:16 turned 90°. */
+  @Test public void thePreviewWearsTheChosenFrameOnScreen() throws Exception {
+    final File clip = stage("clip30.mp4");
+    ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    bind(s);
+    Thread.sleep(1500);
+    onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
+        new Intent().setData(Uri.fromFile(clip)));});
+    Thread.sleep(6000);
+    onMain(() -> current().setFrameShapeForTest(3, 0, 0));   // 16:9
+    Thread.sleep(2500);
+    shot("/sdcard/Download/ui_frame_16x9.png");
+    final float[] ar = new float[2];
+    onMain(() -> {ar[0] = current().video.canvasAspectForTest(); ar[1] = current().video.canvasDegreesForTest();});
+    log("frame 16:9 canvas aspect=" + ar[0] + " degrees=" + ar[1]);
+    onMain(() -> current().setFrameShapeForTest(1, 1, 0));   // 9:16 turned 90
+    Thread.sleep(2500);
+    shot("/sdcard/Download/ui_frame_9x16.png");
+    final float[] ar2 = new float[2];
+    onMain(() -> {ar2[0] = current().video.canvasAspectForTest(); ar2[1] = current().video.canvasDegreesForTest();});
+    log("frame 9:16 canvas aspect=" + ar2[0] + " degrees=" + ar2[1]);
+    Assert.assertEquals("the preview canvas is not 16:9", 16f / 9f, ar[0], 0.03f);
+    Assert.assertEquals("the preview canvas is not 9:16", 9f / 16f, ar2[0], 0.03f);
+    Assert.assertEquals("the preview canvas is not turned", 90f, ar2[1], 0.5f);
+    closeQuietly(s);
+  }
 }
