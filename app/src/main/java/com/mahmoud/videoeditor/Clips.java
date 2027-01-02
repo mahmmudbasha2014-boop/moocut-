@@ -97,6 +97,59 @@ final class Clips {
     return out;
   }
 
+  /**
+   * Whether two pieces of one clip can be put back together: they touch in the source file and nothing was
+   * deleted between them, so joining them takes nothing away and adds nothing. A piece that was moved away
+   * from its neighbour, or a deleted part sitting between them, is a gap and is refused.
+   */
+  static boolean canJoinPieces(Clip c, int i) {
+    if (c == null || i < 0) return false;
+    List<long[]> p = c.segments();
+    if (i + 1 >= p.size()) return false;
+    return p.get(i)[1] == p.get(i + 1)[0];
+  }
+
+  /**
+   * Joins piece i with the piece after it by removing the cut between them. One step, and the caller's undo
+   * stack only has to remember that cut: putting the same split back is the exact inverse.
+   */
+  static boolean joinPieces(Clip c, int i) {
+    if (!canJoinPieces(c, i)) return false;
+    long cut = c.segments().get(i)[1];
+    return c.splits.remove(Long.valueOf(cut));
+  }
+
+  /**
+   * Whether two clips can become one: same file, the first ends exactly where the second starts (no gap, no
+   * overlap), neither was reordered, and they carry the same volume. Anything else would lose frames or
+   * quietly change a setting the person chose.
+   */
+  static boolean canJoin(Clip a, Clip b) {
+    if (a == null || b == null) return false;
+    if (!a.uri.equals(b.uri)) return false;
+    if (a.outMs != b.inMs) return false;
+    if (a.reordered() || b.reordered()) return false;
+    if (!a.order.isEmpty() || !b.order.isEmpty()) return false;
+    return a.vol == b.vol;
+  }
+
+  /**
+   * The two clips as one: the first clip's in, the second clip's out, so every frame between them is still
+   * there. Cuts and deleted parts from both are kept. Returns null when {@link #canJoin} says no.
+   */
+  static Clip join(Clip a, Clip b) {
+    if (!canJoin(a, b)) return null;
+    Clip m = new Clip(a.uri, Math.max(a.sourceDurationMs, b.sourceDurationMs), a.name);
+    m.inMs = a.inMs;
+    m.outMs = b.outMs;
+    m.vol = a.vol;
+    for (Long sp : a.splits) if (!m.splits.contains(sp)) m.splits.add(sp);
+    for (Long sp : b.splits) if (!m.splits.contains(sp)) m.splits.add(sp);
+    m.holes.addAll(a.holes);
+    m.holes.addAll(b.holes);
+    return m;
+  }
+
   static long total(List<Clip> clips) { long t = 0; for (Clip c : clips) t += c.lengthMs(); return t; }
 
   private Clips() {}
