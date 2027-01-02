@@ -1,0 +1,23 @@
+مكتبة الموسيقى — FreePD (ملك عام / CC0 1.0)
+
+كل مقطع هنا من مجموعة FreePD التي أغلقت، منسوخة على archive.org/details/abook-music-freepd-cc0
+وترخيصها المعلن: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+CC0 يعني مفيش حقوق محفوظة: الاستخدام التجاري والشخصي بدون إذن وبدون نسبة.
+
+الملفات المنشورة في التطبيق هي مقتطفات ٣٥ ثانية (من الثانية ٢٠)، أحادية القناة، Ogg Vorbis،
+اتقصّت من الملف الأصلي بنفس الترخيص. القص مش بيغيّر الترخيص.
+
+| ملف التطبيق | العنوان | المؤلف | الملف الأصلي على archive.org |
+| --- | --- | --- | --- |
+| be-chillin.ogg | Be Chillin | Alexander Nakarada | fpd-6c9a5c343a351b0f.mp3 |
+| joeys-song.ogg | Joey's Song | Kevin MacLeod | fpd-9f6ce7e72ac91f89.mp3 |
+| night-castle.ogg | Night in the Castle | Kevin MacLeod | fpd-7d92a860a3d9b2cb.mp3 |
+| witch-waltz.ogg | Witch Waltz | Kevin MacLeod | fpd-210f15f47cec0567.mp3 |
+| hillbilly-swing.ogg | Hillbilly Swing | Kevin MacLeod | fpd-1f914c628c3e4e32.mp3 |
+| del-rio-bravo.ogg | Del Rio Bravo | Kevin MacLeod | fpd-f2a2d3736808e32e.mp3 |
+
+المصدر الأصلي لكل ملف: https://archive.org/download/abook-music-freepd-cc0/<اسم الملف الأصلي>
+سجل النِسب الكامل للمجموعة: https://archive.org/download/abook-music-freepd-cc0/ATTRIBUTION.txt
+
+لو اتضاف مقطع جديد: يتكتب سطره هنا في نفس الكوميت، بالعنوان والمؤلف والملف الأصلي. مفيش ملف صوت
+بيتدخل التطبيق من غير سطر في الملف ده.

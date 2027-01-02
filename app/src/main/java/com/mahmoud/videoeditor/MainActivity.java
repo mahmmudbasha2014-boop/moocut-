@@ -901,6 +901,14 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  panels[7].addView(text("موسيقى أو تعليق صوتي",15,0xffcbd5e1));
  {Button addMusic=button("+ ضيف ملف صوت من الموبايل",panels[7]);addMusic.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,MUSIC);});
   Button rmMusic=button("شيل ملف الصوت",panels[7]);rmMusic.setOnClickListener(v->{music=null;musicName="";musicStartMs=0;updateMusicInfo();discardOutput();});}
+ /*  ===== the music that ships with the app: pick by mood, no file picking, no licence to clear ===== */
+ panels[7].addView(text("مكتبة موسيقى",15,0xffcbd5e1));
+ panels[7].addView(text("ست مقاطع 35 ثانية، ملك عام (CC0) — تنفع تبدأ بيها من غير ما تدوّر. الترخيص مكتوب في التطبيق نفسه.",13,0xff94a3b8));
+ {LinearLayout lib=new LinearLayout(this);lib.setOrientation(LinearLayout.VERTICAL);panels[7].addView(lib);
+  for(int n=0;n<MusicLibrary.NAMES.length;n++){
+   final String track=MusicLibrary.NAMES[n];
+   Button pick=button(MusicLibrary.label(track),lib);
+   pick.setOnClickListener(v->useLibraryMusic(track));}}
  musicInfo=text("مفيش ملف صوت مضاف.",14,0xff67e8f9);panels[7].addView(musicInfo);
  musicVol=setting(panels[7],"مستوى الموسيقى",new String[]{"25٪","50٪","100٪"});musicVol.setSelection(1);
  panels[7].addView(text("الموسيقى بتبدأ مع أول الفيديو وبتتقص عند آخره، وبتتخلط مع صوت الفيديو. الملف بيفضل على الموبايل، مفيش رفع. مش بتظهر في المعاينة.",13,0xff94a3b8));
@@ -2366,6 +2374,15 @@ private final Runnable progressTick=new Runnable(){public void run(){
    }
    return f;
   }catch(Exception e){android.util.Log.w("MOOCUTSFX","asset "+asset+" failed: "+e);return null;}
+ }
+
+ /** Uses one of the bundled CC0 tracks as the project's music, without opening a file picker. */
+ void useLibraryMusic(String track){
+  java.io.File f=assetToCache("music/"+track+".ogg",track+".ogg");
+  if(f==null){status.setText("المقطع مش موجود في النسخة دي من التطبيق. جرّب ملف من الموبايل.");return;}
+  music=android.net.Uri.fromFile(f);musicName=MusicLibrary.label(track);musicStartMs=0;
+  updateMusicInfo();discardOutput();
+  status.setText("«"+MusicLibrary.label(track)+"» بقى موسيقى المشروع (35 ثانية، ملك عام). هيتخلط مع الصوت في الملف المُصدَّر.");
  }
 
  /** Puts a sound effect at the playhead, or says why it cannot go there. */

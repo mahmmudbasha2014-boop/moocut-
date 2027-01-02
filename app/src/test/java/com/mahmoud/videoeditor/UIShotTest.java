@@ -181,4 +181,51 @@ public class UIShotTest {
     Assert.assertTrue("الشريط لازم يفضل نص العرض على الأقل: " + strip + " من " + w, w > 0 && strip >= w * 0.5f);
     shot(decor, "editor-narrow");
   }
+
+  /** The bundled music library, as it appears in the audio panel. */
+  @Test public void musicLibraryShowsInTheAudioPanel() throws Exception {
+    MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+    View decor = a.getWindow().getDecorView();
+    Uri uri = Uri.parse("content://media/external/video/9");
+    DataSource ds = DataSource.toDataSource(a, uri);
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, "24000");
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, "1080");
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, "1920");
+    Bitmap b = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888);
+    new Canvas(b).drawColor(Color.rgb(60, 120, 70));
+    ShadowMediaMetadataRetriever.addFrame(ds, 0L, b);
+    a.load(uri, null, null);
+    long end = System.currentTimeMillis() + 6000;
+    while (System.currentTimeMillis() < end && a.findViewById(android.R.id.content).findViewWithTag("editor").getVisibility() != View.VISIBLE) {
+      Thread.sleep(50);
+      org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    }
+    java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("showPanel", int.class);
+    m.setAccessible(true);
+    m.invoke(a, 7);
+    org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("panelScroll");
+    pf.setAccessible(true);
+    android.widget.ScrollView ps = (android.widget.ScrollView) pf.get(a);
+    View head = findByText(ps, "مكتبة موسيقى");
+    Assert.assertNotNull("the music library is not in the audio panel", head);
+    int top = 0;
+    View v = head;
+    while (v != null && v != ps) { top += v.getTop(); v = (View) v.getParent(); }
+    ps.scrollTo(0, Math.max(0, top - 30));
+    org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    shot(decor, "panel-music");
+  }
+
+  private static View findByText(View root, String text) {
+    if (root instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) root).getText())) return root;
+    if (root instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) root;
+      for (int i = 0; i < g.getChildCount(); i++) {
+        View hit = findByText(g.getChildAt(i), text);
+        if (hit != null) return hit;
+      }
+    }
+    return null;
+  }
 }
