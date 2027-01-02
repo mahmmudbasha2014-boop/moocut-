@@ -35,12 +35,15 @@ jobs:
             adb shell uiautomator dump --compressed /sdcard/ui0.xml; adb pull /sdcard/ui0.xml ui0.xml || true
             adb shell uiautomator dump --compressed /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1 || true
             python3 scripts/refnav.py /tmp/u.xml --list | head -20 || true
-            XY=$(python3 scripts/refnav.py /tmp/u.xml "Start fresh"); echo "tap Start fresh -> $XY"
-            adb shell input tap $XY || true
-            sleep 8
+            # إحداثيات من الصورة (الشجرة مش بتعرض عناصر الـCompose كلها): X المودال 283,163 · تابات تحت 569 · أيقونات فوق 57
+            adb shell input tap 283 163 || true
+            sleep 4
             adb shell screencap -p /sdcard/ref_home.png; adb pull /sdcard/ref_home.png ref_home.png || true
             adb shell uiautomator dump --compressed /sdcard/ui_home.xml >/dev/null 2>&1; adb pull /sdcard/ui_home.xml ui_home.xml >/dev/null 2>&1 || true
-            python3 scripts/refnav.py ui_home.xml --list | head -40 || true
+            for s in subs:89 playlists:160 history:231 more:302; do n=${s%%:*}; x=${s##*:}; adb shell input tap $x 569 || true; sleep 4; adb shell screencap -p /sdcard/ref_tab_$n.png; adb pull /sdcard/ref_tab_$n.png ref_tab_$n.png || true; done
+            adb shell input tap 96 57 || true; sleep 5; adb shell screencap -p /sdcard/ref_search.png; adb pull /sdcard/ref_search.png ref_search.png || true
+            adb shell input tap 198 57 || true; sleep 5; adb shell screencap -p /sdcard/ref_settings.png; adb pull /sdcard/ref_settings.png ref_settings.png || true
+            adb shell input tap 23 57 || true; sleep 4; adb shell screencap -p /sdcard/ref_more.png; adb pull /sdcard/ref_more.png ref_more.png || true
             adb shell dumpsys window | grep -E "mCurrentFocus" | head -2 || true
             sleep 6
             adb shell screencap -p /sdcard/ref_01_launch.png; adb pull /sdcard/ref_01_launch.png ref_01_launch.png || true
