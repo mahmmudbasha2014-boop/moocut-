@@ -628,7 +628,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
 
  void pressPlayForTest(){if(play!=null)play.performClick();}
  void setSpeedForTest(int pos){if(speedSpin!=null)speedSpin.setSelection(pos);}
- void setFrameShapeForTest(int ratioPos,int rotPos,int fitPos){if(ratioSpin!=null)ratioSpin.setSelection(ratioPos);if(rotSpin!=null)rotSpin.setSelection(rotPos);if(fitSpin!=null)fitSpin.setSelection(fitPos);}
+ /** Test hook: on a device setSelection does not always deliver onItemSelected, so the frame is applied here.
+  *  The listener wiring itself is covered by PreviewMatchesExportTest. */
+ void setFrameShapeForTest(int ratioPos,int rotPos,int fitPos){if(ratioSpin!=null)ratioSpin.setSelection(ratioPos);if(rotSpin!=null)rotSpin.setSelection(rotPos);if(fitSpin!=null)fitSpin.setSelection(fitPos);applyFrameShape();}
   void applyMaskFeather(int pct){featherPct=Math.max(0,Math.min(100,pct));if(featherBar!=null)featherBar.setProgress(featherPct);if(featherLabel!=null)featherLabel.setText("نعومة الحواف: "+featherPct+"٪");refreshMask();}
  void updateTrimInfo(){if(trimInfo==null)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);trimInfo.setText("الجزء المختار: من "+seconds(r.startMs)+" إلى "+seconds(r.endMs)+" ثانية ("+seconds(r.endMs-r.startMs)+" ثانية)");}catch(Exception e){trimInfo.setText("");}}
  private void applyTrim(String[] v){syncing=true;start.setText(v[0]);end.setText(v[1]);syncing=false;try{TrimRange r=TrimRange.parse(v[0],v[1],duration);bar.setRange(r.startMs,r.endMs);bar.setPlayhead(r.startMs);lastHeadMs=r.startMs;showFrame(r.startMs);}catch(Exception ignored){}updateTrimInfo();discardOutput();}
