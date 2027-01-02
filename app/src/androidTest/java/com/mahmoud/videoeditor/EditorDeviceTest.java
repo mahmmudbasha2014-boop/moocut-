@@ -4277,4 +4277,25 @@ public class EditorDeviceTest {
   Assert.assertTrue("the sound must still be in the file",outAudio>0);
   s.close();
  }
+
+ /** قياس سحب الفريمات على جهاز حقيقي — الرقم اللي بيحدد حد الـ١٥ ثانية، مقيس مش مفترض. */
+ @Test public void reverseFrameGrabIsMeasuredOnTheDevice() throws Exception {
+  final File src=stage("h264_aac.mp4");
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final long ms=durOf(ctx,Uri.fromFile(src));
+  final long[] times=Reverse.frameTimes(0,Math.min(3000,ms),30f);
+  Assert.assertNotNull("the clip should be short enough to reverse",times);
+  final java.io.File dir=new java.io.File(ctx.getCacheDir(),"revgrab");dir.mkdirs();
+  long t0=System.currentTimeMillis();
+  java.io.File[] frames=Reverse.grab(ctx,Uri.fromFile(src),times,dir);
+  long took=System.currentTimeMillis()-t0;
+  Assert.assertNotNull("frames could not be read",frames);
+  Assert.assertEquals(times.length,frames.length);
+  for(java.io.File f:frames)Assert.assertTrue("frame file is empty: "+f,f.length()>1000);
+  double perFrame=took/(double)Math.max(1,frames.length);
+  double worst=perFrame*Reverse.MAX_MS*30/1000.0;
+  android.util.Log.i("MOOCUTREVERSE","grabbed "+frames.length+" frames in "+took+" ms ("+Math.round(perFrame)+" ms/frame); a full "+(Reverse.MAX_MS/1000)+" s clip would take "+Math.round(worst/1000)+" s");
+  Assert.assertTrue("a full "+(Reverse.MAX_MS/1000)+" s clip would take "+Math.round(worst/1000)+" s to grab at "+Math.round(perFrame)+" ms/frame",worst<120000);
+  for(java.io.File f:frames)f.delete();
+ }
 }
