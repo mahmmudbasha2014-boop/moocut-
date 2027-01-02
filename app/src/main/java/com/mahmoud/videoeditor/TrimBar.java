@@ -318,14 +318,16 @@ public class TrimBar extends View {
   float size=8*d,cy=(rowTop+rowBot)/2f,base=cy+size*0.36f;
   float right=x(0)-14*d,avail=right-2*d;
   p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(size);
-  if(avail>18*d){
-   float tw=p.measureText(name);
-   p.setTextScaleX(tw>avail?Math.max(0.6f,avail/tw):1f);
+  float tw=p.measureText(name);
+  /* A name squeezed past three quarters of its width stops being readable, and one squeezed to the floor
+     ran off the screen edge and lost its first letter. Past that point the name goes on the row instead. */
+  if(avail>18*d&&tw<=avail*1.33f){
+   p.setTextScaleX(tw>avail?avail/tw:1f);
    p.setTextAlign(Paint.Align.RIGHT);p.setColor(0xff94a3b8);c.drawText(name,right,base,p);
   }else{
-   float tw=p.measureText(name),lx=2*d;
-   rf.set(lx,cy-size*0.95f,lx+tw+6*d,cy+size*0.95f);p.setColor(0xcc0f172a);c.drawRoundRect(rf,3*d,3*d,p);
-   p.setTextAlign(Paint.Align.RIGHT);p.setColor(0xffe2e8f0);c.drawText(name,lx+tw+3*d,base,p);
+   float tw2=p.measureText(name),lx=2*d;
+   rf.set(lx,cy-size*0.95f,lx+tw2+6*d,cy+size*0.95f);p.setColor(0xcc0f172a);c.drawRoundRect(rf,3*d,3*d,p);
+   p.setTextAlign(Paint.Align.RIGHT);p.setColor(0xffe2e8f0);c.drawText(name,lx+tw2+3*d,base,p);
   }
   p.setTextScaleX(1f);p.setTextAlign(Paint.Align.LEFT);p.setTypeface(Typeface.DEFAULT);p.setColor(0xff94a3b8);
  }
