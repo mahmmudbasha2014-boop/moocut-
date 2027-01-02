@@ -4165,4 +4165,27 @@ public class EditorDeviceTest {
    try{java.io.FileWriter w=new java.io.FileWriter(new java.io.File(app.getFilesDir(),"silence_numbers.txt"));w.write(numbers);w.close();}catch(Exception e){android.util.Log.i("SilenceCutsNumbers","write failed: "+e);}
   }
  }
+
+ /** الفريم المتجمّد: الصورة تقف، الصوت يمشي، والملف بيطول بمقدار التجميد بالظبط. */
+ @Test public void freezingAFrameHoldsThePictureAndLetsTheSoundRunOn() throws Exception {
+  final File src=stage("h264_aac.mp4");
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(ctx.getCacheDir(),"freeze.mp4");out.delete();
+  ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
+  final java.util.ArrayList<Uri> one=new java.util.ArrayList<>();one.add(Uri.fromFile(src));
+  pickClips(s,one);
+  Thread.sleep(1500);
+  final long srcMs=durOf(ctx,Uri.fromFile(src));
+  final long atMs=Math.max(800,srcMs/2),hold=3000;
+  final boolean[] ok={false};
+  onMain(()->{MainActivity a=current(MainActivity.class);ok[0]=a.freezeAtForTest(atMs,hold);});
+  Assert.assertTrue("the app refused to hold the frame",ok[0]);
+  exportTo(s,out);
+  long outMs=durOf(ctx,Uri.fromFile(out));
+  Assert.assertTrue("a 3 s hold must add 3 s: source "+srcMs+" ms, exported "+outMs+" ms",Math.abs((outMs-srcMs)-hold)<=150);
+  Assert.assertTrue("the exported file lost its sound",hasAudio(out));
+  android.graphics.Bitmap held1=frameAtMillis(out,atMs+150),held2=frameAtMillis(out,atMs+hold-150);
+  Assert.assertTrue("the picture must stand still for the whole hold",changedPixels(held1,held2,false)<10);
+  s.close();
+ }
 }

@@ -425,6 +425,17 @@ public class MainActivity extends Activity {
  void setClipVolume(int pos){Clips.Clip c=selClip();if(c==null)return;c.vol=Math.max(0,Math.min(3,pos));syncClipVol();discardOutput();}
  int clipVolumeOf(int i){return i>=0&&i<clips.size()?clips.get(i).vol:2;}
  void openClipForTest(int i){openClip(i);}
+ /** Test hook: holds the frame at atMs of the open clip and writes the still the export draws. */
+ public boolean freezeAtForTest(long atMs,long holdMs){
+  if(clips.isEmpty())return false;
+  Clips.Clip c=clips.get(Math.max(0,Math.min(clipSel,clips.size()-1)));
+  java.io.File dest=new java.io.File(getCacheDir(),"freeze-"+System.currentTimeMillis()+".jpg");
+  java.io.File still=Freeze.still(this,c.uri,atMs,dest);
+  if(still==null){status.setText("مش قادر أقرا الفريم ده");return false;}
+  if(!Clips.freezeAt(c,atMs,holdMs,still.getAbsolutePath())){still.delete();status.setText("مش ممكن تجميد هنا");return false;}
+  return true;
+ }
+ public long projectMsForTest(){return Clips.totalHoldMs(clips);}
  /** Writes the edits of the clip that is open back into the clip list. */
  void saveSelClip(){Clips.Clip c=selClip();if(c==null||duration<=0)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),c.sourceDurationMs);c.inMs=r.startMs;c.outMs=r.endMs;}catch(Exception ignored){}c.splits.clear();c.splits.addAll(splits);c.holes.clear();for(long[] h:holes)c.holes.add(new long[]{h[0],h[1]});c.order.clear();c.order.addAll(order);}
  /** Every piece of the finished video, in order, each with its own file. */
@@ -1749,8 +1760,14 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     /* A project with video lanes must take the composition path even when the base clip is untouched: the
        lane sequences are only built there, so a plain clip with a lane exported the clip alone and dropped
        the lane (run 51269641404: the lane clip never appears in the file). */
-    if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f||!lanes.isEmpty()){
+    if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f||!lanes.isEmpty()||Clips.totalHoldMs(clips)>0){
      java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
+     /* A held frame stops the picture and lets the sound run on: the video becomes its own sequence with the
+        still inserted, and the sound keeps its own sequence untouched, so nothing that was said moves. */
+     final java.util.List<Object[]> holds=Clips.freezesInExportOrder(clips);
+     final boolean videoOnly=!holds.isEmpty();
+     int holdIdx=0;long heldOutMs=0;
+     java.util.List<EditedMediaItem> audioItems=new java.util.ArrayList<>();
      java.util.List<androidx.media3.effect.TextureOverlay> compOverlays=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.Effect> itemEffects=new java.util.ArrayList<>(effects);
      if(!overlays.isEmpty())itemEffects.remove(itemEffects.size()-1);
@@ -1763,9 +1780,24 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       if(gain!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(gain));au.add(mx);}
       if(fadeAudio&&segs.size()>1){int idx=segs.indexOf(sg);boolean in=idx>0||(fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2);boolean out=idx<segs.size()-1||(fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2);au.add(new FadeAudio((long)(sg.lengthMs()/sp),Math.max(1,transitionMs),in,out));}
       MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
-      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(false).setEffects(new Effects(au,itemEffects)).build());
+      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(videoOnly).setEffects(new Effects(au,itemEffects)).build());
+      if(videoOnly)audioItems.add(new EditedMediaItem.Builder(mi).setRemoveVideo(true).setEffects(new Effects(au,new java.util.ArrayList<androidx.media3.common.Effect>())).build());
+      heldOutMs+=Math.round(sg.lengthMs()/sp);
+      /* Every hold that starts inside this piece goes in right after it: the picture stands still for the
+         hold, the sound keeps playing underneath, and everything after the hold is that much later. */
+      while(videoOnly&&holdIdx<holds.size()&&((Long)holds.get(holdIdx)[0])<=heldOutMs){
+       Object[] h=holds.get(holdIdx++);
+       long holdMs=(Long)h[1];
+       String still=(String)h[2];
+       if(still==null){android.util.Log.w("MOOCUTFREEZE","hold without a still at "+h[0]);continue;}
+       MediaItem fm=new MediaItem.Builder().setUri(Uri.fromFile(new java.io.File(still))).build();
+       items.add(new EditedMediaItem.Builder(fm).setDurationUs(holdMs*1000L).setFrameRate(30).setRemoveAudio(true).build());
+       heldOutMs+=holdMs;
+       android.util.Log.i("MOOCUTFREEZE","still "+still+" hold="+holdMs+" at exportMs="+h[0]);
+      }
      }
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
+     androidx.media3.transformer.EditedMediaItemSequence audioSeq=videoOnly?new androidx.media3.transformer.EditedMediaItemSequence.Builder(audioItems.toArray(new EditedMediaItem[0])).build():null;
      java.util.List<androidx.media3.common.Effect> compEffects=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.audio.AudioProcessor> compAudio=new java.util.ArrayList<>();
      /* A multi-clip export fades each junction: the end of every segment except the last, and the
@@ -1798,6 +1830,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      }
      for(int li:VideoLanes.composeOrder(lanes))seqs.add(overlayLane(lanes.get(li),r.startMs));
      seqs.add(seq);
+     /* The sound comes after the picture in the list: the first sequence is the one drawn on top, and this
+        one carries no video at all. It is the same pieces in the same order, so the sound never moves. */
+     if(audioSeq!=null)seqs.add(audioSeq);
      if(music!=null){long totalMs=0;for(Clips.Seg sg0:segs)totalMs+=sg0.lengthMs();long md=totalMs;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
       long outMs=Math.max(200,(long)(totalMs/sp));
       /* The music block sits where the person put it. A sequence has no gap at the head, so the space
@@ -1834,7 +1869,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       android.util.Log.i("MOOCUTAUDIO","music start="+mStart+" len="+musicLen+" md="+md+" filled="+filled+" totalMs="+totalMs+" items="+mitems.size());
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(mitems).build());}
      long segTotal=0;for(Clips.Seg sg0:segs)segTotal+=sg0.lengthMs();
-     exportExpectedMs=Math.max(1,Math.round(segTotal/sp));
+     exportExpectedMs=Math.max(1,Math.round((segTotal+Clips.totalHoldMs(clips))/sp));
      exportPieces=Math.max(1,segs.size());
      android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size()
        +" segTotal="+segTotal+" sp="+sp+" expect="+exportExpectedMs);

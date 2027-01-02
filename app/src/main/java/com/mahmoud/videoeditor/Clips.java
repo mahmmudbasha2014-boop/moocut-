@@ -157,7 +157,10 @@ final class Clips {
     /** Shorter than this and the hold is a stutter, not a freeze; longer and the timeline gets away from you. */
     static final long MIN_HOLD_MS = 200, MAX_HOLD_MS = 30000;
     final long atMs, holdMs;
-    Freeze(long atMs, long holdMs) { this.atMs = atMs; this.holdMs = holdMs; }
+    /** The JPEG of the held frame, written when the person froze it. The export draws this file. */
+    final String stillPath;
+    Freeze(long atMs, long holdMs) { this(atMs, holdMs, null); }
+    Freeze(long atMs, long holdMs, String stillPath) { this.atMs = atMs; this.holdMs = holdMs; this.stillPath = stillPath; }
   }
 
   /**
@@ -175,10 +178,31 @@ final class Clips {
   }
 
   /** Holds the frame at atMs for holdMs. Returns false and changes nothing when {@link #canFreeze} says no. */
-  static boolean freezeAt(Clip c, long atMs, long holdMs) {
+  static boolean freezeAt(Clip c, long atMs, long holdMs) { return freezeAt(c, atMs, holdMs, null); }
+
+  /** Holds the frame at atMs for holdMs, drawing stillPath in the export when it is known. */
+  static boolean freezeAt(Clip c, long atMs, long holdMs, String stillPath) {
     if (!canFreeze(c, atMs, holdMs)) return false;
-    c.freezes.add(new Freeze(atMs, holdMs));
+    c.freezes.add(new Freeze(atMs, holdMs, stillPath));
     return true;
+  }
+
+  /** Every hold in the project in export time, as {exportMs, holdMs, stillPath} — what the export inserts. */
+  static List<Object[]> freezesInExportOrder(List<Clip> clips) {
+    ArrayList<Object[]> out = new ArrayList<>();
+    long cum = 0;
+    for (Clip c : clips) {
+      for (Freeze f : c.freezes) out.add(new Object[] {cum + freezeExportMs(c, f), f.holdMs, f.stillPath});
+      cum += lengthWithFreezes(c);
+    }
+    return out;
+  }
+
+  /** How much longer the finished file is than the timeline, because of the held frames. */
+  static long totalHoldMs(List<Clip> clips) {
+    long t = 0;
+    for (Clip c : clips) for (Freeze f : c.freezes) t += f.holdMs;
+    return t;
   }
 
   /** Removes the freeze at that moment, which is exactly what undoing one has to do. */
