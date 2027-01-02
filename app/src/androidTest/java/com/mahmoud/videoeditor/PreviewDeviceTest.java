@@ -606,4 +606,29 @@ public class PreviewDeviceTest {
    *  أي تقريب هنا بيفشل لما المقبض يقع على ١٧٫٦٣ والتطبيق يقول ١٧ — والتطبيق هو الصح. */
   private static long secOf(long ms) { return ms / 1000L; }
 
+
+  /** The project's music is heard while the preview plays, not only in the exported file. */
+  @Test public void theBundledMusicIsHeardWhileThePreviewPlays() throws Exception {
+    final File clip = stage("clip30.mp4");
+    ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    bind(s);
+    Thread.sleep(1500);
+    onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
+        new Intent().setData(Uri.fromFile(clip)));});
+    Thread.sleep(6000);
+    onMain(() -> current().useLibraryMusic("be-chillin"));
+    Thread.sleep(1500);
+    onMain(() -> current().pressPlayForTest());
+    Thread.sleep(2500);
+    final boolean[] heard = new boolean[1];
+    onMain(() -> heard[0] = current().previewMusicPlayingForTest());
+    log("preview music playing while the preview runs: " + heard[0]);
+    Assert.assertTrue("the project's music is not heard in the preview", heard[0]);
+    onMain(() -> current().pressPlayForTest());
+    Thread.sleep(1200);
+    final boolean[] stopped = new boolean[1];
+    onMain(() -> stopped[0] = current().previewMusicPlayingForTest());
+    Assert.assertFalse("the music kept playing after the preview paused", stopped[0]);
+    closeQuietly(s);
+  }
 }

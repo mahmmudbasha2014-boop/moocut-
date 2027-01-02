@@ -400,7 +400,7 @@ public class MainActivity extends Activity {
  java.util.List<VideoLanes.Lane> currentLanes(){return lanes;}
  /** The strip draws the same list the export reads, so a move on screen is a move in the file. */
  private void syncLanes(){if(bar!=null)bar.setLanes(lanes,duration);}
- Spinner fadeSpin; TextView overlayInfo; Uri music; String musicName=""; final java.util.ArrayList<VideoLanes.Lane> lanes=new java.util.ArrayList<>(); int laneSel=0; long musicStartMs=0; Spinner musicVol; TextView musicInfo;
+ Spinner fadeSpin; TextView overlayInfo; Uri music; private android.media.MediaPlayer previewMusic; String musicName=""; final java.util.ArrayList<VideoLanes.Lane> lanes=new java.util.ArrayList<>(); int laneSel=0; long musicStartMs=0; Spinner musicVol; TextView musicInfo;
  final java.util.ArrayList<Long> order=new java.util.ArrayList<>(); int curClip=-1; TextView clipInfo;
  // ---- the project is a list of clips; each clip is a range of its own file ----
  final java.util.ArrayList<Clips.Clip> clips=new java.util.ArrayList<>(); int clipSel=0;
@@ -626,6 +626,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   video.setCanvas(degs[dp],aspect,crop);
  }
 
+ void pressPlayForTest(){if(play!=null)play.performClick();}
  void setSpeedForTest(int pos){if(speedSpin!=null)speedSpin.setSelection(pos);}
  void setFrameShapeForTest(int ratioPos,int rotPos,int fitPos){if(ratioSpin!=null)ratioSpin.setSelection(ratioPos);if(rotSpin!=null)rotSpin.setSelection(rotPos);if(fitSpin!=null)fitSpin.setSelection(fitPos);}
   void applyMaskFeather(int pct){featherPct=Math.max(0,Math.min(100,pct));if(featherBar!=null)featherBar.setProgress(featherPct);if(featherLabel!=null)featherLabel.setText("نعومة الحواف: "+featherPct+"٪");refreshMask();}
@@ -682,7 +683,32 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private void updateTitleSpan(){if(bar==null||titleText==null)return;try{if(holes.isEmpty()&&titleText.getText().toString().trim().length()>0&&duration>0){TrimRange t=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(bar.endMs()-bar.startMs()):titleEnd.getText().toString(),Math.max(1,bar.endMs()-bar.startMs()));bar.setTitleSpan(bar.startMs()+t.startMs,bar.startMs()+t.endMs);}else bar.setTitleSpan(-1,-1);}catch(Exception e){bar.setTitleSpan(-1,-1);}}
  private int previewHeight(float frac){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(340),(int)(h*frac)));}
  private void showPanel(int i){syncCueBlocks();updateQualityChip();/* صف البداية/النهاية لازم يبان كامل من أول فتحة على أي مقاس شاشة: بنسحب عليه بعد التخطيط. */if(i==0&&panelScroll!=null&&trimHeadRow!=null){panelScroll.post(()->{try{panelScroll.scrollTo(0,Math.max(0,trimHeadRow.getTop()-dp(10)));}catch(Exception ignored){}});}if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();refreshTitlePreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
- private void togglePlay(){if(source==null)return;if(video.isPlaying()){video.pause();previewing=false;return;}if(clips.size()>1){startProjectPlayback();return;}TrimRange r=range();if(r==null)return;int p=video.getCurrentPosition();if(p<r.startMs||p>=r.endMs-100)video.seekTo((int)r.startMs);playingRange=r;previewing=true;video.start();handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);handler.removeCallbacks(playTick);handler.post(playTick);}
+ /** The music the project carries is heard while the preview plays, at its own level and from its own start. */
+ void startPreviewMusic(){
+  stopPreviewMusic();
+  if(music==null)return;
+  try{
+   android.media.MediaPlayer mp=new android.media.MediaPlayer();
+   mp.setDataSource(this,music);
+   mp.setLooping(true);
+   float lvl=musicVol==null?0.5f:new float[]{0.25f,0.5f,1f}[Math.max(0,Math.min(2,musicVol.getSelectedItemPosition()))];
+   mp.setVolume(lvl,lvl);
+   mp.prepare();
+   int at=(int)Math.max(0,musicStartMs);
+   if(at>0&&at<mp.getDuration())mp.seekTo(at);
+   mp.start();
+   previewMusic=mp;
+  }catch(Exception e){previewMusic=null;}
+ }
+ void stopPreviewMusic(){
+  if(previewMusic==null)return;
+  try{previewMusic.stop();}catch(Exception ignored){}
+  try{previewMusic.release();}catch(Exception ignored){}
+  previewMusic=null;
+ }
+ boolean previewMusicPlayingForTest(){return previewMusic!=null&&previewMusic.isPlaying();}
+
+ private void togglePlay(){if(source==null)return;if(video.isPlaying()){video.pause();previewing=false;stopPreviewMusic();return;}if(clips.size()>1){startProjectPlayback();return;}TrimRange r=range();if(r==null)return;int p=video.getCurrentPosition();if(p<r.startMs||p>=r.endMs-100)video.seekTo((int)r.startMs);playingRange=r;previewing=true;video.start();startPreviewMusic();handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);handler.removeCallbacks(playTick);handler.post(playTick);}
  private final Runnable playTick=new Runnable(){public void run(){if(clips.size()>1&&previewing){projectTick();return;}if(source==null)return;int p=video.getCurrentPosition();if(video.isPlaying()&&!order.isEmpty()&&reordered()){java.util.List<long[]> cl=clipList();if(curClip<0||curClip>=cl.size()||p<cl.get(curClip)[0]-300||p>cl.get(curClip)[1]+300)curClip=clipIndexAt(cl,p);if(curClip>=0&&p>=cl.get(curClip)[1]-60){if(curClip+1<cl.size()){curClip++;video.seekTo((int)cl.get(curClip)[0]);p=(int)cl.get(curClip)[0];}else{video.pause();previewing=false;}}}else if(video.isPlaying()&&!holes.isEmpty()){int q=(int)Segments.skip(p,holes);if(q!=p){video.seekTo(q);p=q;}}if(video.isPlaying()){lastHeadMs=p;refreshSegment();if(!cues.isEmpty())refreshCaptionPreview();refreshTitlePreview();}if(Math.abs(p-lastTickMs)>=40){lastTickMs=p;timecode.setText(clock(p)+" / "+clock(duration));}if(video.isPlaying()){waits=0;thumb.setVisibility(View.GONE);bar.setPlayhead(p);if(!playingShown){playingShown=true;play.setText("⏸");}handler.postDelayed(this,100);}else if(previewing&&++waits<30){handler.postDelayed(this,100);}else{waits=0;playingShown=false;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(p);}}};
  /** Plays the whole project in clip order. The preview jumps between files, so there may be a short gap at a cut; the exported file has no gap. */
  private void startProjectPlayback(){
@@ -708,7 +734,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     playClipIdx++;Clips.Clip n=clips.get(playClipIdx);
     source=n.uri;duration=n.sourceDurationMs;
     video.setVideoURI(n.uri);video.setVolume(previewVol(n.vol));video.seekTo((int)n.inMs);video.start();
-   }else{video.pause();previewing=false;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(video.getCurrentPosition());return;}
+   }else{video.pause();previewing=false;stopPreviewMusic();play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(video.getCurrentPosition());return;}
   }
   if(previewing)handler.postDelayed(this.playTick,100);
   else{play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(video.getCurrentPosition());}
