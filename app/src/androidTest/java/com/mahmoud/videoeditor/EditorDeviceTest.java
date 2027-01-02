@@ -4188,4 +4188,93 @@ public class EditorDeviceTest {
   Assert.assertTrue("the picture must stand still for the whole hold",changedPixels(held1,held2,false)<10);
   s.close();
  }
+
+ /** مدة الستريم الصوتي نفسه، بالمللي، من الـtrack مش من الحاوية. */
+ private static long audioTrackMs(File f) throws Exception {
+  android.media.MediaExtractor ex=new android.media.MediaExtractor();
+  try{
+   ex.setDataSource(f.getAbsolutePath());
+   for(int i=0;i<ex.getTrackCount();i++){
+    android.media.MediaFormat mf=ex.getTrackFormat(i);
+    String mime=mf.getString(android.media.MediaFormat.KEY_MIME);
+    if(mime!=null&&mime.startsWith("audio/")){
+     long us=mf.containsKey(android.media.MediaFormat.KEY_DURATION)?mf.getLong(android.media.MediaFormat.KEY_DURATION):-1;
+     return us>0?us/1000:-1;
+    }
+   }
+   return -1;
+  }finally{ex.release();}
+ }
+
+ /** الصوت ما اتمسش: مدة الستريم الصوتي في المصدَّر = مدة الأصل. */
+ @Test public void holdingAFrameLeavesTheSoundLengthAlone() throws Exception {
+  final File src=stage("h264_aac.mp4");
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(ctx.getCacheDir(),"freeze-sound.mp4");out.delete();
+  ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
+  final java.util.ArrayList<Uri> one=new java.util.ArrayList<>();one.add(Uri.fromFile(src));
+  pickClips(s,one);
+  Thread.sleep(1500);
+  final long srcMs=durOf(ctx,Uri.fromFile(src));
+  final long atMs=Math.max(800,srcMs/2);
+  final boolean[] ok={false};
+  onMain(()->{MainActivity a=current(MainActivity.class);ok[0]=a.freezeAtForTest(atMs,3000);});
+  Assert.assertTrue("the app refused to hold the frame",ok[0]);
+  exportTo(s,out);
+  long srcAudio=audioTrackMs(src),outAudio=audioTrackMs(out);
+  Assert.assertTrue("no audio track in the source to compare",srcAudio>0);
+  Assert.assertTrue("the sound track must keep its length: source "+srcAudio+" ms, exported "+outAudio+" ms",Math.abs(outAudio-srcAudio)<=50);
+  long outMs=durOf(ctx,Uri.fromFile(out));
+  Assert.assertTrue("the picture must be 3 s longer: "+outMs,Math.abs((outMs-srcMs)-3000)<=150);
+  s.close();
+ }
+
+ /** مقطع تاني بعد التجميد بيتأخر بمقدار التجميد بالظبط. */
+ @Test public void aClipAfterAHoldStartsLaterByTheHold() throws Exception {
+  final File first=stage("h264_aac.mp4"),second=stage("green_bg.mp4");
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(ctx.getCacheDir(),"freeze-shift.mp4");out.delete();
+  ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
+  final java.util.ArrayList<Uri> two=new java.util.ArrayList<>();two.add(Uri.fromFile(first));two.add(Uri.fromFile(second));
+  pickClips(s,two);
+  Thread.sleep(1800);
+  final long firstMs=durOf(ctx,Uri.fromFile(first)),secondMs=durOf(ctx,Uri.fromFile(second));
+  final long atMs=Math.max(600,firstMs/2),hold=3000;
+  final boolean[] ok={false};
+  onMain(()->{MainActivity a=current(MainActivity.class);a.openClipForTest(0);ok[0]=a.freezeAtForTest(atMs,hold);});
+  Assert.assertTrue("the app refused to hold the frame",ok[0]);
+  exportTo(s,out);
+  long outMs=durOf(ctx,Uri.fromFile(out));
+  Assert.assertTrue("the two clips plus a 3 s hold must be 3 s longer: "+(firstMs+secondMs)+" -> "+outMs,Math.abs((outMs-(firstMs+secondMs))-hold)<=200);
+  /* The second clip used to start at firstMs. With the hold it starts at firstMs + hold: just before that the
+     picture is still the held frame of the first clip, just after it is the second clip's flat colour. */
+  android.graphics.Bitmap before=frameAtMillis(out,firstMs+hold-250),after=frameAtMillis(out,firstMs+hold+250);
+  int w=Math.min(before.getWidth(),after.getWidth()),h=Math.min(before.getHeight(),after.getHeight());
+  int gx=w/2,gy=h/2;
+  int pb=before.getPixel(gx,gy),pa=after.getPixel(gx,gy);
+  int gb=((pb>>8)&255),ga=((pa>>8)&255);
+  Assert.assertTrue("after the hold the second clip must be on screen (green: before="+gb+" after="+ga+")",ga>gb+30);
+  s.close();
+ }
+
+ /** تجميد في آخر المقطع: الطول بيزيد، والصوت ما بيتقطعش، والملف مش بيبقى أقصر من الصوت. */
+ @Test public void aHoldAtTheEndLengthensTheFileWithoutCuttingTheSound() throws Exception {
+  final File src=stage("h264_aac.mp4");
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(ctx.getCacheDir(),"freeze-end.mp4");out.delete();
+  ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
+  final java.util.ArrayList<Uri> one=new java.util.ArrayList<>();one.add(Uri.fromFile(src));
+  pickClips(s,one);
+  Thread.sleep(1500);
+  final long srcMs=durOf(ctx,Uri.fromFile(src));
+  final boolean[] ok={false};
+  onMain(()->{MainActivity a=current(MainActivity.class);ok[0]=a.freezeAtForTest(srcMs-300,3000);});
+  Assert.assertTrue("the app refused to hold the frame at the end",ok[0]);
+  exportTo(s,out);
+  long outMs=durOf(ctx,Uri.fromFile(out)),outAudio=audioTrackMs(out);
+  Assert.assertTrue("a hold at the end must still add 3 s: "+srcMs+" -> "+outMs,Math.abs((outMs-srcMs)-3000)<=200);
+  Assert.assertTrue("the file must not end before its sound: video "+outMs+" audio "+outAudio,outMs>=outAudio-100);
+  Assert.assertTrue("the sound must still be in the file",outAudio>0);
+  s.close();
+ }
 }
