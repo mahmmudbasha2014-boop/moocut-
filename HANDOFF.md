@@ -282,3 +282,23 @@ approval; after that, phases that are functionally complete, not just visually.
   (s1-home.html .. s5-export.html + style.css, rendered with headless Chrome at 360x800 CSS px, scale 3 =
   1080x2400). moocut identity only: cyan on near-black, Noto Kufi Arabic, no CapCut name, logo or assets.
 - Nothing was coded for the new UI; 0.23.0 stays the last built APK and is not being sent anywhere.
+
+## 2 Jan 2027 — new sandbox: how the toolchain was rebuilt in 10 minutes, and what changed
+- The box was fresh: no JDK17, no SDK, no Gradle, no `/dev/kvm`. The recipe above still works except for two things.
+- **NDK:** `sdkmanager "ndk;27.2.12479018"` wants r27c. `android-ndk-r27b-linux.zip` reports `Pkg.Revision = 27.1.12297006`
+  and does not satisfy the build; `android-ndk-r27c-linux.zip` is the one that reports 27.2.12479018.
+- **sdkmanager is slow here** (it was killed inside two minutes without finishing one package). Downloading the
+  same packages straight from `https://dl.google.com/android/repository/` and unzipping them into the SDK layout
+  took seconds, and AGP accepts it: `platform-tools-latest-linux.zip` → `sdk/platform-tools`,
+  `build-tools_r35_linux.zip` (unzips as `android-15`) → `sdk/build-tools/35.0.0`, `platform-35_r02.zip` →
+  `sdk/platforms/android-35`, `cmake-3.22.1-linux.zip` → `sdk/cmake/3.22.1`, NDK zip → `sdk/ndk/27.2.12479018`.
+  Licences: `yes | sdkmanager --licenses` still has to run once.
+- Put the toolchain and the clone in `/tmp` (local disk), not `/workspace`: `/workspace` is S3-backed and a
+  `git reset --hard` or a 500 MB extract there times out. `/workspace` has a 1 GB budget as well.
+- **No KVM ⇒ no emulator.** The local judge is `:app:testDebugUnitTest` (170 tests, 34 classes) plus the Robolectric
+  `@GraphicsMode(NATIVE)` renders that `UIShotTest`/`VisualTest` write to `/tmp/proj/visual/*.png` — those are real
+  Skia pixels of the real screens and are what to look at for anything visual. Device-level proof only comes from
+  the GitHub Actions emulator matrix.
+- **Git push:** the sandbox vault file for the token is not present in a fresh box. `tools vault write-file --name
+  "GitHub token (agent app builds, 30 days, repo+workflow)" --key password --return-channel whatsapp` re-creates it
+  at `/home/sandbox/.vault/github-token-agent-app-builds-30-days-repo-workflow-087399/password` with no user step.
