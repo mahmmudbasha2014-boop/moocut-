@@ -52,6 +52,9 @@ public class TrimBar extends View {
  private float[] wave; private long waveMs=0; private float clipVol=1f; private float waveFloorDb=-60f, waveMaxDb=0f; private int waveState=0;
  /** The video lanes above the base clip: one row each, in list order, the way the export reads them. */
  private java.util.List<VideoLanes.Lane> lanes=new java.util.ArrayList<>(); private long laneBaseMs=0;
+ /** Size of the open clip's picture, shown under the video row's name so a row says what it is. */
+ private String srcSize="";
+ public void setSourceSize(String s){srcSize=s==null?"":s;baseDirty=true;invalidate();}
  /** Told which lane the person moved and where, so the model and the export follow the same list. */
  public interface LaneMover{void onLaneMoved(int index,long startMs);}
  private LaneMover laneMover;
@@ -98,6 +101,8 @@ public class TrimBar extends View {
  /** أرقام لاتينية زي ما محمود طلب. كانت بتحوّل «0:01» لـ«0:01» و«4.0» لـ«4.0»
   *  في نفس الشاشة اللي فيها «1080p» لاتيني. pass-through، والنداءات زي ما هي. */
  static String ar(String v){return v;}
+ /** mm:ss for a length, the same shape the timeline uses everywhere else. */
+ static String clockMs(long ms){long s=Math.max(0,ms)/1000;return (s/60)+":"+String.format(java.util.Locale.US,"%02d",s%60);}
  /* الشريحة بتقرا نفس ثانية الساعة: التقريب للنقطة الواحدة بدل القص. 19.987 ث كانت بتطلع
     «0:19» على الشريحة و«00:20» على الساعة في نفس الصورة. */
  String bubbleText(){long ms=playMs>=0?Math.min(playMs,duration):0;long s=ms/1000;/* floor: الوقت المعروض لازم يبقى وقت حقيقي — التقريب بيعرض ثانية لسه ما وصلناهاش */return (s/60)+":"+String.format(java.util.Locale.US,"%02d",s%60);}
@@ -305,17 +310,21 @@ public class TrimBar extends View {
      goes in the empty margin left of the strip, which at zoom 1 is always there; zoomed in, where the strip
      covers that margin, it becomes a small badge on the row's left edge. Canvas only: no row moves, no height
      changes, nothing the layout or the tests depend on. */
-  rowLabel(c,top,bot,"فيديو");
-  rowLabel(c,wTop,wBot,"صوت");
-  rowLabel(c,aTop,aBot,"موسيقى");
-  rowLabel(c,tTop,tBot,"نص");
+  rowLabel(c,top,bot,"فيديو",srcSize);
+  rowLabel(c,wTop,wBot,"صوت","");
+  rowLabel(c,aTop,aBot,"موسيقى",audioMs>0?clockMs(audioMs):"");
+  rowLabel(c,tTop,tBot,"نص",cueSpans==null||cueSpans.length==0?"":cueSpans.length+" كابشن");
   baseDirty=false;
  }
  /** One row's name, in the margin left of the strip; a small badge on the row's left edge when there is no room.
    The name ends clear of the start handle, which is drawn over that margin and would otherwise hide its first
    letter, and it is squeezed horizontally rather than dropped when the margin is narrow. Canvas only. */
- private void rowLabel(Canvas c,float rowTop,float rowBot,String name){
-  float size=8*d,cy=(rowTop+rowBot)/2f,base=cy+size*0.36f;
+ private void rowLabel(Canvas c,float rowTop,float rowBot,String name,String detail){
+  float size=8*d,cy=(rowTop+rowBot)/2f;
+  /* A row that carries a detail line (the picture's size, the music's length) puts the name above it and
+     the detail under, in the same margin: the row says what it is without taking a pixel from the strip. */
+  boolean two=detail!=null&&!detail.isEmpty()&&(rowBot-rowTop)>=14*d;
+  float base=two?cy-size*0.15f:cy+size*0.36f;
   float right=x(0)-14*d,avail=right-2*d;
   p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(size);
   float tw=p.measureText(name);
@@ -328,6 +337,13 @@ public class TrimBar extends View {
    float tw2=p.measureText(name),lx=2*d;
    rf.set(lx,cy-size*0.95f,lx+tw2+6*d,cy+size*0.95f);p.setColor(0xcc0f172a);c.drawRoundRect(rf,3*d,3*d,p);
    p.setTextAlign(Paint.Align.RIGHT);p.setColor(0xffe2e8f0);c.drawText(name,lx+tw2+3*d,base,p);
+  }
+  if(two){
+   float ds=6.5f*d;
+   p.setTextSize(ds);p.setTextAlign(Paint.Align.RIGHT);p.setColor(0xff7c8ba0);
+   float dw=p.measureText(detail);
+   p.setTextScaleX(dw>avail?Math.max(0.5f,avail/dw):1f);
+   c.drawText(detail,right,base+size*0.95f,p);
   }
   p.setTextScaleX(1f);p.setTextAlign(Paint.Align.LEFT);p.setTypeface(Typeface.DEFAULT);p.setColor(0xff94a3b8);
  }

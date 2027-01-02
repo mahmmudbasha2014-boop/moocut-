@@ -1267,6 +1267,11 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    start.setText(oldStart==null?seconds(0):oldStart);end.setText(oldEnd==null?seconds(duration):oldEnd);
    try{TrimRange r0=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);bar.setRange(r0.startMs,r0.endMs);bar.setPlayhead(r0.startMs);lastHeadMs=r0.startMs;}catch(Exception ignored){}
    metadata.setText("المدة "+clockMs(duration)+" • المقاس "+"\u2066"+(vw0==null?"?":vw0)+"×"+(vh0==null?"?":vh0)+"\u2069");
+   /* The row's own line has the margin's width only: the short side and a "p" is what fits and it is the
+      same word the export sheet uses. The full size stays on the metadata line above. */
+   if(bar!=null&&vw0!=null&&vh0!=null){
+    try{bar.setSourceSize(Math.min(Integer.parseInt(vw0.trim()),Integer.parseInt(vh0.trim()))+"p");}catch(Exception ignored){}
+   }
    status.setText("اسحب المقبضين على الشريط لتحديد الجزء، وبعدها اضغط معاينة.");
    updateTrimInfo();discardOutput();setReady(true);resetHistory();updateHoleUi();
    if(pendingRestore!=null){ProjectStore.Project pr=pendingRestore;pendingRestore=null;applyRestore(pr);}
