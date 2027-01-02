@@ -2384,8 +2384,10 @@ private final Runnable progressTick=new Runnable(){public void run(){
    else{
     /* The count in Latin digits like the rest of the screen. Inside an Arabic run the font's own locale
        feature drew "2" as "٢"; the digit is given a Latin-only face so it stays "2". */
-    String h="المؤثرات المحطوطة (\u2066"+String.format(java.util.Locale.US,"%d",sfx.size())+"\u2069)";
-    sfxHead.setText(h);
+    String h="المؤثرات المحطوطة ("+String.format(java.util.Locale.US,"%d",sfx.size())+")";
+    android.text.SpannableString sp=new android.text.SpannableString(h);
+    sp.setSpan(new android.text.style.TypefaceSpan("monospace"),h.length()-2,h.length()-1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    sfxHead.setText(sp);
    }
   }
   if(sfx.isEmpty()){sfxItems.addView(text("مفيش مؤثرات لسه. اضغط على واحد من اللي تحت وهو هيتحط عند الخط الأبيض.",14,0xff94a3b8));return;}
