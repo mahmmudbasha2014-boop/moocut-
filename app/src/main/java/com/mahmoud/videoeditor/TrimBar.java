@@ -148,7 +148,9 @@ public class TrimBar extends View {
  /** Ruler step for this clip's length: dense on a short clip, coarse on a long one, so labels never pile up. */
  private long tickMs(){return duration<30000?5000:duration<120000?15000:duration<600000?30000:60000;}
  /** The step actually drawn: the rule above, widened until two labels are far enough apart to read. */
- private long labelStep(){long s=tickMs();float minGap=30*d;while(s*ppm()<minGap&&s<duration)s*=2;return s;}
+ /* On a narrow bar the badge eats the right end, so the marks have to be further apart: at 30 dp the last two
+    labels ran under «المختار 24.0 ث» (320 px screenshot). A wider gap on narrow bars gives 0:00 · 0:10 · 0:20. */
+ private long labelStep(){long s=tickMs();float minGap=(getWidth()<400*d?44f:30f)*d;while(s*ppm()<minGap&&s<duration)s*=2;return s;}
  private float left(){return zoom<=1.0001f?(getWidth()-duration*ppm())/2f:-panMs*ppm();}
  private float x(long ms){return left()+ms*ppm();}
  private long ms(float x){return Math.max(0,Math.min(duration,Math.round((x-left())/ppm())));}
@@ -246,6 +248,9 @@ public class TrimBar extends View {
    /* The bubble already says this time: a label under it is the same number drawn twice, and it showed
       through around the bubble. */
    if(head&&Math.abs(t-playMs)<300)continue;
+   /* A label that would run under the selected-length badge is not drawn: half a number behind a badge is
+      worse than no number. */
+   if(lx+lw>badgeL-6*d)continue;
    if(lastDrawn&&lx+lw>lastLx-4*d)continue;
    if(lx<lastLabelR+4*d)continue;
    c.drawText(lb,lx,rulerTop+8*d,p);lastLabelR=lx+lw;}

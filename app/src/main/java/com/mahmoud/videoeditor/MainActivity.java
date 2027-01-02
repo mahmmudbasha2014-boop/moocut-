@@ -724,7 +724,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   // Edge-to-edge insets on Android 15.
   root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);root.addView(outer,new FrameLayout.LayoutParams(-1,-1));
-  status=text("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(12),dp(16),dp(6));status.setBackgroundColor(0xff0F151D);status.setMaxLines(2);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
+  status=text("اختار فيديو من معرضك، والملف الأصلي مش هيتغير.",12,0xff8FA3B8);status.setPadding(dp(16),dp(14),dp(16),dp(8));status.setBackgroundColor(0xff0F151D);status.setMaxLines(3);status.setIncludeFontPadding(true);outer.addView(status,new LinearLayout.LayoutParams(-1,-2));
   FrameLayout content=new FrameLayout(this);contentBox=content;outer.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout box;
   // ===== home =====
@@ -903,7 +903,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   Button rmMusic=button("شيل ملف الصوت",panels[7]);rmMusic.setOnClickListener(v->{music=null;musicName="";musicStartMs=0;updateMusicInfo();discardOutput();});}
  /*  ===== the music that ships with the app: pick by mood, no file picking, no licence to clear ===== */
  panels[7].addView(text("مكتبة موسيقى",15,0xffcbd5e1));
- panels[7].addView(text("ست مقاطع 35 ثانية، ملك عام (CC0) — تنفع تبدأ بيها من غير ما تدوّر. الترخيص مكتوب في التطبيق نفسه.",13,0xff94a3b8));
+ panels[7].addView(text("6 مقاطع · 35 ثانية · ملك عام (CC0)",13,0xff94a3b8));
  {LinearLayout lib=new LinearLayout(this);lib.setOrientation(LinearLayout.VERTICAL);panels[7].addView(lib);
   for(int n=0;n<MusicLibrary.NAMES.length;n++){
    final String track=MusicLibrary.NAMES[n];
