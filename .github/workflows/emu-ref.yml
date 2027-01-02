@@ -2,12 +2,8 @@ name: ref-shots
 # مؤقت: بيشغّل تطبيق مرجع (OpenTubeX) على إيمولاتور ويصوّر شاشاته.
 # الشكل بس — مفيش أصول ولا كود من التطبيق ده بيدخل matube.
 on:
-  workflow_dispatch:
-    inputs:
-      plan:
-        description: 'which screens to shoot'
-        required: false
-        default: 'all'
+  push:
+    branches: [emu/ref]
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -31,8 +27,9 @@ jobs:
             curl -sL -o /tmp/otx.apk https://github.com/OpenTubeX/OpenTubeX/releases/download/v0.39.2-beta/org.opentubex.app-0.39.2-beta-lite-x86_64.apk
             ls -l /tmp/otx.apk; sha256sum /tmp/otx.apk
             adb install -r -g /tmp/otx.apk || true
-            adb shell pm list packages | grep -i tube || true
-            adb shell monkey -p org.opentubex.app -c android.intent.category.LAUNCHER 1 || true
+            adb shell pm list packages | grep -i opentubex || true
+            adb shell cmd package resolve-activity --brief org.opentubex.app.lite | tail -1
+            adb shell monkey -p org.opentubex.app.lite -c android.intent.category.LAUNCHER 1 || true
             sleep 12
             adb shell screencap -p /sdcard/ref_01_launch.png; adb pull /sdcard/ref_01_launch.png ref_01_launch.png || true
             adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml ui1.xml || true
