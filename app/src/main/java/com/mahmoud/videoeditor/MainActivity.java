@@ -636,6 +636,10 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  /** Test hooks that hand back the spinner so a test can fire the platform callback a tap would fire. */
  android.widget.Spinner ratioSpinnerForTest(){return ratioSpin;}
  android.widget.Spinner rotSpinnerForTest(){return rotSpin;}
+ /** Test hooks for the two overlay fields that had no measurement: a sticker and the transition. */
+ void addStickerForTest(int shape,int color,int position,float size,long fromMs,long toMs){stickers.add(new StickerOverlay(shape,color,position,size,fromMs,toMs));discardOutput();}
+ int stickerCountForTest(){return stickers.size();}
+ void setTransitionForTest(int pos,int ms){transitionPos=pos;transitionMs=ms;if(transitionSpin!=null)transitionSpin.setSelection(pos);}
  void pressPlayForTest(){if(play!=null)play.performClick();}
  void setSpeedForTest(int pos){if(speedSpin!=null)speedSpin.setSelection(pos);}
  /** Test hook: on a device setSelection does not always deliver onItemSelected, so the frame is applied here.

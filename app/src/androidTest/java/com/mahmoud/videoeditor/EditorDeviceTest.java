@@ -4448,4 +4448,93 @@ public class EditorDeviceTest {
     android.util.Log.i("MOOCUTMEASURE", "EXPORTSPEED 1x=" + normal[2] + "ms 2x=" + fast[2] + "ms ratio=" + String.format(java.util.Locale.US, "%.2f", ratio));
     Assert.assertTrue("2x did not shorten the file: 1x=" + normal[2] + " 2x=" + fast[2], ratio > 0.35f && ratio < 0.65f);
   }
+
+  /** A sticker has to be in the pixels of the exported file, at the size and place it was given. */
+  @Test public void aStickerReachesTheExportedFile() throws Exception {
+    final File in = stage("h264_aac.mp4");
+    final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    final File plain = new File(ctx.getCacheDir(), "nosticker.mp4");
+    final File withSticker = new File(ctx.getCacheDir(), "sticker.mp4");
+    ActivityScenario<MainActivity> s = trackLaunch(ActivityScenario.launch(MainActivity.class));
+    Thread.sleep(1500);
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.onActivityResult(10, android.app.Activity.RESULT_OK, new android.content.Intent().setData(Uri.fromFile(in)));});
+    final android.view.View[] exp = {null};
+    for (int i = 0; i < 40 && exp[0] == null; i++) {Thread.sleep(500);onMain(() -> {MainActivity a = current(MainActivity.class);exp[0] = findText(a.getWindow().getDecorView(), "تجهيز الفيديو المقصوص");});}
+    Assert.assertNotNull("editor did not open", exp[0]);
+    waitForClip(s);
+
+    int[] before = exportOnce(s, plain, 0);
+    /* A big bright sticker over the whole middle of the frame: if it is not drawn, the middle pixel of the frame
+       keeps the clip's own colour, and the two exports agree. */
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.addStickerForTest(0, 0xFFFF00FF, 0, 0.9f, 0, 60000);});
+    Thread.sleep(800);
+    int[] after = exportOnce(s, withSticker, 0);
+
+    int c0 = middleColour(plain);
+    int c1 = middleColour(withSticker);
+    android.util.Log.i("MOOCUTMEASURE", "STICKER plain=" + Integer.toHexString(c0) + " sticker=" + Integer.toHexString(c1)
+        + " size=" + before[0] + "x" + before[1] + " -> " + after[0] + "x" + after[1]);
+    Assert.assertTrue("the sticker did not change the exported frame: " + Integer.toHexString(c0) + " vs " + Integer.toHexString(c1),
+        colourDistance(c0, c1) > 60);
+  }
+
+  private int middleColour(File f) throws Exception {
+    MediaMetadataRetriever r = new MediaMetadataRetriever();
+    r.setDataSource(f.getAbsolutePath());
+    Bitmap b = r.getFrameAtTime(1000000, MediaMetadataRetriever.OPTION_CLOSEST);
+    if (b == null) b = r.getFrameAtTime(0);
+    r.release();
+    Assert.assertNotNull("no frame in " + f.getName(), b);
+    int px = b.getPixel(b.getWidth() / 2, b.getHeight() / 2);
+    b.recycle();
+    return px;
+  }
+
+  private static int colourDistance(int a, int b) {
+    int dr = ((a >> 16) & 255) - ((b >> 16) & 255), dg = ((a >> 8) & 255) - ((b >> 8) & 255), db = (a & 255) - (b & 255);
+    return Math.abs(dr) + Math.abs(dg) + Math.abs(db);
+  }
+
+  /** The transition between two clips is in the file: the same moment looks different with it than without it. */
+  @Test public void theTransitionBetweenTwoClipsReachesTheExportedFile() throws Exception {
+    final File in = stage("red_blue.mp4");
+    final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    final File plain = new File(ctx.getCacheDir(), "notransition.mp4");
+    final File blended = new File(ctx.getCacheDir(), "transition.mp4");
+    ActivityScenario<MainActivity> s = trackLaunch(ActivityScenario.launch(MainActivity.class));
+    Thread.sleep(1500);
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.onActivityResult(10, android.app.Activity.RESULT_OK, new android.content.Intent().setData(Uri.fromFile(in)));});
+    final android.view.View[] exp = {null};
+    for (int i = 0; i < 40 && exp[0] == null; i++) {Thread.sleep(500);onMain(() -> {MainActivity a = current(MainActivity.class);exp[0] = findText(a.getWindow().getDecorView(), "تجهيز الفيديو المقصوص");});}
+    Assert.assertNotNull("editor did not open", exp[0]);
+    waitForClip(s);
+
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.setTransitionForTest(0, 500);});   // no fade
+    exportOnce(s, plain, 0);
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.setTransitionForTest(1, 500);});   // fade at the edges
+    exportOnce(s, blended, 0);
+
+    long plainEdge = edgeLuma(plain), blendedEdge = edgeLuma(blended);
+    android.util.Log.i("MOOCUTMEASURE", "TRANSITION plainEdge=" + plainEdge + " blendedEdge=" + blendedEdge);
+    Assert.assertTrue("the transition did not darken the first moment: " + plainEdge + " vs " + blendedEdge,
+        blendedEdge * 4 < plainEdge * 3);
+  }
+
+  /** Luma of the first frame: a fade in starts dark. */
+  private long edgeLuma(File f) throws Exception {
+    MediaMetadataRetriever r = new MediaMetadataRetriever();
+    r.setDataSource(f.getAbsolutePath());
+    Bitmap b = r.getFrameAtTime(60000, MediaMetadataRetriever.OPTION_CLOSEST);
+    r.release();
+    Assert.assertNotNull("no first frame in " + f.getName(), b);
+    int w = b.getWidth(), h = b.getHeight();
+    long sum = 0; int n = 0;
+    for (int y = 0; y < h; y += Math.max(1, h / 20)) for (int x = 0; x < w; x += Math.max(1, w / 20)) {
+      int p = b.getPixel(x, y);
+      sum += (((p >> 16) & 255) * 299 + ((p >> 8) & 255) * 587 + (p & 255) * 114) / 1000;
+      n++;
+    }
+    b.recycle();
+    return sum / Math.max(1, n);
+  }
 }
