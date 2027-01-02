@@ -1,7 +1,15 @@
 مكتبة الموسيقى — FreePD (ملك عام / CC0 1.0)
 
-كل مقطع هنا من مجموعة FreePD التي أغلقت، منسوخة على archive.org/details/abook-music-freepd-cc0
-وترخيصها المعلن: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+خانة الترخيص في صفحة المجموعة على archive.org مكتوبة حرفيًا كده:
+
+    License: CC0 1.0 Universal
+    https://creativecommons.org/publicdomain/zero/1.0/
+
+المصدر: https://archive.org/details/abook-music-freepd-cc0
+اتقرت من الصفحة نفسها في ٢ يناير ٢٠٢٧. وكل ملف من الستة، في ميتاداتاه على archive.org، شايل
+licenseurl = https://creativecommons.org/publicdomain/zero/1.0/ — اتأكدنا لكل ملف على حدة،
+مش على مستوى المجموعة بس.
+
 CC0 يعني مفيش حقوق محفوظة: الاستخدام التجاري والشخصي بدون إذن وبدون نسبة.
 
 الملفات المنشورة في التطبيق هي مقتطفات ٣٥ ثانية (من الثانية ٢٠)، أحادية القناة، Ogg Vorbis،
