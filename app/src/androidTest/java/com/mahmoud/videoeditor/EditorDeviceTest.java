@@ -4246,14 +4246,14 @@ public class EditorDeviceTest {
   exportTo(s,out);
   long outMs=durOf(ctx,Uri.fromFile(out));
   Assert.assertTrue("the two clips plus a 3 s hold must be 3 s longer: "+(firstMs+secondMs)+" -> "+outMs,Math.abs((outMs-(firstMs+secondMs))-hold)<=200);
-  /* The second clip used to start at firstMs. With the hold it starts at firstMs + hold: just before that the
-     picture is still the held frame of the first clip, just after it is the second clip's flat colour. */
-  android.graphics.Bitmap before=frameAtMillis(out,firstMs+hold-250),after=frameAtMillis(out,firstMs+hold+250);
-  int w=Math.min(before.getWidth(),after.getWidth()),h=Math.min(before.getHeight(),after.getHeight());
-  int gx=w/2,gy=h/2;
-  int pb=before.getPixel(gx,gy),pa=after.getPixel(gx,gy);
-  int gb=((pb>>8)&255),ga=((pa>>8)&255);
-  Assert.assertTrue("after the hold the second clip must be on screen (green: before="+gb+" after="+ga+")",ga>gb+30);
+  /* The second clip used to start at firstMs; with the hold it starts at firstMs + hold. So the end of the
+     hold is still the held frame (two samples there look the same) and the moment after it is a different
+     picture. Which colour the second clip is does not matter — that it changed does. */
+  android.graphics.Bitmap stillA=frameAtMillis(out,firstMs+hold-500),stillB=frameAtMillis(out,firstMs+hold-150);
+  android.graphics.Bitmap afterHold=frameAtMillis(out,firstMs+hold+250);
+  Assert.assertTrue("the end of the hold must still be the held frame",changedPixels(stillA,stillB,false)<15);
+  Assert.assertTrue("the second clip must start right after the hold, not earlier and not later",
+    changedPixels(stillB,afterHold,false)>40);
   s.close();
  }
 
