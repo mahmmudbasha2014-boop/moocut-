@@ -2195,7 +2195,7 @@ public class EditorDeviceTest {
    Assert.assertEquals("tap opens the in-app gallery",GalleryActivity.class.getName(),MainActivity.lastPickIntent.getComponent().getClassName());
    onMain(()->{MainActivity a=current(MainActivity.class);a.onActivityResult(10,Activity.RESULT_OK,new android.content.Intent().setData(Uri.fromFile(in)));});
    android.view.View[] f={null};
-   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);f[0]=findShownText(a.getWindow().getDecorView(),"البداية بالثواني");});}
+   for(int i=0;i<40&&f[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);f[0]=(a.trimStartRow!=null&&a.trimStartRow.isShown())?a.trimStartRow:null;});}
    Assert.assertNotNull("trim panel did not open after tool card tap + pick",f[0]);
    shot("ui_card_tap_tool.png");
   } finally {MainActivity.swallowPick=false;}
@@ -3446,15 +3446,12 @@ public class EditorDeviceTest {
    for(int i=0;i<40&&exp[0]==null;i++){Thread.sleep(500);onMain(()->{MainActivity a=current(MainActivity.class);exp[0]=findText(a.getWindow().getDecorView(),"تجهيز الفيديو المقصوص");});}
    Assert.assertNotNull("editor did not open",exp[0]);
    waitForClip(s);
+   /* الخانتين بيتكتب فيهم من التطبيق نفسه (start/end) مش بالبحث عن نص العنوان: العنوان بقى صف
+      لوحده فوق الخانتين، والبحث عن النص جوه الخانة كان بيثبت وجود حاجة مش هي اللي بيتكتب فيها. */
    onMain(()->{MainActivity a=current(MainActivity.class);
-    android.view.View lbl=findText(a.getWindow().getDecorView(),"البداية بالثواني");
-    Assert.assertNotNull("start field label",lbl);
-    android.view.ViewGroup col=(android.view.ViewGroup)lbl.getParent();
-    android.widget.EditText e=(android.widget.EditText)col.getChildAt(1);e.setText("1");
-    android.view.View lbl2=findText(a.getWindow().getDecorView(),"النهاية بالثواني");
-    Assert.assertNotNull("end field label",lbl2);
-    android.view.ViewGroup col2=(android.view.ViewGroup)lbl2.getParent();
-    android.widget.EditText e2=(android.widget.EditText)col2.getChildAt(1);e2.setText("3");
+    Assert.assertNotNull("start field",a.start);
+    Assert.assertNotNull("end field",a.end);
+    a.start.setText("1");a.end.setText("3");
    });
    Thread.sleep(900);shot("ui_trim_fields.png");
    onMain(()->{MainActivity a=current(MainActivity.class);android.view.View b=findText(a.getWindow().getDecorView(),"تصدير");b.performClick();});
