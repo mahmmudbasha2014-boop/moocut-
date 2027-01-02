@@ -45,7 +45,7 @@ public class PreviewDeviceTest {
     Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
     File dir = new File(app.getExternalFilesDir(null), "frames");
     dir.mkdirs();
-    File f = new File(dir, name);
+    File f = name.startsWith("/") ? new File(name) : new File(dir, name);
     try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
             .executeShellCommand("screencap -p " + f.getAbsolutePath()))) {
@@ -642,7 +642,7 @@ public class PreviewDeviceTest {
         new Intent().setData(Uri.fromFile(clip)));});
     Thread.sleep(6000);
     /* The platform's own callback, the one a tap on the spinner delivers — not a direct call to the setter. */
-    onMain(() -> current().ratioSpinnerForTest().getOnItemSelectedListener().onItemSelected(current().ratioSpinnerForTest(), null, 3, 0));
+    onMain(() -> {MainActivity a = current();a.ratioSpinnerForTest().setSelection(3);a.ratioSpinnerForTest().getOnItemSelectedListener().onItemSelected(a.ratioSpinnerForTest(), null, 3, 0);});
     Thread.sleep(2500);
     shot("/sdcard/Download/ui_frame_16x9.png");
     final float[] ar = new float[2];
@@ -650,7 +650,7 @@ public class PreviewDeviceTest {
     log("frame 16:9 canvas aspect=" + ar[0] + " degrees=" + ar[1]);
     /* A template is a real user tap too: «ريلز» is 9:16, and the rotation goes through the spinner callback. */
     onMain(() -> current().applyTemplate(0));
-    onMain(() -> current().rotSpinnerForTest().getOnItemSelectedListener().onItemSelected(current().rotSpinnerForTest(), null, 1, 0));
+    onMain(() -> {MainActivity a = current();a.rotSpinnerForTest().setSelection(1);a.rotSpinnerForTest().getOnItemSelectedListener().onItemSelected(a.rotSpinnerForTest(), null, 1, 0);});
     Thread.sleep(2500);
     shot("/sdcard/Download/ui_frame_9x16.png");
     final float[] ar2 = new float[2];
