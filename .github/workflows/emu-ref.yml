@@ -50,6 +50,18 @@ jobs:
             adb shell input tap 40 54 || true; sleep 3
             adb shell input tap 198 57 || true; sleep 8; adb shell screencap -p /sdcard/ref_settings3.png; adb pull /sdcard/ref_settings3.png ref_settings3.png || true
             adb shell uiautomator dump --compressed /sdcard/ui_settings3.xml >/dev/null 2>&1; adb pull /sdcard/ui_settings3.xml ui_settings3.xml >/dev/null 2>&1 || true
+            # المشغّل: من الإعدادات → قفل → بحث حقيقي → أول نتيجة
+            adb shell input tap 296 56 || true; sleep 3
+            adb shell input tap 96 54 || true; sleep 5
+            adb shell input text "nature" || true; sleep 2
+            adb shell input keyevent 66 || true; sleep 12
+            adb shell screencap -p /sdcard/ref_results.png; adb pull /sdcard/ref_results.png ref_results.png || true
+            adb shell uiautomator dump --compressed /sdcard/ui_results.xml >/dev/null 2>&1; adb pull /sdcard/ui_results.xml ui_results.xml >/dev/null 2>&1 || true
+            python3 scripts/refnav.py ui_results.xml --list 2>/dev/null | head -25 || true
+            adb shell input tap 160 210 || true; sleep 15
+            adb shell screencap -p /sdcard/ref_player.png; adb pull /sdcard/ref_player.png ref_player.png || true
+            adb shell uiautomator dump --compressed /sdcard/ui_player.xml >/dev/null 2>&1; adb pull /sdcard/ui_player.xml ui_player.xml >/dev/null 2>&1 || true
+            adb shell dumpsys window | grep -E "mCurrentFocus" | head -1 || true
             adb shell uiautomator dump --compressed /sdcard/ui_settings.xml >/dev/null 2>&1; adb pull /sdcard/ui_settings.xml ui_settings.xml >/dev/null 2>&1 || true
             adb shell dumpsys window | grep -E "mCurrentFocus" | head -2 || true
             sleep 6
