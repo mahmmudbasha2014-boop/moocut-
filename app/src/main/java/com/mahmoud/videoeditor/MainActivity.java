@@ -606,6 +606,27 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  /** Device-test hook: pick the mask shape from the real spinner (its items are not views in the tree). */
  void setMaskShapeForTest(int i){if(maskSpin!=null)maskSpin.setSelection(i);}
  /** The canvas the preview draws on: the aspect, the rotation and the fit the export will use. */
+ private static final float[] SPEEDS={0.5f,1f,1.5f,2f};
+ /** The preview plays at the project's speed, so a 2× project feels 2× before anything is exported. */
+ void applySpeedToPreview(){
+  if(video==null||speedSpin==null)return;
+  int i=Math.max(0,Math.min(SPEEDS.length-1,speedSpin.getSelectedItemPosition()));
+  video.setSpeed(SPEEDS[i]);
+ }
+
+ /** The preview draws the project's frame: the chosen aspect and rotation, cropped or fitted like the export. */
+ void applyFrameShape(){
+  if(video==null||ratioSpin==null||rotSpin==null)return;
+  int[] degs={0,90,180,270};
+  int dp=Math.max(0,Math.min(3,rotSpin.getSelectedItemPosition()));
+  float[] ratios={0,9f/16f,1f,16f/9f};
+  float aspect=ratios[Math.max(0,Math.min(3,ratioSpin.getSelectedItemPosition()))];
+  boolean crop=fitSpin==null||fitSpin.getSelectedItemPosition()==0;
+  if(aspect<=0&&video.videoW()>0&&video.videoH()>0)aspect=video.videoW()/(float)video.videoH();
+  video.setCanvas(degs[dp],aspect,crop);
+ }
+
+ void setSpeedForTest(int pos){if(speedSpin!=null)speedSpin.setSelection(pos);}
  void setFrameShapeForTest(int ratioPos,int rotPos,int fitPos){if(ratioSpin!=null)ratioSpin.setSelection(ratioPos);if(rotSpin!=null)rotSpin.setSelection(rotPos);if(fitSpin!=null)fitSpin.setSelection(fitPos);}
   void applyMaskFeather(int pct){featherPct=Math.max(0,Math.min(100,pct));if(featherBar!=null)featherBar.setProgress(featherPct);if(featherLabel!=null)featherLabel.setText("نعومة الحواف: "+featherPct+"٪");refreshMask();}
  void updateTrimInfo(){if(trimInfo==null)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);trimInfo.setText("الجزء المختار: من "+seconds(r.startMs)+" إلى "+seconds(r.endMs)+" ثانية ("+seconds(r.endMs-r.startMs)+" ثانية)");}catch(Exception e){trimInfo.setText("");}}
@@ -1206,7 +1227,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   titleText.addTextChangedListener(invalidate);titleStart.addTextChangedListener(invalidate);titleEnd.addTextChangedListener(invalidate);
   start.addTextChangedListener(invalidate);end.addTextChangedListener(invalidate);
   android.text.TextWatcher toBar=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){}public void afterTextChanged(android.text.Editable e){if(syncing||duration<=0)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);bar.setRange(r.startMs,r.endMs);}catch(Exception ignored){}updateTrimInfo();}};start.addTextChangedListener(toBar);end.addTextChangedListener(toBar);captionReview.addTextChangedListener(invalidate);
-  android.widget.AdapterView.OnItemSelectedListener changed=new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(!exporting&&!saving)discardOutput();}};titleSize.setOnItemSelectedListener(changed);speedSpin.setOnItemSelectedListener(changed);volSpin.setOnItemSelectedListener(changed);ratioSpin.setOnItemSelectedListener(changed);rotSpin.setOnItemSelectedListener(changed);qualSpin.setOnItemSelectedListener(changed);titleColor.setOnItemSelectedListener(changed);titlePosition.setOnItemSelectedListener(changed);filter.setOnItemSelectedListener(changed);fontPicker.setOnItemSelectedListener(changed);
+  android.widget.AdapterView.OnItemSelectedListener changed=new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(!exporting&&!saving)discardOutput();}};titleSize.setOnItemSelectedListener(changed);speedSpin.setOnItemSelectedListener(changed);speedSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(!exporting&&!saving)discardOutput();applySpeedToPreview();}});volSpin.setOnItemSelectedListener(changed);ratioSpin.setOnItemSelectedListener(changed);rotSpin.setOnItemSelectedListener(changed);
+ android.widget.AdapterView.OnItemSelectedListener frameChanged=new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(!exporting&&!saving)discardOutput();applyFrameShape();}};
+ ratioSpin.setOnItemSelectedListener(frameChanged);rotSpin.setOnItemSelectedListener(frameChanged);qualSpin.setOnItemSelectedListener(changed);titleColor.setOnItemSelectedListener(changed);titlePosition.setOnItemSelectedListener(changed);filter.setOnItemSelectedListener(changed);fontPicker.setOnItemSelectedListener(changed);
   if(state!=null){titleText.setText(state.getString("title",""));titleStart.setText(state.getString("titleStart","0"));titleEnd.setText(state.getString("titleEnd",""));titleSize.setSelection(state.getInt("titleSize",1));titleColor.setSelection(state.getInt("titleColor",0));titlePosition.setSelection(state.getInt("titlePosition",0));titleBackground.setChecked(state.getBoolean("titleBg",true));}
   if(state!=null&&state.getString("source")!=null){load(Uri.parse(state.getString("source")),state.getString("start"),state.getString("end"));}
   if(state==null)handleOpenIntent(getIntent());
