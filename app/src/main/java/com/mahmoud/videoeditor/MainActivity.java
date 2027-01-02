@@ -904,6 +904,20 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  musicInfo=text("مفيش ملف صوت مضاف.",14,0xff67e8f9);panels[7].addView(musicInfo);
  musicVol=setting(panels[7],"مستوى الموسيقى",new String[]{"25٪","50٪","100٪"});musicVol.setSelection(1);
  panels[7].addView(text("الموسيقى بتبدأ مع أول الفيديو وبتتقص عند آخره، وبتتخلط مع صوت الفيديو. الملف بيفضل على الموبايل، مفيش رفع. مش بتظهر في المعاينة.",13,0xff94a3b8));
+ /*  ===== sound effects: place at the playhead, see what is placed, take one off  =====
+     The sound lives on its own track in the export (see exportProject), so the list here is the whole truth of
+     what will be heard: a moment and a name, nothing hidden. */
+ panels[7].addView(text("مؤثرات صوتية",15,0xffcbd5e1));
+ panels[7].addView(text("المؤثر بيتحط عند الخط الأبيض في الشريط، وبيتسمع فوق الفيديو زي ما هو في الملف المُصدَّر. مفيش معاينة للصوت جوه التطبيق.",13,0xff94a3b8));
+ sfxHead=text("المؤثرات المحطوطة",13,0xffcbd5e1);panels[7].addView(sfxHead);
+ sfxItems=new LinearLayout(this);sfxItems.setOrientation(LinearLayout.VERTICAL);panels[7].addView(sfxItems);
+ panels[7].addView(text("ضيف مؤثر",13,0xffcbd5e1));
+ {LinearLayout sfxGrid=new LinearLayout(this);sfxGrid.setOrientation(LinearLayout.VERTICAL);panels[7].addView(sfxGrid);
+  for(int n=0;n<SoundEffects.NAMES.length;n++){
+   final String sfxName=SoundEffects.NAMES[n];
+   Button add=button("+ "+SoundEffects.label(sfxName),sfxGrid);
+   add.setOnClickListener(v->placeSfx(sfxName));}}
+ refreshSfxList();
  ratioSpin=setting(panels[6],"أبعاد الفيديو",new String[]{"الأصلي","9:16","1:1","16:9"});rotSpin=setting(panels[6],"تدوير",new String[]{"بدون","90°","180°","270°"});panels[6].addView(text("بتظهر في الملف المُصدَّر مش في المعاينة. الدقة والفريمات وجودة الضغط في «إعدادات التصدير» جنب زرار التصدير.",13,0xff94a3b8));
  box=panels[8];maskSpin=setting(panels[8],"شكل الماسك",new String[]{"بدون","دائرة","مربع مدور","قلب"});settingHook=this::refreshMask;
   featherLabel=text("نعومة الحواف: 30٪",13,0xffcbd5e1);panels[8].addView(featherLabel);
@@ -1228,7 +1242,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  String lastExportError="";
  private final java.util.ArrayList<Integer> segClip=new java.util.ArrayList<>();
  /** Sound effects placed on the project: {atMs (Long), name (String)}. */
- private final java.util.ArrayList<Object[]> sfx=new java.util.ArrayList<>(); private boolean revReady=false; private java.util.List<java.io.File[]> revFrames=new java.util.ArrayList<>(); private float revFps=30f; private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
+ private final java.util.ArrayList<Object[]> sfx=new java.util.ArrayList<>(); private LinearLayout sfxItems; private TextView sfxHead; private boolean revReady=false; private java.util.List<java.io.File[]> revFrames=new java.util.ArrayList<>(); private float revFps=30f; private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
  void bgInfo(){if(bgInfo==null)return;if(bgPerson!=null&&bgPerson.isChecked()){bgInfo.setText("بيحدد الشخص في الفيديو ويسيب الباقي أسود. بيشتغل على الموبايل من غير إنترنت ومن غير رفع. بيظهر في الملف المُصدَّر، ومش شغال مع تقسيم أو ترتيب أو تغيير سرعة لسه.");return;}boolean on=bgSwitch!=null&&bgSwitch.isChecked();bgInfo.setText(on?"الخلفية اللي بنفس اللون هتتحول لأسود في الملف المُصدَّر. لو اللون مش موحّد، زوّد «قوة الإزالة» شوية أو غيّر لون الخلفية. بتظهر على الصورة اللي واقف عليها في المعاينة، ومش أثناء التشغيل. «مفتاح هنا» بيسجّل قوة الإزالة عند رأس التشغيل، ومفتاحين بيخلّوا الإزالة تقوى أو تضعف مع الوقت.":"فعّل الخلفية لو عايز تشيل لون واحد منها وتخلي مكانه أسود. بيشتغل على الخلفية الموحّدة زي شاشة خضراء أو حيطة بلون واحد. تحديد الشخص بالذكاء الاصطناعي لسه مش موجود.");}
  private Spinner setting(LinearLayout box,String label,String[] values){final boolean inl=inlineSettings;if(!inl)box.addView(text(label,14,0xffcbd5e1));final TextView[] chips=new TextView[values.length];
   final Spinner sp=new Spinner(this){@Override public void setSelection(int pos){super.setSelection(pos);for(int k=0;k<chips.length;k++)if(chips[k]!=null)styleChip(chips[k],k==pos);if(settingHook!=null)settingHook.run();}};
@@ -2342,6 +2356,47 @@ private final Runnable progressTick=new Runnable(){public void run(){
    }
    return f;
   }catch(Exception e){android.util.Log.w("MOOCUTSFX","asset "+asset+" failed: "+e);return null;}
+ }
+
+ /** Puts a sound effect at the playhead, or says why it cannot go there. */
+ private void placeSfx(String name){
+  long at=Math.max(0,lastHeadMs);
+  long projectMs=Clips.totalWithFreezes(clips);
+  java.util.ArrayList<Long> times=new java.util.ArrayList<>();
+  for(Object[] e:sfx)times.add((Long)e[0]);
+  if(!SoundEffects.canPlace(at,projectMs,times)){
+   status.setText("مش هينفع تحط مؤثر عند "+clock((int)at)+": لازم يكون جوه المشروع، ومش فوق مؤثر تاني (بينهم "+SoundEffects.MIN_GAP_MS+" مللي على الأقل). حرّك الخط الأبيض وجرب تاني.");
+   return;
+  }
+  sfx.add(new Object[]{at,name});discardOutput();refreshSfxList();saveProject();
+  status.setText("«"+SoundEffects.label(name)+"» اتحط عند "+clock((int)at)+". بيتسمع في الملف المُصدَّر.");
+ }
+
+ /** What is placed, in order, each one removable in a single tap. */
+ private void refreshSfxList(){
+  if(sfxItems==null)return;
+  sfxItems.removeAllViews();
+  if(sfxHead!=null)sfxHead.setText(sfx.isEmpty()?"المؤثرات المحطوطة":"المؤثرات المحطوطة ("+sfx.size()+")");
+  if(sfx.isEmpty()){sfxItems.addView(text("مفيش مؤثرات لسه. اضغط على واحد من اللي تحت وهو هيتحط عند الخط الأبيض.",14,0xff94a3b8));return;}
+  java.util.ArrayList<Object[]> ordered=new java.util.ArrayList<>(sfx);
+  java.util.Collections.sort(ordered,(a,b)->Long.compare((Long)a[0],(Long)b[0]));
+  for(int n=0;n<ordered.size();n++){
+   final long at=(Long)ordered.get(n)[0];final String nm=(String)ordered.get(n)[1];
+   Button row=button("✕  "+clock((int)at)+"  ·  "+SoundEffects.label(nm),sfxItems);
+   /* A placed effect is not an add button: it reads as a line you can take off, not something that adds. */
+   android.graphics.drawable.GradientDrawable card=new android.graphics.drawable.GradientDrawable();
+   card.setCornerRadius(dp(12));card.setColor(0xff2A1C20);card.setStroke(dp(1),0xff5A2A32);
+   row.setBackground(card);row.setTextColor(0xffF3AAB4);
+   row.setOnClickListener(v->{removeSfx(at,nm);});
+  }
+ }
+
+ private void removeSfx(long at,String name){
+  for(int n=0;n<sfx.size();n++){
+   if(((Long)sfx.get(n)[0])==at&&name.equals(sfx.get(n)[1])){sfx.remove(n);break;}
+  }
+  discardOutput();refreshSfxList();saveProject();
+  status.setText("اتشال المؤثر اللي عند "+clock((int)at)+".");
  }
 
  /** Test hook: puts a sound effect at a moment of the project, or refuses with the same rule the panel uses. */

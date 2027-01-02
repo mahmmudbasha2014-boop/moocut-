@@ -105,4 +105,45 @@ public class UIShotTest {
     org.robolectric.shadows.ShadowLooper.idleMainLooper();
     shot(decor, "panel-trim-lane");
   }
+
+  /** The sound-effect section of the audio panel: two placed effects, each one removable in a single tap. */
+  @Test public void soundEffectSectionShowsWhatIsPlaced() throws Exception {
+    MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+    View decor = a.getWindow().getDecorView();
+    Uri uri = Uri.parse("content://media/external/video/9");
+    DataSource ds = DataSource.toDataSource(a, uri);
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, "24000");
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, "1080");
+    ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, "1920");
+    Bitmap b = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888);
+    new Canvas(b).drawColor(Color.rgb(60, 120, 70));
+    ShadowMediaMetadataRetriever.addFrame(ds, 0L, b);
+    a.load(uri, null, null);
+    long end = System.currentTimeMillis() + 6000;
+    while (System.currentTimeMillis() < end && a.findViewById(android.R.id.content).findViewWithTag("editor").getVisibility() != View.VISIBLE) {
+      Thread.sleep(50);
+      org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    }
+    java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("showPanel", int.class);
+    m.setAccessible(true);
+    m.invoke(a, 7);
+    a.addSfxForTest("whoosh-fast-soft", 1200);
+    a.addSfxForTest("pop-medium-in", 8400);
+    java.lang.reflect.Method r = MainActivity.class.getDeclaredMethod("refreshSfxList");
+    r.setAccessible(true);
+    r.invoke(a);
+    org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    java.lang.reflect.Field pf = MainActivity.class.getDeclaredField("panelScroll");
+    pf.setAccessible(true);
+    android.widget.ScrollView ps = (android.widget.ScrollView) pf.get(a);
+    java.lang.reflect.Field ff = MainActivity.class.getDeclaredField("sfxItems");
+    ff.setAccessible(true);
+    View items = (View) ff.get(a);
+    View v = items;
+    int top = 0;
+    while (v != null && v != ps) { top += v.getTop(); v = (View) v.getParent(); }
+    ps.scrollTo(0, Math.max(0, top - 40));
+    org.robolectric.shadows.ShadowLooper.idleMainLooper();
+    shot(decor, "panel-sfx");
+  }
 }
