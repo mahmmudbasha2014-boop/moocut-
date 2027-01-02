@@ -4300,7 +4300,21 @@ public class EditorDeviceTest {
  }
 
  private static android.graphics.Bitmap smallFrame(android.graphics.Bitmap b){
-  return android.graphics.Bitmap.createScaledBitmap(b,64,36,true);
+  return android.graphics.Bitmap.createScaledBitmap(b,160,90,true);
+ }
+
+ /** متوسط فرق الإضاءة بين صورتين بنفس المقاس — أدق من عدّ البكسلات اللي عدّت حد،
+   * لأن التصغير بيمسح الفروق الصغيرة اللي العدّاد بيفوّتها. */
+ private static double meanDiff(android.graphics.Bitmap a,android.graphics.Bitmap b){
+  android.graphics.Bitmap x=smallFrame(a),y=smallFrame(b);
+  int w=x.getWidth(),h=x.getHeight();double sum=0;long n=0;
+  for(int yy=0;yy<h;yy++)for(int xx=0;xx<w;xx++){
+   int p=x.getPixel(xx,yy),q=y.getPixel(xx,yy);
+   int lp=(((p>>16)&255)*299+((p>>8)&255)*587+(p&255)*114)/1000;
+   int lq=(((q>>16)&255)*299+((q>>8)&255)*587+(q&255)*114)/1000;
+   sum+=Math.abs(lp-lq);n++;
+  }
+  return n==0?0:sum/n;
  }
 
  /** العكس: أول فريم في الملف المصدَّر لازم يبقى آخر فريم في الأصل، والطول يفضل زي ما هو. */
@@ -4320,11 +4334,12 @@ public class EditorDeviceTest {
   exportTo(s,out);
   long outMs=durOf(ctx,Uri.fromFile(out));
   Assert.assertTrue("a reversed clip keeps its length: source "+ms+" exported "+outMs,Math.abs(outMs-ms)<=400);
-  android.graphics.Bitmap firstOut=smallFrame(frameAtMillis(out,200));
-  android.graphics.Bitmap firstSrc=smallFrame(frameAtMillis(src,200));
-  android.graphics.Bitmap lastSrc=smallFrame(frameAtMillis(src,Math.max(0,ms-300)));
-  int dFirst=changedPixels(firstOut,firstSrc,false),dLast=changedPixels(firstOut,lastSrc,false);
-  Assert.assertTrue("the first frame must be the clip's last frame, not its first (diff to first="+dFirst+" to last="+dLast+")",dLast<dFirst);
+  android.graphics.Bitmap firstOut=frameAtMillis(out,200);
+  android.graphics.Bitmap firstSrc=frameAtMillis(src,200);
+  android.graphics.Bitmap lastSrc=frameAtMillis(src,Math.max(0,ms-150));
+  double dFirst=meanDiff(firstOut,firstSrc),dLast=meanDiff(firstOut,lastSrc);
+  android.util.Log.i("MOOCUTREVERSE","first frame of the file: mean diff to the source's first="+dFirst+" to the source's last="+dLast);
+  Assert.assertTrue("the first frame must be the clip's last frame, not its first (diff to first="+dFirst+" to last="+dLast+")",dLast<dFirst-2);
   s.close();
  }
 }
