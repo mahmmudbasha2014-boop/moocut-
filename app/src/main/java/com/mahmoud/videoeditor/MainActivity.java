@@ -1851,7 +1851,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       }
      }
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
-     androidx.media3.transformer.EditedMediaItemSequence audioSeq=videoOnly?new androidx.media3.transformer.EditedMediaItemSequence.Builder(audioItems.toArray(new EditedMediaItem[0])).build():null;
+     /* No sound at all (a reversed clip, or every clip muted): there is no audio sequence to build — an empty
+        one throws when the export starts — and the composition is asked for a silent track instead. */
+     androidx.media3.transformer.EditedMediaItemSequence audioSeq=(videoOnly&&!audioItems.isEmpty())?new androidx.media3.transformer.EditedMediaItemSequence.Builder(audioItems.toArray(new EditedMediaItem[0])).build():null;
      java.util.List<androidx.media3.common.Effect> compEffects=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.audio.AudioProcessor> compAudio=new java.util.ArrayList<>();
      /* A multi-clip export fades each junction: the end of every segment except the last, and the
@@ -1933,7 +1935,8 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
         7002 when the muxer has no audio to write (the same window finishes as soon as the source carries
         a silent track, run 51300958151). The item keeps its audio request - removing it was tried and
         did not help (run 51311084652) - and the composition is asked to supply a silent track instead. */
-     boolean anyAudio=false;for(Clips.Seg sg0:segs)if(hasAudioTrack(sg0.uri)){anyAudio=true;break;}
+     boolean anyAudio=false;
+     if(videoOnly)anyAudio=audioSeq!=null;else for(Clips.Seg sg0:segs)if(hasAudioTrack(sg0.uri)){anyAudio=true;break;}
      androidx.media3.transformer.Composition.Builder cb=new androidx.media3.transformer.Composition.Builder(seqs).setEffects(new Effects(compAudio,withFrameDrop(compEffects)));
      /* Only when the composition is a single sequence: a lane is its own sequence with no audio at
         all, and forcing an audio track onto a composition whose sequences do not line up is 1001
