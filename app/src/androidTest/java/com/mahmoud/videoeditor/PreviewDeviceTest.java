@@ -641,13 +641,16 @@ public class PreviewDeviceTest {
     onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
         new Intent().setData(Uri.fromFile(clip)));});
     Thread.sleep(6000);
-    onMain(() -> current().setFrameShapeForTest(3, 0, 0));   // 16:9
+    /* The platform's own callback, the one a tap on the spinner delivers — not a direct call to the setter. */
+    onMain(() -> current().ratioSpinnerForTest().getOnItemSelectedListener().onItemSelected(current().ratioSpinnerForTest(), null, 3, 0));
     Thread.sleep(2500);
     shot("/sdcard/Download/ui_frame_16x9.png");
     final float[] ar = new float[2];
     onMain(() -> {ar[0] = current().video.canvasAspectForTest(); ar[1] = current().video.canvasDegreesForTest();});
     log("frame 16:9 canvas aspect=" + ar[0] + " degrees=" + ar[1]);
-    onMain(() -> current().setFrameShapeForTest(1, 1, 0));   // 9:16 turned 90
+    /* A template is a real user tap too: «ريلز» is 9:16, and the rotation goes through the spinner callback. */
+    onMain(() -> current().applyTemplate(0));
+    onMain(() -> current().rotSpinnerForTest().getOnItemSelectedListener().onItemSelected(current().rotSpinnerForTest(), null, 1, 0));
     Thread.sleep(2500);
     shot("/sdcard/Download/ui_frame_9x16.png");
     final float[] ar2 = new float[2];

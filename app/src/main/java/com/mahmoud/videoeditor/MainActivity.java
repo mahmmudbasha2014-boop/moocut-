@@ -244,7 +244,11 @@ public class MainActivity extends Activity {
  static final int[] TEMPLATE_COVER={1,2,6,5,4,3};
  static final Object[][] TEMPLATES={{"ريلز",4,4,1},{"سينما",6,2,0},{"ستوري هادئ",2,6,1},{"ريترو",5,10,2},{"نظيف",0,0,0},{"نيون ليلي",8,5,1}}; // name, filter index, caption preset index, aspect index
  Typeface faceFor(String file){Typeface t=faces.get(file);if(t==null){try{t=Typeface.createFromAsset(getAssets(),"fonts/"+file);}catch(Exception e){t=Typeface.DEFAULT;}faces.put(file,t);}return t;}
- void applyTemplate(int n){filter.setSelection((Integer)TEMPLATES[n][1]);capPreset.setSelection((Integer)TEMPLATES[n][2]);ratioSpin.setSelection((Integer)TEMPLATES[n][3]);status.setText("اتطبّق قالب «"+TEMPLATES[n][0]+"»: فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+"، نمط كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+"، وأبعاد جديدة. بيظهر كله في الملف المُصدَّر.");}
+ void applyTemplate(int n){filter.setSelection((Integer)TEMPLATES[n][1]);capPreset.setSelection((Integer)TEMPLATES[n][2]);ratioSpin.setSelection((Integer)TEMPLATES[n][3]);
+  /* A template sets the frame through the spinner, and setSelection does not always deliver onItemSelected:
+     without this the template changed the ratio everywhere except on the screen. */
+  applyFrameShape();
+  status.setText("اتطبّق قالب «"+TEMPLATES[n][0]+"»: فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+"، نمط كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+"، وأبعاد جديدة. الفلتر والكادر بيبانوا في المعاينة، والباقي في الملف المُصدَّر.");}
  /** Applies the preview colour matrix to the live video and to the still frame shown on top of it. */
  private void setPreviewMatrix(float[] a){if(video!=null)video.setColorMatrix(a);if(thumb!=null){if(a==null)thumb.clearColorFilter();else thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(a));}}
  /** Colour matrix for one filter preset; the preview thumbnails and the live frame share it. */
@@ -626,6 +630,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   video.setCanvas(degs[dp],aspect,crop);
  }
 
+ /** Test hooks that hand back the spinner so a test can fire the platform callback a tap would fire. */
+ android.widget.Spinner ratioSpinnerForTest(){return ratioSpin;}
+ android.widget.Spinner rotSpinnerForTest(){return rotSpin;}
  void pressPlayForTest(){if(play!=null)play.performClick();}
  void setSpeedForTest(int pos){if(speedSpin!=null)speedSpin.setSelection(pos);}
  /** Test hook: on a device setSelection does not always deliver onItemSelected, so the frame is applied here.
@@ -1634,7 +1641,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    if(opacityBar!=null)opacityBar.setProgress(opacityPct);
    if(opacityLabel!=null)opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");
    filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;fitPos=p.fitPos;if(fitSpin!=null)fitSpin.setSelection(fitPos);transitionPos=p.transitionPos;transitionMs=p.transitionMs;if(transitionSpin!=null)transitionSpin.setSelection(transitionPos);restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);applyMaskScale(p.maskScalePct);if(asrLangSpin!=null)asrLangSpin.setSelection(p.asrLangPos);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
-   ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
+   ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);applyFrameShape();applySpeedToPreview();qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    /* The keys come back with the text: a movement the person built is part of the project, not a thing
       that lives only until the screen closes. */
