@@ -1226,7 +1226,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private android.widget.Switch bgSwitch; private Spinner bgColorSpin; private SeekBar bgTolBar; private TextView bgTolLabel,bgInfo;
  private android.widget.Switch bgPerson; private CutoutOverlay cutout; private TextView chromaKeyLabel;
  String lastExportError="";
- private final java.util.ArrayList<Integer> segClip=new java.util.ArrayList<>(); private boolean revReady=false; private java.util.List<java.io.File[]> revFrames=new java.util.ArrayList<>(); private float revFps=30f; private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
+ private final java.util.ArrayList<Integer> segClip=new java.util.ArrayList<>();
+ /** Sound effects placed on the project: {atMs (Long), name (String)}. */
+ private final java.util.ArrayList<Object[]> sfx=new java.util.ArrayList<>(); private boolean revReady=false; private java.util.List<java.io.File[]> revFrames=new java.util.ArrayList<>(); private float revFps=30f; private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
  void bgInfo(){if(bgInfo==null)return;if(bgPerson!=null&&bgPerson.isChecked()){bgInfo.setText("بيحدد الشخص في الفيديو ويسيب الباقي أسود. بيشتغل على الموبايل من غير إنترنت ومن غير رفع. بيظهر في الملف المُصدَّر، ومش شغال مع تقسيم أو ترتيب أو تغيير سرعة لسه.");return;}boolean on=bgSwitch!=null&&bgSwitch.isChecked();bgInfo.setText(on?"الخلفية اللي بنفس اللون هتتحول لأسود في الملف المُصدَّر. لو اللون مش موحّد، زوّد «قوة الإزالة» شوية أو غيّر لون الخلفية. بتظهر على الصورة اللي واقف عليها في المعاينة، ومش أثناء التشغيل. «مفتاح هنا» بيسجّل قوة الإزالة عند رأس التشغيل، ومفتاحين بيخلّوا الإزالة تقوى أو تضعف مع الوقت.":"فعّل الخلفية لو عايز تشيل لون واحد منها وتخلي مكانه أسود. بيشتغل على الخلفية الموحّدة زي شاشة خضراء أو حيطة بلون واحد. تحديد الشخص بالذكاء الاصطناعي لسه مش موجود.");}
  private Spinner setting(LinearLayout box,String label,String[] values){final boolean inl=inlineSettings;if(!inl)box.addView(text(label,14,0xffcbd5e1));final TextView[] chips=new TextView[values.length];
   final Spinner sp=new Spinner(this){@Override public void setSelection(int pos){super.setSelection(pos);for(int k=0;k<chips.length;k++)if(chips[k]!=null)styleChip(chips[k],k==pos);if(settingHook!=null)settingHook.run();}};
@@ -1784,7 +1786,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     /* A project with video lanes must take the composition path even when the base clip is untouched: the
        lane sequences are only built there, so a plain clip with a lane exported the clip alone and dropped
        the lane (run 51269641404: the lane clip never appears in the file). */
-    if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f||!lanes.isEmpty()||Clips.totalHoldMs(clips)>0||anyRev){
+    if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f||!lanes.isEmpty()||Clips.totalHoldMs(clips)>0||anyRev||!sfx.isEmpty()){
      java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
      /* A held frame stops the picture and lets the sound run on: the video becomes its own sequence with the
         still inserted, and the sound keeps its own sequence untouched, so nothing that was said moves. */
@@ -1894,6 +1896,35 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      /* The sound comes after the picture in the list: the first sequence is the one drawn on top, and this
         one carries no video at all. It is the same pieces in the same order, so the sound never moves. */
      if(audioSeq!=null)seqs.add(audioSeq);
+     /* Sound effects are their own sequence: an audio track has no gaps, so the space before each effect is
+        filled with the silent file and the effect lands exactly on its moment. */
+     if(!sfx.isEmpty()){
+      java.util.ArrayList<EditedMediaItem> sItems=new java.util.ArrayList<>();
+      java.io.File sil=assetToCache("sfx/silence.ogg","silence.ogg");
+      if(sil!=null){
+       java.util.List<Object[]> ordered=new java.util.ArrayList<>(sfx);
+       ordered.sort((x,y)->Long.compare((Long)x[0],(Long)y[0]));
+       long cursor=0;
+       for(Object[] e:ordered){
+        long at=(Long)e[0];String nm=(String)e[1];
+        java.io.File clip=assetToCache("sfx/"+nm+".ogg",nm+".ogg");
+        if(clip==null)continue;
+        long gap=Math.max(0,at-cursor);
+        while(gap>0){
+         long take=Math.min(1000,gap);
+         MediaItem sm=new MediaItem.Builder().setUri(Uri.fromFile(sil))
+           .setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(take).build()).build();
+         sItems.add(new EditedMediaItem.Builder(sm).setRemoveVideo(true).build());
+         gap-=take;cursor+=take;
+        }
+        MediaItem em2=new MediaItem.Builder().setUri(Uri.fromFile(clip)).build();
+        sItems.add(new EditedMediaItem.Builder(em2).setRemoveVideo(true).build());
+        cursor=at+800;
+        android.util.Log.i("MOOCUTSFX","effect "+nm+" at "+at+" ms");
+       }
+       if(!sItems.isEmpty())seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(sItems.toArray(new EditedMediaItem[0])).build());
+      }
+     }
      if(music!=null){long totalMs=0;for(Clips.Seg sg0:segs)totalMs+=sg0.lengthMs();long md=totalMs;try{android.media.MediaMetadataRetriever mr=new android.media.MediaMetadataRetriever();mr.setDataSource(this,music);md=Long.parseLong(mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));mr.release();}catch(Exception ignored){}
       long outMs=Math.max(200,(long)(totalMs/sp));
       /* The music block sits where the person put it. A sequence has no gap at the head, so the space
@@ -2301,6 +2332,28 @@ private final Runnable progressTick=new Runnable(){public void run(){
   handler.postDelayed(this,400);}};
  private void discardOutput(){if(save.getVisibility()!=View.GONE)save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}
  /** Grabs the frames of every reversed clip, then starts the export again with them ready. */
+ /** Copies a bundled asset into the cache once and returns it as a file the export can read. */
+ private java.io.File assetToCache(String asset,String name){
+  try{
+   java.io.File f=new java.io.File(getCacheDir(),name);
+   if(f.exists()&&f.length()>100)return f;
+   try(java.io.InputStream in=getAssets().open(asset);java.io.FileOutputStream out=new java.io.FileOutputStream(f)){
+    byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
+   }
+   return f;
+  }catch(Exception e){android.util.Log.w("MOOCUTSFX","asset "+asset+" failed: "+e);return null;}
+ }
+
+ /** Test hook: puts a sound effect at a moment of the project, or refuses with the same rule the panel uses. */
+ public boolean addSfxForTest(String name,long atMs){
+  long projectMs=Clips.totalWithFreezes(clips);
+  java.util.ArrayList<Long> times=new java.util.ArrayList<>();
+  for(Object[] e:sfx)times.add((Long)e[0]);
+  if(!SoundEffects.canPlace(atMs,projectMs,times))return false;
+  sfx.add(new Object[]{atMs,name});
+  return true;
+ }
+
  private void startReversePrep(){
   final float fps=Math.max(1f,fpsOf(source));
   revFps=fps;

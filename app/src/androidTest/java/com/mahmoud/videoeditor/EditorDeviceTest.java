@@ -4342,4 +4342,24 @@ public class EditorDeviceTest {
   Assert.assertTrue("the first frame must be the clip's last frame, not its first (diff to first="+dFirst+" to last="+dLast+")",dLast<dFirst-2);
   s.close();
  }
+
+ /** المؤثر الصوتي: بيتحط في وقته، والتصدير بيمشي، والطول ما بيتغيرش. */
+ @Test public void aSoundEffectIsPlacedAndExported() throws Exception {
+  final File src=stage("h264_aac.mp4");
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(ctx.getCacheDir(),"sfx.mp4");out.delete();
+  ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
+  final java.util.ArrayList<Uri> one=new java.util.ArrayList<>();one.add(Uri.fromFile(src));
+  pickClips(s,one);
+  Thread.sleep(1500);
+  final long ms=durOf(ctx,Uri.fromFile(src));
+  final boolean[] ok={false};
+  onMain(()->{MainActivity a=current(MainActivity.class);ok[0]=a.addSfxForTest("whoosh-fast-soft",1000);});
+  Assert.assertTrue("the app refused to place the sound effect",ok[0]);
+  exportTo(s,out);
+  long outMs=durOf(ctx,Uri.fromFile(out));
+  Assert.assertTrue("a sound effect must not change the length: source "+ms+" exported "+outMs,Math.abs(outMs-ms)<=400);
+  Assert.assertTrue("the exported file must still carry sound",hasAudio(out));
+  s.close();
+ }
 }

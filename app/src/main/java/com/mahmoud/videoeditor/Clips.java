@@ -219,6 +219,13 @@ final class Clips {
     return false;
   }
 
+  /** How long the whole project plays, holds included — what a sound effect has to fit inside. */
+  static long totalWithFreezes(List<Clip> clips) {
+    long t = 0;
+    for (Clip c : clips) t += lengthWithFreezes(c);
+    return t;
+  }
+
   /** How long the clip plays including the frames it holds still. */
   static long lengthWithFreezes(Clip c) {
     long t = c.lengthMs();
