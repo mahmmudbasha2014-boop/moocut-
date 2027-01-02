@@ -45,7 +45,7 @@ public class PreviewDeviceTest {
     Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
     File dir = new File(app.getExternalFilesDir(null), "frames");
     dir.mkdirs();
-    File f = new File(dir, name);
+    File f = name.startsWith("/") ? new File(name) : new File(dir, name);
     try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
             .executeShellCommand("screencap -p " + f.getAbsolutePath()))) {
@@ -606,4 +606,59 @@ public class PreviewDeviceTest {
    *  أي تقريب هنا بيفشل لما المقبض يقع على ١٧٫٦٣ والتطبيق يقول ١٧ — والتطبيق هو الصح. */
   private static long secOf(long ms) { return ms / 1000L; }
 
+
+  /** The project's music is heard while the preview plays, not only in the exported file. */
+  @Test public void theBundledMusicIsHeardWhileThePreviewPlays() throws Exception {
+    final File clip = stage("clip30.mp4");
+    ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    bind(s);
+    Thread.sleep(1500);
+    onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
+        new Intent().setData(Uri.fromFile(clip)));});
+    Thread.sleep(6000);
+    onMain(() -> current().useLibraryMusic("be-chillin"));
+    Thread.sleep(1500);
+    onMain(() -> current().pressPlayForTest());
+    Thread.sleep(2500);
+    final boolean[] heard = new boolean[1];
+    onMain(() -> heard[0] = current().previewMusicPlayingForTest());
+    log("preview music playing while the preview runs: " + heard[0]);
+    Assert.assertTrue("the project's music is not heard in the preview", heard[0]);
+    onMain(() -> current().pressPlayForTest());
+    Thread.sleep(1200);
+    final boolean[] stopped = new boolean[1];
+    onMain(() -> stopped[0] = current().previewMusicPlayingForTest());
+    Assert.assertFalse("the music kept playing after the preview paused", stopped[0]);
+    closeQuietly(s);
+  }
+
+  /** The frame the project will be exported in, on screen: 16:9, then 9:16 turned 90°. */
+  @Test public void thePreviewWearsTheChosenFrameOnScreen() throws Exception {
+    final File clip = stage("clip30.mp4");
+    ActivityScenario<MainActivity> s = ActivityScenario.launch(MainActivity.class);
+    bind(s);
+    Thread.sleep(1500);
+    onMain(() -> {MainActivity a = current();a.onActivityResult(10, android.app.Activity.RESULT_OK,
+        new Intent().setData(Uri.fromFile(clip)));});
+    Thread.sleep(6000);
+    /* The platform's own callback, the one a tap on the spinner delivers — not a direct call to the setter. */
+    onMain(() -> {MainActivity a = current();a.ratioSpinnerForTest().setSelection(3);a.ratioSpinnerForTest().getOnItemSelectedListener().onItemSelected(a.ratioSpinnerForTest(), null, 3, 0);});
+    Thread.sleep(2500);
+    shot("/sdcard/Download/ui_frame_16x9.png");
+    final float[] ar = new float[2];
+    onMain(() -> {ar[0] = current().video.canvasAspectForTest(); ar[1] = current().video.canvasDegreesForTest();});
+    log("frame 16:9 canvas aspect=" + ar[0] + " degrees=" + ar[1]);
+    /* A template is a real user tap too: «ريلز» is 9:16, and the rotation goes through the spinner callback. */
+    onMain(() -> current().applyTemplate(0));
+    onMain(() -> {MainActivity a = current();a.rotSpinnerForTest().setSelection(1);a.rotSpinnerForTest().getOnItemSelectedListener().onItemSelected(a.rotSpinnerForTest(), null, 1, 0);});
+    Thread.sleep(2500);
+    shot("/sdcard/Download/ui_frame_9x16.png");
+    final float[] ar2 = new float[2];
+    onMain(() -> {ar2[0] = current().video.canvasAspectForTest(); ar2[1] = current().video.canvasDegreesForTest();});
+    log("frame 9:16 canvas aspect=" + ar2[0] + " degrees=" + ar2[1]);
+    Assert.assertEquals("the preview canvas is not 16:9", 16f / 9f, ar[0], 0.03f);
+    Assert.assertEquals("the preview canvas is not 9:16", 9f / 16f, ar2[0], 0.03f);
+    Assert.assertEquals("the preview canvas is not turned", 90f, ar2[1], 0.5f);
+    closeQuietly(s);
+  }
 }

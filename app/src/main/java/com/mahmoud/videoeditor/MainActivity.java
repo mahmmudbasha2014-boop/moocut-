@@ -244,7 +244,11 @@ public class MainActivity extends Activity {
  static final int[] TEMPLATE_COVER={1,2,6,5,4,3};
  static final Object[][] TEMPLATES={{"ريلز",4,4,1},{"سينما",6,2,0},{"ستوري هادئ",2,6,1},{"ريترو",5,10,2},{"نظيف",0,0,0},{"نيون ليلي",8,5,1}}; // name, filter index, caption preset index, aspect index
  Typeface faceFor(String file){Typeface t=faces.get(file);if(t==null){try{t=Typeface.createFromAsset(getAssets(),"fonts/"+file);}catch(Exception e){t=Typeface.DEFAULT;}faces.put(file,t);}return t;}
- void applyTemplate(int n){filter.setSelection((Integer)TEMPLATES[n][1]);capPreset.setSelection((Integer)TEMPLATES[n][2]);ratioSpin.setSelection((Integer)TEMPLATES[n][3]);status.setText("اتطبّق قالب «"+TEMPLATES[n][0]+"»: فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+"، نمط كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+"، وأبعاد جديدة. بيظهر كله في الملف المُصدَّر.");}
+ void applyTemplate(int n){filter.setSelection((Integer)TEMPLATES[n][1]);capPreset.setSelection((Integer)TEMPLATES[n][2]);ratioSpin.setSelection((Integer)TEMPLATES[n][3]);
+  /* A template sets the frame through the spinner, and setSelection does not always deliver onItemSelected:
+     without this the template changed the ratio everywhere except on the screen. */
+  applyFrameShape();
+  status.setText("اتطبّق قالب «"+TEMPLATES[n][0]+"»: فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+"، نمط كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+"، وأبعاد جديدة. الفلتر والكادر بيبانوا في المعاينة، والباقي في الملف المُصدَّر.");}
  /** Applies the preview colour matrix to the live video and to the still frame shown on top of it. */
  private void setPreviewMatrix(float[] a){if(video!=null)video.setColorMatrix(a);if(thumb!=null){if(a==null)thumb.clearColorFilter();else thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(a));}}
  /** Colour matrix for one filter preset; the preview thumbnails and the live frame share it. */
@@ -400,7 +404,7 @@ public class MainActivity extends Activity {
  java.util.List<VideoLanes.Lane> currentLanes(){return lanes;}
  /** The strip draws the same list the export reads, so a move on screen is a move in the file. */
  private void syncLanes(){if(bar!=null)bar.setLanes(lanes,duration);}
- Spinner fadeSpin; TextView overlayInfo; Uri music; String musicName=""; final java.util.ArrayList<VideoLanes.Lane> lanes=new java.util.ArrayList<>(); int laneSel=0; long musicStartMs=0; Spinner musicVol; TextView musicInfo;
+ Spinner fadeSpin; TextView overlayInfo; Uri music; private android.media.MediaPlayer previewMusic; String musicName=""; final java.util.ArrayList<VideoLanes.Lane> lanes=new java.util.ArrayList<>(); int laneSel=0; long musicStartMs=0; Spinner musicVol; TextView musicInfo;
  final java.util.ArrayList<Long> order=new java.util.ArrayList<>(); int curClip=-1; TextView clipInfo;
  // ---- the project is a list of clips; each clip is a range of its own file ----
  final java.util.ArrayList<Clips.Clip> clips=new java.util.ArrayList<>(); int clipSel=0;
@@ -606,7 +610,34 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  /** Device-test hook: pick the mask shape from the real spinner (its items are not views in the tree). */
  void setMaskShapeForTest(int i){if(maskSpin!=null)maskSpin.setSelection(i);}
  /** The canvas the preview draws on: the aspect, the rotation and the fit the export will use. */
- void setFrameShapeForTest(int ratioPos,int rotPos,int fitPos){if(ratioSpin!=null)ratioSpin.setSelection(ratioPos);if(rotSpin!=null)rotSpin.setSelection(rotPos);if(fitSpin!=null)fitSpin.setSelection(fitPos);}
+ private static final float[] SPEEDS={0.5f,1f,1.5f,2f};
+ /** The preview plays at the project's speed, so a 2× project feels 2× before anything is exported. */
+ void applySpeedToPreview(){
+  if(video==null||speedSpin==null)return;
+  int i=Math.max(0,Math.min(SPEEDS.length-1,speedSpin.getSelectedItemPosition()));
+  video.setSpeed(SPEEDS[i]);
+ }
+
+ /** The preview draws the project's frame: the chosen aspect and rotation, cropped or fitted like the export. */
+ void applyFrameShape(){
+  if(video==null||ratioSpin==null||rotSpin==null)return;
+  int[] degs={0,90,180,270};
+  int dp=Math.max(0,Math.min(3,rotSpin.getSelectedItemPosition()));
+  float[] ratios={0,9f/16f,1f,16f/9f};
+  float aspect=ratios[Math.max(0,Math.min(3,ratioSpin.getSelectedItemPosition()))];
+  boolean crop=fitSpin==null||fitSpin.getSelectedItemPosition()==0;
+  if(aspect<=0&&video.videoW()>0&&video.videoH()>0)aspect=video.videoW()/(float)video.videoH();
+  video.setCanvas(degs[dp],aspect,crop);
+ }
+
+ /** Test hooks that hand back the spinner so a test can fire the platform callback a tap would fire. */
+ android.widget.Spinner ratioSpinnerForTest(){return ratioSpin;}
+ android.widget.Spinner rotSpinnerForTest(){return rotSpin;}
+ void pressPlayForTest(){if(play!=null)play.performClick();}
+ void setSpeedForTest(int pos){if(speedSpin!=null)speedSpin.setSelection(pos);}
+ /** Test hook: on a device setSelection does not always deliver onItemSelected, so the frame is applied here.
+  *  The listener wiring itself is covered by PreviewMatchesExportTest. */
+ void setFrameShapeForTest(int ratioPos,int rotPos,int fitPos){if(ratioSpin!=null)ratioSpin.setSelection(ratioPos);if(rotSpin!=null)rotSpin.setSelection(rotPos);if(fitSpin!=null)fitSpin.setSelection(fitPos);applyFrameShape();}
   void applyMaskFeather(int pct){featherPct=Math.max(0,Math.min(100,pct));if(featherBar!=null)featherBar.setProgress(featherPct);if(featherLabel!=null)featherLabel.setText("نعومة الحواف: "+featherPct+"٪");refreshMask();}
  void updateTrimInfo(){if(trimInfo==null)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);trimInfo.setText("الجزء المختار: من "+seconds(r.startMs)+" إلى "+seconds(r.endMs)+" ثانية ("+seconds(r.endMs-r.startMs)+" ثانية)");}catch(Exception e){trimInfo.setText("");}}
  private void applyTrim(String[] v){syncing=true;start.setText(v[0]);end.setText(v[1]);syncing=false;try{TrimRange r=TrimRange.parse(v[0],v[1],duration);bar.setRange(r.startMs,r.endMs);bar.setPlayhead(r.startMs);lastHeadMs=r.startMs;showFrame(r.startMs);}catch(Exception ignored){}updateTrimInfo();discardOutput();}
@@ -661,7 +692,41 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private void updateTitleSpan(){if(bar==null||titleText==null)return;try{if(holes.isEmpty()&&titleText.getText().toString().trim().length()>0&&duration>0){TrimRange t=TrimRange.parse(titleStart.getText().toString(),titleEnd.getText().toString().trim().isEmpty()?seconds(bar.endMs()-bar.startMs()):titleEnd.getText().toString(),Math.max(1,bar.endMs()-bar.startMs()));bar.setTitleSpan(bar.startMs()+t.startMs,bar.startMs()+t.endMs);}else bar.setTitleSpan(-1,-1);}catch(Exception e){bar.setTitleSpan(-1,-1);}}
  private int previewHeight(float frac){int h=getResources().getDisplayMetrics().heightPixels;return Math.max(dp(150),Math.min(dp(340),(int)(h*frac)));}
  private void showPanel(int i){syncCueBlocks();updateQualityChip();/* صف البداية/النهاية لازم يبان كامل من أول فتحة على أي مقاس شاشة: بنسحب عليه بعد التخطيط. */if(i==0&&panelScroll!=null&&trimHeadRow!=null){panelScroll.post(()->{try{panelScroll.scrollTo(0,Math.max(0,trimHeadRow.getTop()-dp(10)));}catch(Exception ignored){}});}if(panelSheet!=null)panelSheet.setVisibility(i<0?View.GONE:View.VISIBLE);if(status!=null)status.setText("");updateTitleSpan();refreshCaptionPreview();refreshTitlePreview();for(int n=0;n<panels.length;n++)panels[n].setVisibility(n==i?View.VISIBLE:View.GONE);for(ToolIcon t:toolBtns){t.setSelected2(t.panel==i);if(t.panel==i&&panelTitle!=null)panelTitle.setText(t.label);}}
- private void togglePlay(){if(source==null)return;if(video.isPlaying()){video.pause();previewing=false;return;}if(clips.size()>1){startProjectPlayback();return;}TrimRange r=range();if(r==null)return;int p=video.getCurrentPosition();if(p<r.startMs||p>=r.endMs-100)video.seekTo((int)r.startMs);playingRange=r;previewing=true;video.start();handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);handler.removeCallbacks(playTick);handler.post(playTick);}
+ /** The music the project carries is heard while the preview plays, at its own level and from its own start. */
+ /** The speed the panel is set to, as the number the preview and the export both use. */
+ float currentSpeed(){
+  int i=speedSpin==null?1:Math.max(0,Math.min(SPEEDS.length-1,speedSpin.getSelectedItemPosition()));
+  return SPEEDS[i];
+ }
+
+ void startPreviewMusic(){
+  stopPreviewMusic();
+  if(music==null)return;
+  try{
+   android.media.MediaPlayer mp=new android.media.MediaPlayer();
+   mp.setDataSource(this,music);
+   mp.setLooping(true);
+   float lvl=musicVol==null?0.5f:new float[]{0.25f,0.5f,1f}[Math.max(0,Math.min(2,musicVol.getSelectedItemPosition()))];
+   mp.setVolume(lvl,lvl);
+   mp.prepare();
+   int at=(int)Math.max(0,musicStartMs);
+   if(at>0&&at<mp.getDuration())mp.seekTo(at);
+   /* The music runs at the project's speed too: a 2x project that plays its music at 1x sounds wrong the
+      moment you hear it. */
+   try{mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(currentSpeed()));}catch(Exception ignored){}
+   mp.start();
+   previewMusic=mp;
+  }catch(Exception e){previewMusic=null;}
+ }
+ void stopPreviewMusic(){
+  if(previewMusic==null)return;
+  try{previewMusic.stop();}catch(Exception ignored){}
+  try{previewMusic.release();}catch(Exception ignored){}
+  previewMusic=null;
+ }
+ boolean previewMusicPlayingForTest(){return previewMusic!=null&&previewMusic.isPlaying();}
+
+ private void togglePlay(){if(source==null)return;if(video.isPlaying()){video.pause();previewing=false;stopPreviewMusic();return;}if(clips.size()>1){startProjectPlayback();return;}TrimRange r=range();if(r==null)return;int p=video.getCurrentPosition();if(p<r.startMs||p>=r.endMs-100)video.seekTo((int)r.startMs);playingRange=r;previewing=true;video.start();startPreviewMusic();handler.removeCallbacks(previewTick);handler.postDelayed(previewTick,50);handler.removeCallbacks(playTick);handler.post(playTick);}
  private final Runnable playTick=new Runnable(){public void run(){if(clips.size()>1&&previewing){projectTick();return;}if(source==null)return;int p=video.getCurrentPosition();if(video.isPlaying()&&!order.isEmpty()&&reordered()){java.util.List<long[]> cl=clipList();if(curClip<0||curClip>=cl.size()||p<cl.get(curClip)[0]-300||p>cl.get(curClip)[1]+300)curClip=clipIndexAt(cl,p);if(curClip>=0&&p>=cl.get(curClip)[1]-60){if(curClip+1<cl.size()){curClip++;video.seekTo((int)cl.get(curClip)[0]);p=(int)cl.get(curClip)[0];}else{video.pause();previewing=false;}}}else if(video.isPlaying()&&!holes.isEmpty()){int q=(int)Segments.skip(p,holes);if(q!=p){video.seekTo(q);p=q;}}if(video.isPlaying()){lastHeadMs=p;refreshSegment();if(!cues.isEmpty())refreshCaptionPreview();refreshTitlePreview();}if(Math.abs(p-lastTickMs)>=40){lastTickMs=p;timecode.setText(clock(p)+" / "+clock(duration));}if(video.isPlaying()){waits=0;thumb.setVisibility(View.GONE);bar.setPlayhead(p);if(!playingShown){playingShown=true;play.setText("⏸");}handler.postDelayed(this,100);}else if(previewing&&++waits<30){handler.postDelayed(this,100);}else{waits=0;playingShown=false;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(p);}}};
  /** Plays the whole project in clip order. The preview jumps between files, so there may be a short gap at a cut; the exported file has no gap. */
  private void startProjectPlayback(){
@@ -687,7 +752,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     playClipIdx++;Clips.Clip n=clips.get(playClipIdx);
     source=n.uri;duration=n.sourceDurationMs;
     video.setVideoURI(n.uri);video.setVolume(previewVol(n.vol));video.seekTo((int)n.inMs);video.start();
-   }else{video.pause();previewing=false;play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(video.getCurrentPosition());return;}
+   }else{video.pause();previewing=false;stopPreviewMusic();play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(video.getCurrentPosition());return;}
   }
   if(previewing)handler.postDelayed(this.playTick,100);
   else{play.setText("▶");thumb.setVisibility(View.VISIBLE);showFrame(video.getCurrentPosition());}
@@ -1206,7 +1271,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
   titleText.addTextChangedListener(invalidate);titleStart.addTextChangedListener(invalidate);titleEnd.addTextChangedListener(invalidate);
   start.addTextChangedListener(invalidate);end.addTextChangedListener(invalidate);
   android.text.TextWatcher toBar=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){}public void afterTextChanged(android.text.Editable e){if(syncing||duration<=0)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),duration);bar.setRange(r.startMs,r.endMs);}catch(Exception ignored){}updateTrimInfo();}};start.addTextChangedListener(toBar);end.addTextChangedListener(toBar);captionReview.addTextChangedListener(invalidate);
-  android.widget.AdapterView.OnItemSelectedListener changed=new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(!exporting&&!saving)discardOutput();}};titleSize.setOnItemSelectedListener(changed);speedSpin.setOnItemSelectedListener(changed);volSpin.setOnItemSelectedListener(changed);ratioSpin.setOnItemSelectedListener(changed);rotSpin.setOnItemSelectedListener(changed);qualSpin.setOnItemSelectedListener(changed);titleColor.setOnItemSelectedListener(changed);titlePosition.setOnItemSelectedListener(changed);filter.setOnItemSelectedListener(changed);fontPicker.setOnItemSelectedListener(changed);
+  android.widget.AdapterView.OnItemSelectedListener changed=new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(!exporting&&!saving)discardOutput();}};titleSize.setOnItemSelectedListener(changed);speedSpin.setOnItemSelectedListener(changed);speedSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(!exporting&&!saving)discardOutput();applySpeedToPreview();}});volSpin.setOnItemSelectedListener(changed);ratioSpin.setOnItemSelectedListener(changed);rotSpin.setOnItemSelectedListener(changed);
+ android.widget.AdapterView.OnItemSelectedListener frameChanged=new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(!exporting&&!saving)discardOutput();applyFrameShape();}};
+ ratioSpin.setOnItemSelectedListener(frameChanged);rotSpin.setOnItemSelectedListener(frameChanged);qualSpin.setOnItemSelectedListener(changed);titleColor.setOnItemSelectedListener(changed);titlePosition.setOnItemSelectedListener(changed);filter.setOnItemSelectedListener(changed);fontPicker.setOnItemSelectedListener(changed);
   if(state!=null){titleText.setText(state.getString("title",""));titleStart.setText(state.getString("titleStart","0"));titleEnd.setText(state.getString("titleEnd",""));titleSize.setSelection(state.getInt("titleSize",1));titleColor.setSelection(state.getInt("titleColor",0));titlePosition.setSelection(state.getInt("titlePosition",0));titleBackground.setChecked(state.getBoolean("titleBg",true));}
   if(state!=null&&state.getString("source")!=null){load(Uri.parse(state.getString("source")),state.getString("start"),state.getString("end"));}
   if(state==null)handleOpenIntent(getIntent());
@@ -1574,7 +1641,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
    if(opacityBar!=null)opacityBar.setProgress(opacityPct);
    if(opacityLabel!=null)opacityLabel.setText("شفافية المقطع: "+opacityPct+"٪");
    filter.setSelection(p.filterPos);adjB=p.adjB;adjC=p.adjC;adjS=p.adjS;fitPos=p.fitPos;if(fitSpin!=null)fitSpin.setSelection(fitPos);transitionPos=p.transitionPos;transitionMs=p.transitionMs;if(transitionSpin!=null)transitionSpin.setSelection(transitionPos);restoreStickers(p.stickersJson);if(adjBBar!=null){adjBBar.setProgress(adjB+100);adjCBar.setProgress(adjC+100);adjSBar.setProgress(adjS);}maskSpin.setSelection(p.maskPos);applyMaskFeather(p.featherPct);applyMaskScale(p.maskScalePct);if(asrLangSpin!=null)asrLangSpin.setSelection(p.asrLangPos);speedSpin.setSelection(p.speedPos);volSpin.setSelection(p.volPos);
-   ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
+   ratioSpin.setSelection(p.ratioPos);rotSpin.setSelection(p.rotPos);applyFrameShape();applySpeedToPreview();qualSpin.setSelection(p.qualPos);if(fpsSpin!=null)fpsSpin.setSelection(p.fpsPos);if(qualLevelSpin!=null)qualLevelSpin.setSelection(p.qualLevel);
    titleText.setText(p.titleText);titleStart.setText(p.titleStart);titleEnd.setText(p.titleEnd);
    /* The keys come back with the text: a movement the person built is part of the project, not a thing
       that lives only until the screen closes. */

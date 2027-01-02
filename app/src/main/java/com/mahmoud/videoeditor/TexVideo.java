@@ -11,6 +11,7 @@ import android.widget.FrameLayout;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -31,6 +32,7 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
   private boolean prepared, pendingStart;
   private int pendingSeek = 0, vw = 0, vh = 0;
   private float vol = 1f;
+  private float playSpeed = 1f;
   private final Handler main = new Handler(Looper.getMainLooper());
 
   /** Called on the main thread once the file is ready to show. */
@@ -57,6 +59,14 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
   public int videoH() { return vh; }
 
   /** Preview volume, 0 to 1. Set before or after the file is opened. */
+  /** Plays at the project's speed, so the preview runs at the pace the export will. */
+  public void setSpeed(float speed) {
+    playSpeed = Math.max(0.1f, Math.min(4f, speed));
+    if (exo != null) exo.setPlaybackParameters(new PlaybackParameters(playSpeed));
+  }
+
+  public float speed() { return playSpeed; }
+
   public void setVolume(float v) {
     vol = Math.max(0f, Math.min(1f, v));
     if (exo != null) { try { exo.setVolume(vol); } catch (Exception ignored) { } }
@@ -75,6 +85,7 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
       exo = p;
       p.setVideoTextureView(tv);
       p.setVolume(vol);
+      p.setPlaybackParameters(new PlaybackParameters(playSpeed));
       p.addListener(new Player.Listener() {
         @Override public void onVideoSizeChanged(VideoSize s) {
           vw = s.width; vh = s.height;
@@ -156,6 +167,10 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
   private boolean canvasCrop;
 
   /** UNVERIFIED, not wired: the box and the turn the player should draw in. */
+  /** What the preview canvas is showing, so a test can read it instead of trusting a picture. */
+  public float canvasAspectForTest() { return canvasAspectSet == 1 ? canvasAspect : 0f; }
+  public int canvasDegreesForTest() { return canvasDeg; }
+
   public void setCanvas(int degrees, float aspect, boolean crop) {
     canvasDeg = ((degrees % 360) + 360) % 360;
     canvasAspect = aspect;
@@ -186,11 +201,17 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
 
   private void fit() {
     int W = getWidth(), H = getHeight();
-    if (W <= 0 || H <= 0 || vw <= 0 || vh <= 0) return;
-    float s = Math.min((float) W / vw, (float) H / vh);
+    if (W <= 0 || H <= 0) return;
+    /* With a frame shape chosen the box is that shape, not the source's: a 16:9 project shows a 16:9 box with
+       the picture placed inside it, which is what the export writes. Without one it is the source's shape. */
+    float ar = canvasAspectSet == 1 && canvasAspect > 0 ? canvasAspect
+        : (vw > 0 && vh > 0 ? vw / (float) vh : 0f);
+    if (ar <= 0) return;
+    int nw, nh;
+    if (W / (float) H > ar) { nh = H; nw = Math.round(H * ar); } else { nw = W; nh = Math.round(W / ar); }
     LayoutParams lp = (LayoutParams) tv.getLayoutParams();
-    int nw = Math.round(vw * s), nh = Math.round(vh * s);
     if (lp.width != nw || lp.height != nh) { lp.width = nw; lp.height = nh; lp.gravity = Gravity.CENTER; tv.setLayoutParams(lp); }
+    applyCanvasTransform(nw, nh);
   }
 
   @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
