@@ -11,17 +11,25 @@ import java.util.List;
 public final class SoundEffects {
   private SoundEffects() { }
 
-  /** The sounds that ship with the app, in the order the panel lists them. */
-  public static final String[] NAMES = {"whoosh", "swipe", "pop", "click", "chime", "thud"};
+  /**
+   * The sounds that ship with the app, in the order the panel lists them. All eight come from the approved
+   * CC0 library (wyzowl/sfx-kit); the licence for each file is recorded in assets/licenses.
+   */
+  public static final String[] NAMES = {
+    "whoosh-fast-soft", "whoosh-medium-soft", "swipe-fast-soft", "pop-medium-in",
+    "click-button-soft", "notification-attention-clear", "impact-heavy-soft", "move-zoom-in"
+  };
 
   /** The Arabic name shown under each one. */
   public static String label(String name) {
-    if ("whoosh".equals(name)) return "وش";
-    if ("swipe".equals(name)) return "سحب";
-    if ("pop".equals(name)) return "بوب";
-    if ("click".equals(name)) return "نقرة";
-    if ("chime".equals(name)) return "رنة";
-    if ("thud".equals(name)) return "طرقة";
+    if ("whoosh-fast-soft".equals(name)) return "وش خفيف";
+    if ("whoosh-medium-soft".equals(name)) return "وش طويل";
+    if ("swipe-fast-soft".equals(name)) return "سحب";
+    if ("pop-medium-in".equals(name)) return "بوب";
+    if ("click-button-soft".equals(name)) return "نقرة";
+    if ("notification-attention-clear".equals(name)) return "رنة";
+    if ("impact-heavy-soft".equals(name)) return "طرقة";
+    if ("move-zoom-in".equals(name)) return "زوم";
     return name;
   }
 

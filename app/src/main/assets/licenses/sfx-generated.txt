@@ -1,16 +1,23 @@
 أصوات المؤثرات في مجلد assets/sfx
 =================================
 
-كل الأصوات دي اتولّدت لمشروع moocut نفسه (توليد رقمي: نغمات ونويز بفلاتر)،
-مفيش فيها أي مادة من طرف تالت، ومفيش شرط نسبة ولا ترخيص خارجي.
+## المكتبة المعتمدة (الافتراضية)
+CC0 · wyzowl/sfx-kit · 8 ملفات مستخدمة
+https://github.com/wyzowl/sfx-kit — ترخيص CC0-1.0 (المستودع فيه LICENSE كامل)
+محمود هو اللي بعت المكتبة (١٥ ديسمبر)، والترخيص اتأكد وقتها واتعمدت على إنتاج الفيديو كله.
+الملفات اتسحبت كما هي من المستودع واتحولت من WAV لـOGG mono 44.1kHz بجودة q4 (نفس الصوت، حجم أصغر).
 
-whoosh.ogg  0.50 ث  نويز وردي بعد bandpass، دخول وخروج متدرج
-swipe.ogg   0.35 ث  نويز أبيض بعد highpass
-pop.ogg     0.09 ث  نغمة 880Hz بقصّة قصيرة
-click.ogg   0.06 ث  نبضة نويز حادة
-chime.ogg   0.40 ث  نغمة 523Hz (دو) بتلاشي
-thud.ogg    0.25 ث  نغمة 120Hz بتلاشي
+whoosh-fast-soft.ogg            وش خفيف سريع        whooshes/whoosh-fast-soft.wav
+whoosh-medium-soft.ogg          وش خفيف أطول        whooshes/whoosh-medium-soft.wav
+swipe-fast-soft.ogg             سحب خفيف            swipes/swipe-fast-soft.wav
+pop-medium-in.ogg               بوب                 pops/pop-medium-in.wav
+click-button-soft.ogg           نقرة زر             interface/click-button-soft.wav
+notification-attention-clear.ogg رنة تنبيه           notifications/notification-attention-clear.wav
+impact-heavy-soft.ogg           طرقة ثقيلة           impacts/impact-heavy-soft.wav
+move-zoom-in.ogg                زوم داخل            bounce-spin-zoom/move-zoom-in.wav
 
-silence.ogg  1.00 ث  صمت (بيتستخدم كحشو بين مؤثر ومؤثر في التصدير)
+## الاحتياطي (مولّد عندنا)
+في مجلد assets/sfx/generated — أصوات اتولّدت رقميًا لمشروع moocut (نغمات ونويز بفلاتر)،
+مفيش فيها أي مادة من طرف تالت ولا شرط نسبة. بتستخدم لو المكتبة مفيهاش اللي محتاجه.
 
-لو محمود جاب أصوات مسجّلة بترخيص واضح، بنستبدلها ونسجّل ترخيصها هنا.
+whoosh.ogg 0.50 ث · swipe.ogg 0.35 ث · pop.ogg 0.09 ث · click.ogg 0.06 ث · chime.ogg 0.40 ث · thud.ogg 0.25 ث
