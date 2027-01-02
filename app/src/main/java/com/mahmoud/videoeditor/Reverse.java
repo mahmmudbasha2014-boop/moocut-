@@ -18,9 +18,18 @@ import java.io.FileOutputStream;
 public final class Reverse {
   private Reverse() { }
 
-  /** The longest clip that can be reversed this way: 15 s is 450 frames at 30 fps. One number, one place:
-      if a slow phone cannot grab that many frames, this is what changes — not the wording around it. */
-  public static final long MAX_MS = 15000;
+  /**
+   * The longest clip that can be reversed this way. One number, one place — the words in the refusal are
+   * built from it, so the message can never promise a length the code does not do.
+   *
+   * <p>Measured on the API 33 emulator (run 53277651302): 196 ms per frame, so 10 s at 30 fps is 300 frames
+   * and about a minute of grabbing. A faster phone will do better; a slower one is why this stays the number
+   * the measurement supports and not the one that sounds nice.
+   */
+  public static final long MAX_MS = 10000;
+
+  /** Seconds in the limit, for the words shown to the person. */
+  public static long maxSeconds() { return MAX_MS / 1000; }
 
   /** Said in the editor before a reversed clip is made. The picture turns round; the sound does not. */
   public static final String MUTED_NOTE = "العكس بيقلب الصورة بس — الصوت مش معكوس في النسخة دي";
@@ -32,7 +41,7 @@ public final class Reverse {
     if (lengthMs > MAX_MS) {
       /* A refusal that leaves the person standing is not a refusal, it is a dead end: the way out goes in
          the same sentence. */
-      return "العكس للـ١٥ ثانية الأولى — قسّم المقطع وجرّب جزء جزء (المقطع ده "
+      return "العكس للـ" + maxSeconds() + " ثانية الأولى — قسّم المقطع وجرّب جزء جزء (المقطع ده "
           + Math.round(lengthMs / 1000.0) + " ثانية).";
     }
     return null;

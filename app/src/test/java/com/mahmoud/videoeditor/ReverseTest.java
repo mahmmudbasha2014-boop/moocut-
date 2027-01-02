@@ -8,6 +8,7 @@ public class ReverseTest {
 
   @Test public void aShortClipGetsOneFramePerFrameRate() {
     assertEquals(90, Reverse.frameCount(3000, 30f));
+    assertEquals(10, Reverse.maxSeconds());
     assertEquals(60, Reverse.frameCount(2000, 30f));
     assertEquals(72, Reverse.frameCount(3000, 24f));
   }
@@ -23,12 +24,13 @@ public class ReverseTest {
   }
 
   @Test public void aClipLongerThanTheLimitIsRefusedWithAReason() {
-    assertNotNull(Reverse.refusal(16000, 30f));
+    assertNotNull(Reverse.refusal(Reverse.MAX_MS + 1000, 30f));
     assertTrue(Reverse.refusal(16000, 30f).contains("قسّم المقطع"));   // the way out, not just the reason
     assertTrue(Reverse.MUTED_NOTE.contains("الصوت مش معكوس"));
-    assertEquals(0, Reverse.frameCount(16000, 30f));
-    assertNull(Reverse.frameTimes(0, 16000, 30f));
-    assertNull(Reverse.refusal(15000, 30f));          // the limit itself is allowed
+    assertEquals(0, Reverse.frameCount(Reverse.MAX_MS + 1000, 30f));
+    assertNull(Reverse.frameTimes(0, Reverse.MAX_MS + 1000, 30f));
+    assertNull(Reverse.refusal(Reverse.MAX_MS, 30f)); // the limit itself is allowed
+    assertTrue(Reverse.refusal(Reverse.MAX_MS + 1000, 30f).contains(String.valueOf(Reverse.maxSeconds())));
     assertNotNull(Reverse.refusal(3000, 0f));         // unreadable frame rate
     assertNotNull(Reverse.refusal(0, 30f));           // nothing to reverse
   }

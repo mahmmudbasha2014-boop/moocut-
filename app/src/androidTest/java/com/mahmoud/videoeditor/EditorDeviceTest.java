@@ -4298,4 +4298,33 @@ public class EditorDeviceTest {
   Assert.assertTrue("a full "+(Reverse.MAX_MS/1000)+" s clip would take "+Math.round(worst/1000)+" s to grab at "+Math.round(perFrame)+" ms/frame",worst<120000);
   for(java.io.File f:frames)f.delete();
  }
+
+ private static android.graphics.Bitmap smallFrame(android.graphics.Bitmap b){
+  return android.graphics.Bitmap.createScaledBitmap(b,64,36,true);
+ }
+
+ /** العكس: أول فريم في الملف المصدَّر لازم يبقى آخر فريم في الأصل، والطول يفضل زي ما هو. */
+ @Test public void reversingAClipPlaysItsLastFrameFirst() throws Exception {
+  final File src=stage("h264_aac.mp4");
+  final android.content.Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+  final File out=new File(ctx.getCacheDir(),"reverse.mp4");out.delete();
+  ActivityScenario<MainActivity> s=trackLaunch(ActivityScenario.launch(MainActivity.class));
+  final java.util.ArrayList<Uri> one=new java.util.ArrayList<>();one.add(Uri.fromFile(src));
+  pickClips(s,one);
+  Thread.sleep(1500);
+  final long ms=durOf(ctx,Uri.fromFile(src));
+  Assert.assertTrue("the fixture must fit the reverse limit: "+ms+" ms",ms<=Reverse.MAX_MS);
+  final boolean[] ok={false};final String[] why={""};
+  onMain(()->{MainActivity a=current(MainActivity.class);why[0]=a.reverseRefusalForTest();ok[0]=a.reverseForTest();});
+  Assert.assertTrue("the app refused to reverse: "+why[0],ok[0]);
+  exportTo(s,out);
+  long outMs=durOf(ctx,Uri.fromFile(out));
+  Assert.assertTrue("a reversed clip keeps its length: source "+ms+" exported "+outMs,Math.abs(outMs-ms)<=400);
+  android.graphics.Bitmap firstOut=smallFrame(frameAtMillis(out,200));
+  android.graphics.Bitmap firstSrc=smallFrame(frameAtMillis(src,200));
+  android.graphics.Bitmap lastSrc=smallFrame(frameAtMillis(src,Math.max(0,ms-300)));
+  int dFirst=changedPixels(firstOut,firstSrc,false),dLast=changedPixels(firstOut,lastSrc,false);
+  Assert.assertTrue("the first frame must be the clip's last frame, not its first (diff to first="+dFirst+" to last="+dLast+")",dLast<dFirst);
+  s.close();
+ }
 }

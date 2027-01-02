@@ -436,6 +436,19 @@ public class MainActivity extends Activity {
   return true;
  }
  public long projectMsForTest(){return Clips.totalHoldMs(clips);}
+ /** Test hook: turns the open clip round, or refuses with the same words the editor shows. */
+ public boolean reverseForTest(){
+  if(clips.isEmpty())return false;
+  Clips.Clip c=clips.get(Math.max(0,Math.min(clipSel,clips.size()-1)));
+  String why=Clips.reverseRefusal(c,fpsOf(source));
+  if(why!=null){status.setText(why);return false;}
+  c.reversed=!c.reversed;revReady=false;revFrames=new java.util.ArrayList<>();
+  return c.reversed;
+ }
+ public String reverseRefusalForTest(){
+  if(clips.isEmpty())return "مفيش مقطع";
+  return Clips.reverseRefusal(clips.get(Math.max(0,Math.min(clipSel,clips.size()-1))),fpsOf(source));
+ }
  /** Writes the edits of the clip that is open back into the clip list. */
  void saveSelClip(){Clips.Clip c=selClip();if(c==null||duration<=0)return;try{TrimRange r=TrimRange.parse(start.getText().toString(),end.getText().toString(),c.sourceDurationMs);c.inMs=r.startMs;c.outMs=r.endMs;}catch(Exception ignored){}c.splits.clear();c.splits.addAll(splits);c.holes.clear();for(long[] h:holes)c.holes.add(new long[]{h[0],h[1]});c.order.clear();c.order.addAll(order);}
  /** Every piece of the finished video, in order, each with its own file. */
@@ -444,7 +457,7 @@ public class MainActivity extends Activity {
    makes the encoder repeat the last frame to fill the difference (run 51084006744: 61 frames instead of 60). */
  long snapDownToFrame(long ms){float f=fpsOf(source);if(f<=0f)return ms;long idx=(long)Math.floor(ms*f/1000.0);return Math.round(idx*1000.0/f);}
  long snapUpToFrame(long ms){float f=fpsOf(source);if(f<=0f)return ms;long idx=(long)Math.ceil(ms*f/1000.0);return Math.round(idx*1000.0/f);}
- java.util.List<Clips.Seg> projectSegs(){saveSelClip();java.util.ArrayList<Clips.Seg> out=new java.util.ArrayList<>();for(Clips.Clip c:clips)for(long[] s:c.segments()){long a=snapUpToFrame(s[0]),b=snapDownToFrame(s[1]);if(b>a)out.add(new Clips.Seg(c.uri,a,b,c.vol));}
+ java.util.List<Clips.Seg> projectSegs(){saveSelClip();java.util.ArrayList<Clips.Seg> out=new java.util.ArrayList<>();segClip.clear();for(int ci=0;ci<clips.size();ci++){Clips.Clip c=clips.get(ci);for(long[] s:c.segments()){long a=snapUpToFrame(s[0]),b=snapDownToFrame(s[1]);if(b>a){out.add(new Clips.Seg(c.uri,a,b,c.vol,c.reversed));segClip.add(ci);}}}
   StringBuilder sb=new StringBuilder();for(Clips.Seg g:out)sb.append(g.a).append('-').append(g.b).append(' ');
   Clips.Clip sc=selClip();
   android.util.Log.i("MOOCUTORDER","segs="+out.size()+" ["+sb.toString().trim()+"] liveOrder="+order+" clipOrder="+(sc==null?"none":sc.order.toString())+" splits="+splits);
@@ -1213,7 +1226,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
  private android.widget.Switch bgSwitch; private Spinner bgColorSpin; private SeekBar bgTolBar; private TextView bgTolLabel,bgInfo;
  private android.widget.Switch bgPerson; private CutoutOverlay cutout; private TextView chromaKeyLabel;
  String lastExportError="";
- private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
+ private final java.util.ArrayList<Integer> segClip=new java.util.ArrayList<>(); private boolean revReady=false; private java.util.List<java.io.File[]> revFrames=new java.util.ArrayList<>(); private float revFps=30f; private int pendingTemplate=-1; private String projectId=null; private String projectName=""; private ProjectStore.Project pendingRestore; private LinearLayout projectList; private EditText searchBox; private ToolIcon[] homeTabs; private int pendingPanel=-1; private TextView projHead; private final java.util.HashMap<String,android.graphics.Bitmap> thumbCache=new java.util.HashMap<>(); private final java.util.concurrent.ExecutorService thumbExec=java.util.concurrent.Executors.newSingleThreadExecutor(); private final Runnable saveTask=()->saveProject();
  void bgInfo(){if(bgInfo==null)return;if(bgPerson!=null&&bgPerson.isChecked()){bgInfo.setText("بيحدد الشخص في الفيديو ويسيب الباقي أسود. بيشتغل على الموبايل من غير إنترنت ومن غير رفع. بيظهر في الملف المُصدَّر، ومش شغال مع تقسيم أو ترتيب أو تغيير سرعة لسه.");return;}boolean on=bgSwitch!=null&&bgSwitch.isChecked();bgInfo.setText(on?"الخلفية اللي بنفس اللون هتتحول لأسود في الملف المُصدَّر. لو اللون مش موحّد، زوّد «قوة الإزالة» شوية أو غيّر لون الخلفية. بتظهر على الصورة اللي واقف عليها في المعاينة، ومش أثناء التشغيل. «مفتاح هنا» بيسجّل قوة الإزالة عند رأس التشغيل، ومفتاحين بيخلّوا الإزالة تقوى أو تضعف مع الوقت.":"فعّل الخلفية لو عايز تشيل لون واحد منها وتخلي مكانه أسود. بيشتغل على الخلفية الموحّدة زي شاشة خضراء أو حيطة بلون واحد. تحديد الشخص بالذكاء الاصطناعي لسه مش موجود.");}
  private Spinner setting(LinearLayout box,String label,String[] values){final boolean inl=inlineSettings;if(!inl)box.addView(text(label,14,0xffcbd5e1));final TextView[] chips=new TextView[values.length];
   final Spinner sp=new Spinner(this){@Override public void setSelection(int pos){super.setSelection(pos);for(int k=0;k<chips.length;k++)if(chips[k]!=null)styleChip(chips[k],k==pos);if(settingHook!=null)settingHook.run();}};
@@ -1617,7 +1630,12 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       ten second window at 2x still ended in 7002 (run 51298246234, log "twoPass=true"), so the stall is
       inside the speed effect itself and not in what shares the composition. Until a speed route is found
       that finishes on this device, the two-pass cost is not paid for every speed export. */
-   if(userSp!=1f&&Clips.totalHoldMs(clips)>0){status.setText("التجميد مع تغيير السرعة مش مدعوم لسه. رجّع السرعة ١× أو شيل التجميد.");setReady(true);return;}
+   boolean anyReversed=false;for(Clips.Clip rc0:clips)if(rc0.reversed)anyReversed=true;
+   if(userSp!=1f&&(Clips.totalHoldMs(clips)>0||anyReversed)){status.setText("التجميد أو العكس مع تغيير السرعة مش مدعومين لسه. رجّع السرعة ١× أو شيلهم.");setReady(true);return;}
+   /* A reversed clip is rebuilt from frames, and grabbing them takes real time: it happens on its own thread
+      with the reason on screen, then the export starts itself again. */
+   boolean anyRev=false;for(Clips.Clip rc:clips)if(rc.reversed)anyRev=true;
+   if(anyRev&&!revReady){startReversePrep();return;}
    final boolean twoPass=userSp!=1f&&(!cues.isEmpty()||titleRange!=null);
    final float sp=twoPass?1f:userSp;pass2Speed=twoPass?userSp:0f;pass1Out=null;
   try{
@@ -1761,19 +1779,33 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     /* A project with video lanes must take the composition path even when the base clip is untouched: the
        lane sequences are only built there, so a plain clip with a lane exported the clip alone and dropped
        the lane (run 51269641404: the lane clip never appears in the file). */
-    if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f||!lanes.isEmpty()||Clips.totalHoldMs(clips)>0){
+    if(segs.size()>1||anyHoles||reord||music!=null||sp!=1f||!lanes.isEmpty()||Clips.totalHoldMs(clips)>0||anyRev){
      java.util.List<EditedMediaItem> items=new java.util.ArrayList<>();
      /* A held frame stops the picture and lets the sound run on: the video becomes its own sequence with the
         still inserted, and the sound keeps its own sequence untouched, so nothing that was said moves. */
      final java.util.List<Object[]> holds=Clips.freezesInExportOrder(clips);
-     final boolean videoOnly=!holds.isEmpty();
+     final boolean videoOnly=!holds.isEmpty()||anyRev;
      int holdIdx=0;long heldOutMs=0;
      java.util.List<EditedMediaItem> audioItems=new java.util.ArrayList<>();
      java.util.List<androidx.media3.effect.TextureOverlay> compOverlays=new java.util.ArrayList<>();
      java.util.List<androidx.media3.common.Effect> itemEffects=new java.util.ArrayList<>(effects);
      if(!overlays.isEmpty())itemEffects.remove(itemEffects.size()-1);
      compOverlays.addAll(overlays);
-     for(Clips.Seg sg:segs){
+     for(int si=0;si<segs.size();si++){
+      Clips.Seg sg=segs.get(si);
+      int segClipIdx=si<segClip.size()?segClip.get(si):-1;
+      if(segClipIdx>=0&&clips.get(segClipIdx).reversed){
+       java.io.File[] fr=segClipIdx<revFrames.size()?revFrames.get(segClipIdx):null;
+       if(fr==null){cancelExport();status.setText("فريمات العكس مش جاهزة. اضغط تصدير تاني.");return;}
+       long each=Math.max(20L,(long)Math.round(1000f/revFps));
+       for(java.io.File rf:fr){
+        MediaItem im=new MediaItem.Builder().setUri(Uri.fromFile(rf)).build();
+        items.add(new EditedMediaItem.Builder(im).setDurationUs(each*1000L).setFrameRate(Math.max(1,Math.round(revFps))).setRemoveAudio(true).setEffects(new Effects(new java.util.ArrayList<androidx.media3.common.audio.AudioProcessor>(),itemEffects)).build());
+       }
+       heldOutMs+=each*fr.length;
+       android.util.Log.i("MOOCUTREVERSE","reversed clip "+segClipIdx+": "+fr.length+" frames at "+each+" ms");
+       continue;
+      }
       java.util.List<androidx.media3.common.audio.AudioProcessor> au=new java.util.ArrayList<>();
       int cv=Math.max(0,Math.min(3,sg.vol));float eff=vols[cv]*vols[vi];
       // A muted clip keeps its (silent) audio track: dropping the track makes media3 reject a sequence whose first item has no audio when a later one does ("The preceding MediaItem does not contain any track of type 1", export error 1001).
@@ -1891,7 +1923,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       android.util.Log.i("MOOCUTAUDIO","music start="+mStart+" len="+musicLen+" md="+md+" filled="+filled+" totalMs="+totalMs+" items="+mitems.size());
       seqs.add(new androidx.media3.transformer.EditedMediaItemSequence.Builder(mitems).build());}
      long segTotal=0;for(Clips.Seg sg0:segs)segTotal+=sg0.lengthMs();
-     exportExpectedMs=Math.max(1,Math.round((segTotal+Clips.totalHoldMs(clips))/sp));
+     /* The expected length is what the export was actually built from: held frames add, reversed clips are
+        frame counts, and a speed change would scale it — but speed is refused with either of them. */
+     exportExpectedMs=Math.max(1,sp==1f?heldOutMs:Math.round(heldOutMs/sp));
      exportPieces=Math.max(1,segs.size());
      android.util.Log.i("MOOCUTPATH","composition segs="+segs.size()+" seqs="+seqs.size()+" fadeAudio="+fadeAudio+" compAudio="+compAudio.size()
        +" segTotal="+segTotal+" sp="+sp+" expect="+exportExpectedMs);
@@ -2258,6 +2292,34 @@ private final Runnable progressTick=new Runnable(){public void run(){
   status.setText("جاري التصدير…");
   handler.postDelayed(this,400);}};
  private void discardOutput(){if(save.getVisibility()!=View.GONE)save.setVisibility(View.GONE);if(output!=null){output.delete();output=null;}scheduleSave();}
+ /** Grabs the frames of every reversed clip, then starts the export again with them ready. */
+ private void startReversePrep(){
+  final float fps=Math.max(1f,fpsOf(source));
+  revFps=fps;
+  status.setText("بجمع فريمات العكس… ده بياخد وقت على المقطع الطويل، سيبه شغال.");
+  setReady(false);
+  new Thread(()->{
+   java.util.List<java.io.File[]> made=new java.util.ArrayList<>();
+   boolean ok=true;
+   for(Clips.Clip c:clips){
+    if(!c.reversed){made.add(null);continue;}
+    long[] times=Reverse.playbackOrder(Reverse.frameTimes(c.inMs,c.outMs,fps));
+    java.io.File dir=new java.io.File(getCacheDir(),"rev-"+System.currentTimeMillis()+"-"+made.size());
+    dir.mkdirs();
+    java.io.File[] frames=times==null?null:Reverse.grab(MainActivity.this,c.uri,times,dir);
+    if(frames==null){ok=false;break;}
+    made.add(frames);
+    android.util.Log.i("MOOCUTREVERSE","prepared "+frames.length+" frames for clip "+made.size());
+   }
+   final boolean okF=ok;final java.util.List<java.io.File[]> res=made;
+   runOnUiThread(()->{
+    if(isDestroyed())return;
+    if(okF){revFrames=res;revReady=true;startExportNow();}
+    else{status.setText("مش قادر أجهز فريمات العكس للمقطع ده. جرّب مقطع أقصر أو من غير تقسيم.");setReady(source!=null);}
+   });
+  },"revprep").start();
+ }
+
  private void cancelExport(){clearPrepassTemps();speedPrepassDone=false;prepassSegs=null;pass2Speed=0;if(pass1Out!=null){pass1Out.delete();pass1Out=null;}boolean wasCombining=combining;combining=false;if(transformer!=null)transformer.cancel();transformer=null;exporting=false;handler.removeCallbacks(progressTick);discardOutput();progress.setVisibility(View.GONE);cancel.setVisibility(View.GONE);setReady(source!=null);status.setText(wasCombining?"تم إلغاء فتح المقاطع. مفيش مشروع جديد اتفتح.":"تم إلغاء التصدير. الفيديو الأصلي زي ما هو.");}
  private void showLicenses(){
   try{String[] files=getAssets().list("licenses");java.util.Arrays.sort(files);new AlertDialog.Builder(this).setTitle("تراخيص الخطوط والمكتبات").setItems(files,(dialog,which)->{try(InputStream in=getAssets().open("licenses/"+files[which])){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);TextView t=new TextView(this);t.setPadding(dp(16),dp(16),dp(16),dp(16));t.setText(new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));t.setTextIsSelectable(true);ScrollView sc=new ScrollView(this);sc.addView(t);new AlertDialog.Builder(this).setTitle(files[which]).setView(sc).setPositiveButton("إغلاق",null).show();}catch(Exception e){status.setText("تعذر فتح الترخيص.");}}).setNegativeButton("إغلاق",null).show();}catch(Exception ignored){}

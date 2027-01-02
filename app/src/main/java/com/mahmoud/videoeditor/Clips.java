@@ -12,8 +12,11 @@ final class Clips {
     final Uri uri; final long a, b;
     /** Volume index of the clip this piece came from: 0 mute, 1 half, 2 full, 3 louder. */
     final int vol;
-    Seg(Uri uri, long a, long b) { this(uri, a, b, 2); }
-    Seg(Uri uri, long a, long b, int vol) { this.uri = uri; this.a = a; this.b = b; this.vol = vol; }
+    /** True when this piece plays backwards: the export builds it from frames, last frame first. */
+    final boolean reversed;
+    Seg(Uri uri, long a, long b) { this(uri, a, b, 2, false); }
+    Seg(Uri uri, long a, long b, int vol) { this(uri, a, b, vol, false); }
+    Seg(Uri uri, long a, long b, int vol, boolean reversed) { this.uri = uri; this.a = a; this.b = b; this.vol = vol; this.reversed = reversed; }
     long lengthMs() { return b - a; }
   }
 
@@ -30,6 +33,8 @@ final class Clips {
     final ArrayList<Long> order = new ArrayList<>();
     /** Frames held still inside this clip, in source time. */
     final ArrayList<Freeze> freezes = new ArrayList<>();
+    /** This clip plays backwards. The picture is rebuilt from frames; its sound is not reversed. */
+    boolean reversed = false;
 
     Clip(Uri uri, long sourceDurationMs, String name) {
       this.uri = uri;
@@ -237,6 +242,17 @@ final class Clips {
     long off = exportOffsetOf(c, f.atMs);
     for (Freeze g : c.freezes) if (g.atMs < f.atMs) off += g.holdMs;
     return off;
+  }
+
+  /**
+   * Whether this clip can be reversed: the picture is rebuilt frame by frame, so a clip that was cut up or
+   * moved around has no single backwards order, and a long one takes too long to grab.
+   */
+  static String reverseRefusal(Clip c, float fps) {
+    if (c == null) return "مفيش مقطع مفتوح.";
+    if (!c.splits.isEmpty() || !c.holes.isEmpty() || !c.order.isEmpty())
+      return "العكس بيمشي على مقطع كامل من غير تقسيم أو حذف. رجّع التقسيمات الأول.";
+    return Reverse.refusal(c.lengthMs(), fps);
   }
 
   static long total(List<Clip> clips) { long t = 0; for (Clip c : clips) t += c.lengthMs(); return t; }
