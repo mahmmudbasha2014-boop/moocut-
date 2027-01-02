@@ -41,9 +41,15 @@ jobs:
             adb shell screencap -p /sdcard/ref_home.png; adb pull /sdcard/ref_home.png ref_home.png || true
             adb shell uiautomator dump --compressed /sdcard/ui_home.xml >/dev/null 2>&1; adb pull /sdcard/ui_home.xml ui_home.xml >/dev/null 2>&1 || true
             for s in subs:89 playlists:160 history:231 more:302; do n=${s%%:*}; x=${s##*:}; adb shell input tap $x 569 || true; sleep 4; adb shell screencap -p /sdcard/ref_tab_$n.png; adb pull /sdcard/ref_tab_$n.png ref_tab_$n.png || true; done
-            adb shell input tap 96 57 || true; sleep 5; adb shell screencap -p /sdcard/ref_search.png; adb pull /sdcard/ref_search.png ref_search.png || true
-            adb shell input tap 198 57 || true; sleep 5; adb shell screencap -p /sdcard/ref_settings.png; adb pull /sdcard/ref_settings.png ref_settings.png || true
-            adb shell input tap 23 57 || true; sleep 4; adb shell screencap -p /sdcard/ref_more.png; adb pull /sdcard/ref_more.png ref_more.png || true
+            # «More» بيفتح شيت سفلي، فأي لمسة على الشريط العلوي بتقفله بس. نرجع للهوم الأول.
+            adb shell input tap 29 569 || true; sleep 4
+            adb shell input tap 160 569 || true; sleep 4; adb shell screencap -p /sdcard/ref_playlists2.png; adb pull /sdcard/ref_playlists2.png ref_playlists2.png || true
+            adb shell input tap 29 569 || true; sleep 3
+            adb shell input tap 96 57 || true; sleep 7; adb shell screencap -p /sdcard/ref_search2.png; adb pull /sdcard/ref_search2.png ref_search2.png || true
+            adb shell uiautomator dump --compressed /sdcard/ui_search.xml >/dev/null 2>&1; adb pull /sdcard/ui_search.xml ui_search.xml >/dev/null 2>&1 || true
+            adb shell input keyevent 4 || true; sleep 3
+            adb shell input tap 198 57 || true; sleep 7; adb shell screencap -p /sdcard/ref_settings2.png; adb pull /sdcard/ref_settings2.png ref_settings2.png || true
+            adb shell uiautomator dump --compressed /sdcard/ui_settings.xml >/dev/null 2>&1; adb pull /sdcard/ui_settings.xml ui_settings.xml >/dev/null 2>&1 || true
             adb shell dumpsys window | grep -E "mCurrentFocus" | head -2 || true
             sleep 6
             adb shell screencap -p /sdcard/ref_01_launch.png; adb pull /sdcard/ref_01_launch.png ref_01_launch.png || true
