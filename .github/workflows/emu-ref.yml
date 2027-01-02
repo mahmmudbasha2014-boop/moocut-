@@ -58,7 +58,7 @@ jobs:
             adb shell screencap -p /sdcard/ref_results.png; adb pull /sdcard/ref_results.png ref_results.png || true
             adb shell uiautomator dump --compressed /sdcard/ui_results.xml >/dev/null 2>&1; adb pull /sdcard/ui_results.xml ui_results.xml >/dev/null 2>&1 || true
             python3 scripts/refnav.py ui_results.xml --list 2>/dev/null | head -25 || true
-            adb shell input tap 160 210 || true; sleep 15
+            XY2=$(python3 scripts/refnav.py ui_results.xml "BBC Earth"); echo "tap result -> $XY2"; adb shell input tap $XY2 || true; sleep 6; adb shell input tap 160 200 || true; sleep 15
             adb shell screencap -p /sdcard/ref_player.png; adb pull /sdcard/ref_player.png ref_player.png || true
             adb shell uiautomator dump --compressed /sdcard/ui_player.xml >/dev/null 2>&1; adb pull /sdcard/ui_player.xml ui_player.xml >/dev/null 2>&1 || true
             adb shell dumpsys window | grep -E "mCurrentFocus" | head -1 || true
