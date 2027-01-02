@@ -300,7 +300,34 @@ public class TrimBar extends View {
     if(b2<=a2)continue;float cx0=x(a2),cx1=x(b2);rf.set(cx0,tTop+2*d,Math.max(cx1,cx0+16*d),tBot-2*d);
     p.setColor(0xff8b5cf6);c.drawRoundRect(rf,5*d,5*d,p);p.setColor(0xffffffff);p.setTextSize(10*d);c.drawText("كابشن",cx0+4*d,tBot-8*d,p);}
   if(titleA>=0&&titleB>titleA){float tx0=x(Math.max(0,titleA)),tx1=x(Math.min(duration,titleB));rf.set(tx0,tTop+2*d,Math.max(tx1,tx0+22*d),tBot-2*d);p.setColor(0xff7c3aed);c.drawRoundRect(rf,6*d,6*d,p);p.setColor(0xffffffff);p.setTextSize(11*d);c.drawText("نص",tx0+6*d,tBot-8*d,p);}
+  /* Row names, drawn on the strip itself: the rows are the timeline's structure, and with no name on them a
+     person has to guess which band is the clip's picture, which is its own sound, and which is music. The name
+     goes in the empty margin left of the strip, which at zoom 1 is always there; zoomed in, where the strip
+     covers that margin, it becomes a small badge on the row's left edge. Canvas only: no row moves, no height
+     changes, nothing the layout or the tests depend on. */
+  rowLabel(c,top,bot,"فيديو");
+  rowLabel(c,wTop,wBot,"صوت");
+  rowLabel(c,aTop,aBot,"موسيقى");
+  rowLabel(c,tTop,tBot,"نص");
   baseDirty=false;
+ }
+ /** One row's name, in the margin left of the strip; a small badge on the row's left edge when there is no room.
+   The name ends clear of the start handle, which is drawn over that margin and would otherwise hide its first
+   letter, and it is squeezed horizontally rather than dropped when the margin is narrow. Canvas only. */
+ private void rowLabel(Canvas c,float rowTop,float rowBot,String name){
+  float size=8*d,cy=(rowTop+rowBot)/2f,base=cy+size*0.36f;
+  float right=x(0)-14*d,avail=right-2*d;
+  p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(size);
+  if(avail>18*d){
+   float tw=p.measureText(name);
+   p.setTextScaleX(tw>avail?Math.max(0.6f,avail/tw):1f);
+   p.setTextAlign(Paint.Align.RIGHT);p.setColor(0xff94a3b8);c.drawText(name,right,base,p);
+  }else{
+   float tw=p.measureText(name),lx=2*d;
+   rf.set(lx,cy-size*0.95f,lx+tw+6*d,cy+size*0.95f);p.setColor(0xcc0f172a);c.drawRoundRect(rf,3*d,3*d,p);
+   p.setTextAlign(Paint.Align.RIGHT);p.setColor(0xffe2e8f0);c.drawText(name,lx+tw+3*d,base,p);
+  }
+  p.setTextScaleX(1f);p.setTextAlign(Paint.Align.LEFT);p.setTypeface(Typeface.DEFAULT);p.setColor(0xff94a3b8);
  }
  /** How close a touch has to be to a trim handle to grab it instead of moving the playhead. A finger that
    lands on a handle must never make the playhead jump to the end of the strip. */
