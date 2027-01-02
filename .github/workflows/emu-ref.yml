@@ -17,7 +17,7 @@ jobs:
       - name: Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: 35
           arch: x86_64
           target: google_apis
           disable-animations: true
@@ -30,7 +30,12 @@ jobs:
             adb shell pm list packages | grep -i opentubex || true
             adb shell cmd package resolve-activity --brief org.opentubex.app.lite | tail -1
             adb shell monkey -p org.opentubex.app.lite -c android.intent.category.LAUNCHER 1 || true
-            sleep 12
+            sleep 10
+            adb shell uiautomator dump /sdcard/ui0.xml; adb pull /sdcard/ui0.xml ui0.xml || true
+            adb shell input tap 253 418 || true
+            sleep 3
+            adb shell input tap 160 600 || true
+            sleep 8
             adb shell screencap -p /sdcard/ref_01_launch.png; adb pull /sdcard/ref_01_launch.png ref_01_launch.png || true
             adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml ui1.xml || true
             adb shell wm size; adb shell wm density
