@@ -494,7 +494,11 @@ public class PreviewDeviceTest {
       shot("trim_step" + i + ".png");
       touchUp(to, y);
       Thread.sleep(3000);
-      from = to;   // المقبض بقى مكانه الجديد
+      /* المقبض بيتقرا من التطبيق بعد كل سحب، مش من مكان الصباع: الصباع ساب المقبض عند حرفه الشمال،
+         واللي بيمسك المقبض هو نصه (x(endMs) + 14 نقطة). الإحداثيات بس هي اللي بتتحسب من جديد — الشرط زي ما هو. */
+      final float[] fx = new float[1];
+      onMain(() -> { fx[0] = xForMs(ACT.bar, ACT.bar.endMs()) + 14 * dens; });
+      from = box[0] + (int) fx[0];
     }
     String top = execCapture("dumpsys activity top");
     log("two keyframes: the app is in front: " + top.contains("com.mahmoud.videoeditor"));
