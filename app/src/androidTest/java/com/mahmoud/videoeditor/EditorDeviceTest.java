@@ -798,13 +798,20 @@ public class EditorDeviceTest {
     onMain(()->{MainActivity a=current(MainActivity.class);MainActivity.forceSyncFallback=true;MainActivity.lastExactMs=-1;MainActivity.lastExactUsed="";MainActivity.lastExactSyncMs=-1;
       int[] loc=new int[2];a.bar.getLocationOnScreen(loc);geo[0]=loc[0];geo[1]=loc[1];geo[2]=a.bar.getWidth();geo[3]=a.bar.getHeight();});
     android.app.UiAutomation ua=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-    float px=geo[0]+geo[2]*0.5f, py=geo[1]+geo[3]/2f;
+    /* السحب جوه الشريط القابل للسحب نفسه، مش من نص العرض: على شريط ٣١٢ بكسل الهامش بياخد ~٧٠ بكسل من كل
+       جنب، وسحب ٩٠ بكسل من النص كان بينتهي عند حد الشريط الشمال بالظبط فالوقت يتقصّر لصفر. الإحداثيات بس هي
+       اللي اتغيّرت — الشرط زي ما هو: الفريم المعروض لازم يبقى قبل الوقت المطلوب. */
+    final float[] stripW={0};
+    onMain(()->{MainActivity a=current(MainActivity.class);stripW[0]=a.bar.stripWidthForTest();});
+    float inset=(geo[2]-stripW[0])/2f;
+    float px=geo[0]+inset+stripW[0]*0.70f, py=geo[1]+geo[3]/2f;
+    float drag=stripW[0]*0.35f;
     android.util.Log.i("MOOCUTMEASURE","FB step=drag-start px="+px+" py="+py+" barW="+geo[2]);
     long t1=android.os.SystemClock.uptimeMillis();
     android.view.MotionEvent dn=android.view.MotionEvent.obtain(t1,t1,android.view.MotionEvent.ACTION_DOWN,px,py,0);
     dn.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(dn,true);dn.recycle();
-    for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-90f*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
-    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-90f,py,0);
+    for(int i=1;i<=20;i++){long tt=t1+i*18;float x=px-drag*i/20f;android.view.MotionEvent m=android.view.MotionEvent.obtain(t1,tt,android.view.MotionEvent.ACTION_MOVE,x,py,0);m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(m,true);m.recycle();}
+    android.view.MotionEvent up=android.view.MotionEvent.obtain(t1,t1+21*18,android.view.MotionEvent.ACTION_UP,px-drag,py,0);
     up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);ua.injectInputEvent(up,true);up.recycle();
     android.util.Log.i("MOOCUTMEASURE","FB step=drag-end");
     long deadline=System.currentTimeMillis()+45000;

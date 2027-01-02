@@ -126,6 +126,8 @@ public class TrimBar extends View {
  private float insetPx(){float want=SIDE_INSET_DP*d,max=getWidth()*0.225f;return Math.min(want,max);}
  /** How much of the bar the draggable strip gets: the test asks for it instead of recomputing the margin. */
  float stripWidthForTest(){return getWidth()-2*insetPx();}
+ long playheadForTest(){return playMs;}
+ float xForTest(long ms){return x(ms);}
  private float fitPpm(){float fit=(getWidth()-2*insetPx())/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
  private float ppm(){return fitPpm()*zoom;}
  private void clampPan(){float viewMs=getWidth()/Math.max(0.0001f,ppm());panMs=Math.max(0f,Math.min(Math.max(0f,duration-viewMs),panMs));}
@@ -460,7 +462,10 @@ public class TrimBar extends View {
     long t=ms(ex);
     if(dragging==1)startMs=Math.min(t,endMs-MIN_MS);else if(dragging==2)endMs=Math.max(t,startMs+MIN_MS);else return false;
     startMs=Math.max(0,startMs);endMs=Math.min(duration,endMs);
-    invalidate();if(listener!=null)listener.onChanged(startMs,endMs,dragging==1,false);return true;}
+    /* The playhead travels with the edge being dragged, like CapCut: the frame under the finger is the frame
+       the cut lands on, and the clock agrees with the badge instead of showing an unrelated moment. */
+    playMs=dragging==1?startMs:endMs;
+    invalidate();if(scrub!=null)scrub.onScrub(playMs);if(listener!=null)listener.onChanged(startMs,endMs,dragging==1,false);return true;}
    case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:{
     pinchX=-1e8f;
     /* Take the release point too: the last move event can sit a few pixels behind the finger, and the
