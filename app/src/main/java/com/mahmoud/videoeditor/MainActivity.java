@@ -915,6 +915,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
     shaped by the Arabic font's locale feature, so the digit is a Latin 2 the way every other number here is. */
  sfxHead=text("المؤثرات المحطوطة",13,0xffcbd5e1);
  sfxCount=text("",13,0xffcbd5e1);sfxCount.setTextLocale(java.util.Locale.US);
+ /* A Latin-only face for the digit: the Arabic-capable font drew even U+0032 with the regional hooked shape,
+    so the codepoint was right and the glyph still read as «٢». */
+ sfxCount.setTypeface(android.graphics.Typeface.MONOSPACE);
  {LinearLayout sfxHeadRow=new LinearLayout(this);sfxHeadRow.setOrientation(LinearLayout.HORIZONTAL);
   sfxHeadRow.addView(sfxHead);sfxHeadRow.addView(sfxCount);panels[7].addView(sfxHeadRow);}
  sfxItems=new LinearLayout(this);sfxItems.setOrientation(LinearLayout.VERTICAL);panels[7].addView(sfxItems);
