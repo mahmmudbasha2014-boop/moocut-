@@ -4369,4 +4369,83 @@ public class EditorDeviceTest {
   Assert.assertTrue("the exported file must still carry sound",hasAudio(out));
   s.close();
  }
+
+  /** Exports once with the settings already on the screen and returns {width, height, durationMs} of the file. */
+  private int[] exportOnce(ActivityScenario<MainActivity> s, File out, int res) throws Exception {
+    out.delete();
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.setExportForTest(res, 0, 0);});
+    onMain(() -> {MainActivity a = current(MainActivity.class);android.view.View b = findText(a.getWindow().getDecorView(), "تصدير");b.performClick();});
+    Thread.sleep(600);
+    onMain(() -> {MainActivity a = current(MainActivity.class);findText(a.getWindow().getDecorView(), "تجهيز الفيديو المقصوص").performClick();});
+    boolean ready = false;
+    for (int i = 0; i < 200 && !ready; i++) {
+      Thread.sleep(500);
+      final boolean[] v = {false};
+      onMain(() -> {MainActivity a = current(MainActivity.class);android.view.View b = findText(a.getWindow().getDecorView(), "حفظ نسخة MP4");v[0] = b != null && b.getVisibility() == android.view.View.VISIBLE;});
+      ready = v[0];
+    }
+    Assert.assertTrue("export did not finish", ready);
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.onActivityResult(11, android.app.Activity.RESULT_OK, new android.content.Intent().setData(Uri.fromFile(out)));});
+    long deadline = System.currentTimeMillis() + 30000;
+    while (System.currentTimeMillis() < deadline && out.length() < 2000) Thread.sleep(300);
+    Thread.sleep(1000);
+    Assert.assertTrue("the export wrote no file", out.length() > 2000);
+    MediaMetadataRetriever m = new MediaMetadataRetriever();
+    m.setDataSource(out.getAbsolutePath());
+    String dur = m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+    Bitmap f = m.getFrameAtTime(500000, MediaMetadataRetriever.OPTION_CLOSEST);
+    if (f == null) f = m.getFrameAtTime(0);
+    m.release();
+    Assert.assertNotNull("no frame in the export", f);
+    int w = f.getWidth(), h = f.getHeight();
+    f.recycle();
+    int durMs = dur == null ? 0 : Integer.parseInt(dur);
+    android.util.Log.i("MOOCUTMEASURE", "EXPORTFRAME " + out.getName() + " " + w + "x" + h + " dur=" + durMs);
+    return new int[]{w, h, durMs};
+  }
+
+  /** The frame a person picks is the frame in the file: 16:9 exports wide, 9:16 exports tall. */
+  @Test public void exportedFrameFollowsTheChosenAspect() throws Exception {
+    final File in = stage("h264_aac.mp4");
+    ActivityScenario<MainActivity> s = trackLaunch(ActivityScenario.launch(MainActivity.class));
+    Thread.sleep(1500);
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.onActivityResult(10, android.app.Activity.RESULT_OK, new android.content.Intent().setData(Uri.fromFile(in)));});
+    final android.view.View[] exp = {null};
+    for (int i = 0; i < 40 && exp[0] == null; i++) {Thread.sleep(500);onMain(() -> {MainActivity a = current(MainActivity.class);exp[0] = findText(a.getWindow().getDecorView(), "تجهيز الفيديو المقصوص");});}
+    Assert.assertNotNull("editor did not open", exp[0]);
+    waitForClip(s);
+    final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.setFrameShapeForTest(3, 0, 0);});   // 16:9
+    int[] wide = exportOnce(s, new File(ctx.getCacheDir(), "aspect169.mp4"), 0);
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.setFrameShapeForTest(1, 0, 0);});   // 9:16
+    int[] tall = exportOnce(s, new File(ctx.getCacheDir(), "aspect916.mp4"), 0);
+
+    Assert.assertTrue("the 16:9 export is not wider than tall: " + wide[0] + "x" + wide[1], wide[0] > wide[1]);
+    Assert.assertTrue("the 9:16 export is not taller than wide: " + tall[0] + "x" + tall[1], tall[1] > tall[0]);
+    Assert.assertNotEquals("both exports have the same shape", wide[0] + "x" + wide[1], tall[0] + "x" + tall[1]);
+  }
+
+  /** The speed a person picks is the length in the file: 2x exports in about half the time. */
+  @Test public void theProjectSpeedChangesTheExportedLength() throws Exception {
+    final File in = stage("h264_aac.mp4");
+    ActivityScenario<MainActivity> s = trackLaunch(ActivityScenario.launch(MainActivity.class));
+    Thread.sleep(1500);
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.onActivityResult(10, android.app.Activity.RESULT_OK, new android.content.Intent().setData(Uri.fromFile(in)));});
+    final android.view.View[] exp = {null};
+    for (int i = 0; i < 40 && exp[0] == null; i++) {Thread.sleep(500);onMain(() -> {MainActivity a = current(MainActivity.class);exp[0] = findText(a.getWindow().getDecorView(), "تجهيز الفيديو المقصوص");});}
+    Assert.assertNotNull("editor did not open", exp[0]);
+    waitForClip(s);
+    final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.setSpeedForTest(1);});   // 1x
+    int[] normal = exportOnce(s, new File(ctx.getCacheDir(), "speed1x.mp4"), 0);
+    onMain(() -> {MainActivity a = current(MainActivity.class);a.setSpeedForTest(3);});   // 2x
+    int[] fast = exportOnce(s, new File(ctx.getCacheDir(), "speed2x.mp4"), 0);
+
+    Assert.assertTrue("the 1x export has no length", normal[2] > 1000);
+    float ratio = fast[2] / (float) normal[2];
+    android.util.Log.i("MOOCUTMEASURE", "EXPORTSPEED 1x=" + normal[2] + "ms 2x=" + fast[2] + "ms ratio=" + String.format(java.util.Locale.US, "%.2f", ratio));
+    Assert.assertTrue("2x did not shorten the file: 1x=" + normal[2] + " 2x=" + fast[2], ratio > 0.35f && ratio < 0.65f);
+  }
 }
