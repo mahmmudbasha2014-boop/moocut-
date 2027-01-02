@@ -248,6 +248,9 @@ public class MainActivity extends Activity {
   /* A template sets the frame through the spinner, and setSelection does not always deliver onItemSelected:
      without this the template changed the ratio everywhere except on the screen. */
   applyFrameShape();
+  /* The filter goes through the same setSelection, so the template's colour has to be put on the preview too:
+     the panel says the filter shows in the preview, and a line that promises it must be true. */
+  applyFilterPreview();updateFilterCardSelection();
   status.setText("اتطبّق قالب «"+TEMPLATES[n][0]+"»: فلتر "+FILTERS[(Integer)TEMPLATES[n][1]][0]+"، نمط كابشن "+CaptionStyles.ALL[(Integer)TEMPLATES[n][2]].name+"، وأبعاد جديدة. الفلتر والكادر بيبانوا في المعاينة، والباقي في الملف المُصدَّر.");}
  /** Applies the preview colour matrix to the live video and to the still frame shown on top of it. */
  private void setPreviewMatrix(float[] a){if(video!=null)video.setColorMatrix(a);if(thumb!=null){if(a==null)thumb.clearColorFilter();else thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(a));}}

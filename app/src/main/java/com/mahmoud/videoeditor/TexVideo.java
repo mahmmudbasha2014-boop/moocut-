@@ -33,6 +33,7 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
   private int pendingSeek = 0, vw = 0, vh = 0;
   private float vol = 1f;
   private float playSpeed = 1f;
+  private boolean matrixSet;
   private final Handler main = new Handler(Looper.getMainLooper());
 
   /** Called on the main thread once the file is ready to show. */
@@ -48,7 +49,10 @@ public class TexVideo extends FrameLayout implements TextureView.SurfaceTextureL
     addView(tv, new LayoutParams(-1, -1, Gravity.CENTER));
   }
 
+  public boolean hasColorMatrixForTest() { return matrixSet; }
+
   public void setColorMatrix(float[] m) {
+    matrixSet = m != null;
     if (m == null) { tv.setLayerType(LAYER_TYPE_NONE, null); return; }
     android.graphics.Paint pt = new android.graphics.Paint();
     pt.setColorFilter(new android.graphics.ColorMatrixColorFilter(new android.graphics.ColorMatrix(m)));
