@@ -18,7 +18,7 @@ public class TrimBar extends View {
  private Scrub scrub; private Bitmap[] thumbs; private boolean scrubbing;
  // the strip (bands, ruler, thumbs, audio, text lane) is cached in a bitmap so a moving playhead or a
  // dragging handle only repaints the cheap vector layer on top of it
- private Bitmap base; private boolean baseDirty=true;
+ private Bitmap base; private boolean baseDirty=true; private long[] sfxMs=new long[0];
  private final Rect dst=new Rect(); private final RectF rf=new RectF();
  private String selCache=""; private long selA=-1,selB=-1;
  public void setScrubListener(Scrub s){scrub=s;}
@@ -120,7 +120,11 @@ public class TrimBar extends View {
     gesture inset, and a drag from there both moved the handle and left the app (run 52346450077). 48 dp per
     side puts the handle 41 dp in, clear of the gesture, and the strip still spans the same width. */
  static final float SIDE_INSET_DP = 68f;
- private float fitPpm(){float fit=(getWidth()-2*SIDE_INSET_DP*d)/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
+ /* The margin that holds the row names and the handles, never more than a quarter of the bar on each side:
+    on a narrow bar 68 dp of margin left the strip itself too thin to drag (312 px wide bar, run 53291913905:
+    a drag at a quarter of the width landed in the margin, so the playhead stayed at 0:00). */
+ private float insetPx(){float want=SIDE_INSET_DP*d,max=getWidth()*0.225f;return Math.min(want,max);}
+ private float fitPpm(){float fit=(getWidth()-2*insetPx())/Math.max(1f,duration);return Math.min(400*d/1000f,fit);}
  private float ppm(){return fitPpm()*zoom;}
  private void clampPan(){float viewMs=getWidth()/Math.max(0.0001f,ppm());panMs=Math.max(0f,Math.min(Math.max(0f,duration-viewMs),panMs));}
  /** Zoom around a point on screen: the moment under that point stays under it, so the person does not lose
@@ -163,6 +167,8 @@ public class TrimBar extends View {
  private CueMover cueMover;
  public void setCueMover(CueMover m){cueMover=m;}
  public void setCues(long[][] spans,long baseMs){cueSpans=spans;cueBase=Math.max(0,baseMs);baseDirty=true;invalidate();}
+ /** Where the sound effects sit on the finished timeline: a mark on the audio row at each one's moment. */
+ public void setSfx(long[] times){sfxMs=times==null?new long[0]:times;baseDirty=true;invalidate();}
  private int cueAt(float x){if(cueSpans==null)return -1;for(int i=0;i<cueSpans.length;i++){float a=x(cueBase+cueSpans[i][0]),b=x(cueBase+cueSpans[i][1]);if(x>=a-2*d&&x<=b+2*d)return i;}return -1;}
  /** True when the touch lands on the music block, so it can be dragged along the timeline. */
  /** True when the touch lands on the text block, so it can be dragged along the timeline. */
@@ -233,6 +239,9 @@ public class TrimBar extends View {
   float lastLabelR=-1e9f;
   for(long t=0;t<lastT;t+=step){float tx=x(t);if(tx<-20*d||tx>getWidth()+20*d)continue;String lb=(t/60000)+":"+String.format(java.util.Locale.US,"%02d",(t/1000)%60);float lx=tx+3*d;float lw=p.measureText(lb);
    if(lx+lw>bx-2*d&&lx<bx+tw2+10*d)continue;
+   /* The bubble already says this time: a label under it is the same number drawn twice, and it showed
+      through around the bubble. */
+   if(head&&Math.abs(t-playMs)<300)continue;
    if(lastDrawn&&lx+lw>lastLx-4*d)continue;
    if(lx<lastLabelR+4*d)continue;
    c.drawText(lb,lx,rulerTop+8*d,p);lastLabelR=lx+lw;}
@@ -252,9 +261,16 @@ public class TrimBar extends View {
    p.setColor(0xff0f172a);c.drawText(tt,bx+4*d,rulerTop+8*d,p);
    p.setTypeface(Typeface.DEFAULT);
   }
-  rf.set(sx2-5*d,1.5f*d,sx2+sw2+4*d,15.5f*d);
+  /* The badge is anchored to the right margin and measured with the paint it is drawn with, one line above
+     the draw: measured elsewhere, the last word ran past the badge and off the screen edge, and the tail of
+     «ث» was cut so the word read «ت». */
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);p.setTextScaleX(1f);p.setTextAlign(Paint.Align.RIGHT);
+  float bw=p.measureText(selCache),br=getWidth()-8*d,bl=br-bw-12*d;
+  if(bl<x0+4*d)bl=x0+4*d;
+  rf.set(bl,1.5f*d,br,16.5f*d);
   p.setColor(0xff0f172a);c.drawRoundRect(rf,3*d,3*d,p);
-  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(10*d);p.setColor(0xffe2e8f0);c.drawText(selCache,sx2,12*d,p);p.setTypeface(Typeface.DEFAULT);
+  p.setColor(0xffe2e8f0);c.drawText(selCache,br-6*d,12.5f*d,p);
+  p.setTextAlign(Paint.Align.LEFT);p.setTypeface(Typeface.DEFAULT);
  }
  /** Everything that only changes when the clip, its marks or the zoom change. */
  private void rebuildBase(){
@@ -299,6 +315,14 @@ public class TrimBar extends View {
   /* The sound row says the clip has no sound where the waveform would be, instead of leaving an empty band. */
   if(waveState==2&&(wave==null||wave.length==0)){
    rowText(c,"المقطع مافيهوش صوت",(Math.max(x0,0)+Math.min(x1,w))/2f,(wTop+wBot)/2f+2.5f*d,Math.min(x1,w)-Math.max(x0,0)-10*d,8*d,0xfff0a6a6);
+  }
+  /* Sound effects: a mark on the audio row at the exact moment each one plays. Without it the panel could
+     say "2" while the timeline looked empty, which reads as "it was not saved". */
+  for(long st:sfxMs){
+   float mx=x(Math.max(0,Math.min(duration,st)));
+   if(mx<x0-2*d||mx>x1+2*d)continue;
+   p.setColor(0xff22d3ee);c.drawRect(mx-1.5f*d,wTop+2*d,mx+1.5f*d,wBot-2*d,p);
+   rf.set(mx-4*d,wTop+1*d,mx+4*d,wTop+7*d);c.drawRoundRect(rf,2*d,2*d,p);
   }
   for(int li=0;li<lanes.size();li++){
     float rowTop=laneTop()+li*laneRowH(),rowBot=rowTop+16*d;

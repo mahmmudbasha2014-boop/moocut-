@@ -909,7 +909,9 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
      what will be heard: a moment and a name, nothing hidden. */
  panels[7].addView(text("مؤثرات صوتية",15,0xffcbd5e1));
  panels[7].addView(text("المؤثر بيتحط عند الخط الأبيض في الشريط، وبيتسمع فوق الفيديو زي ما هو في الملف المُصدَّر. مفيش معاينة للصوت جوه التطبيق.",13,0xff94a3b8));
- sfxHead=text("المؤثرات المحطوطة",13,0xffcbd5e1);panels[7].addView(sfxHead);
+ /* Latin digits, like every other number on this screen: inside an Arabic run the font's own locale
+    feature turns "2" into "٢", so the text is given the US locale explicitly. */
+ sfxHead=text("المؤثرات المحطوطة",13,0xffcbd5e1);sfxHead.setTextLocale(java.util.Locale.US);panels[7].addView(sfxHead);
  sfxItems=new LinearLayout(this);sfxItems.setOrientation(LinearLayout.VERTICAL);panels[7].addView(sfxItems);
  panels[7].addView(text("ضيف مؤثر",13,0xffcbd5e1));
  {LinearLayout sfxGrid=new LinearLayout(this);sfxGrid.setOrientation(LinearLayout.VERTICAL);panels[7].addView(sfxGrid);
@@ -2376,7 +2378,16 @@ private final Runnable progressTick=new Runnable(){public void run(){
  private void refreshSfxList(){
   if(sfxItems==null)return;
   sfxItems.removeAllViews();
-  if(sfxHead!=null)sfxHead.setText(sfx.isEmpty()?"المؤثرات المحطوطة":"المؤثرات المحطوطة ("+sfx.size()+")");
+  if(bar!=null){long[] ts=new long[sfx.size()];for(int n=0;n<sfx.size();n++)ts[n]=(Long)sfx.get(n)[0];bar.setSfx(ts);}
+  if(sfxHead!=null){
+   if(sfx.isEmpty())sfxHead.setText("المؤثرات المحطوطة");
+   else{
+    /* The count in Latin digits like the rest of the screen. Inside an Arabic run the font's own locale
+       feature drew "2" as "٢"; the digit is given a Latin-only face so it stays "2". */
+    String h="المؤثرات المحطوطة (\u2066"+String.format(java.util.Locale.US,"%d",sfx.size())+"\u2069)";
+    sfxHead.setText(h);
+   }
+  }
   if(sfx.isEmpty()){sfxItems.addView(text("مفيش مؤثرات لسه. اضغط على واحد من اللي تحت وهو هيتحط عند الخط الأبيض.",14,0xff94a3b8));return;}
   java.util.ArrayList<Object[]> ordered=new java.util.ArrayList<>(sfx);
   java.util.Collections.sort(ordered,(a,b)->Long.compare((Long)a[0],(Long)b[0]));
