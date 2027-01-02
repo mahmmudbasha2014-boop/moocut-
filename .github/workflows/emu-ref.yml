@@ -47,8 +47,9 @@ jobs:
             adb shell input tap 29 569 || true; sleep 3
             adb shell input tap 96 57 || true; sleep 7; adb shell screencap -p /sdcard/ref_search2.png; adb pull /sdcard/ref_search2.png ref_search2.png || true
             adb shell uiautomator dump --compressed /sdcard/ui_search.xml >/dev/null 2>&1; adb pull /sdcard/ui_search.xml ui_search.xml >/dev/null 2>&1 || true
-            adb shell input keyevent 4 || true; sleep 3
-            adb shell input tap 198 57 || true; sleep 7; adb shell screencap -p /sdcard/ref_settings2.png; adb pull /sdcard/ref_settings2.png ref_settings2.png || true
+            adb shell input tap 40 54 || true; sleep 3
+            adb shell input tap 198 57 || true; sleep 8; adb shell screencap -p /sdcard/ref_settings3.png; adb pull /sdcard/ref_settings3.png ref_settings3.png || true
+            adb shell uiautomator dump --compressed /sdcard/ui_settings3.xml >/dev/null 2>&1; adb pull /sdcard/ui_settings3.xml ui_settings3.xml >/dev/null 2>&1 || true
             adb shell uiautomator dump --compressed /sdcard/ui_settings.xml >/dev/null 2>&1; adb pull /sdcard/ui_settings.xml ui_settings.xml >/dev/null 2>&1 || true
             adb shell dumpsys window | grep -E "mCurrentFocus" | head -2 || true
             sleep 6
