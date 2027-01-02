@@ -375,7 +375,9 @@ public class TrimBar extends View {
  }
  /** How close a touch has to be to a trim handle to grab it instead of moving the playhead. A finger that
    lands on a handle must never make the playhead jump to the end of the strip. */
- static final int HANDLE_TOUCH_DP = 24;
+ /* The grab area is centred on the handle as it is drawn (7 dp clear of the strip, 14 dp wide), and it stays
+    outside the strip: a finger landing on the first frame must scrub, not grab the handle. */
+ static final int HANDLE_TOUCH_DP = 12;
  @Override public boolean onTouchEvent(MotionEvent e){
   if(duration<=0||!isEnabled())return false;
   /* Only two fingers go to the pinch detector. It answers true for a plain down as well, and letting it see
@@ -400,7 +402,7 @@ public class TrimBar extends View {
     int li=laneRowAt(e.getY());
     if(li>=0){laneDrag=li;laneDragX=ex;laneDragStart=lanes.get(li).startMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
     if(!audioName.isEmpty()&&inAudioRow(e.getY())){auDrag=true;auDragX=ex;auDragStart=audioStartMs;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
-    float ds=Math.abs(ex-(x(startMs)-7*d)),de=Math.abs(ex-(x(endMs)+7*d));
+    float ds=Math.abs(ex-(x(startMs)-14*d)),de=Math.abs(ex-(x(endMs)+14*d));
     if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
     lastX=ex;
     if(Math.min(ds,de)<=HANDLE_TOUCH_DP*d){dragging=ds<=de?1:2;return true;}
