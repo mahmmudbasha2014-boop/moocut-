@@ -1617,6 +1617,7 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       ten second window at 2x still ended in 7002 (run 51298246234, log "twoPass=true"), so the stall is
       inside the speed effect itself and not in what shares the composition. Until a speed route is found
       that finishes on this device, the two-pass cost is not paid for every speed export. */
+   if(userSp!=1f&&Clips.totalHoldMs(clips)>0){status.setText("التجميد مع تغيير السرعة مش مدعوم لسه. رجّع السرعة ١× أو شيل التجميد.");setReady(true);return;}
    final boolean twoPass=userSp!=1f&&(!cues.isEmpty()||titleRange!=null);
    final float sp=twoPass?1f:userSp;pass2Speed=twoPass?userSp:0f;pass1Out=null;
   try{
@@ -1779,21 +1780,42 @@ void splitHere(){if(duration<=0||source==null)return;long pos=snapToFrame(lastHe
       float gain=eff==0f?0.0001f:eff;
       if(gain!=1f){androidx.media3.common.audio.ChannelMixingAudioProcessor mx=new androidx.media3.common.audio.ChannelMixingAudioProcessor();for(int ch=1;ch<=2;ch++)mx.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.create(ch,ch).scaleBy(gain));au.add(mx);}
       if(fadeAudio&&segs.size()>1){int idx=segs.indexOf(sg);boolean in=idx>0||(fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2);boolean out=idx<segs.size()-1||(fadeSpin!=null&&fadeSpin.getSelectedItemPosition()==2);au.add(new FadeAudio((long)(sg.lengthMs()/sp),Math.max(1,transitionMs),in,out));}
-      MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
-      items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(videoOnly).setEffects(new Effects(au,itemEffects)).build());
-      if(videoOnly)audioItems.add(new EditedMediaItem.Builder(mi).setRemoveVideo(true).setEffects(new Effects(au,new java.util.ArrayList<androidx.media3.common.Effect>())).build());
-      heldOutMs+=Math.round(sg.lengthMs()/sp);
-      /* Every hold that starts inside this piece goes in right after it: the picture stands still for the
-         hold, the sound keeps playing underneath, and everything after the hold is that much later. */
-      while(videoOnly&&holdIdx<holds.size()&&((Long)holds.get(holdIdx)[0])<=heldOutMs){
-       Object[] h=holds.get(holdIdx++);
-       long holdMs=(Long)h[1];
-       String still=(String)h[2];
-       if(still==null){android.util.Log.w("MOOCUTFREEZE","hold without a still at "+h[0]);continue;}
-       MediaItem fm=new MediaItem.Builder().setUri(Uri.fromFile(new java.io.File(still))).build();
-       items.add(new EditedMediaItem.Builder(fm).setDurationUs(holdMs*1000L).setFrameRate(30).setRemoveAudio(true).build());
-       heldOutMs+=holdMs;
-       android.util.Log.i("MOOCUTFREEZE","still "+still+" hold="+holdMs+" at exportMs="+h[0]);
+      if(!videoOnly){
+       MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
+       items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(false).setEffects(new Effects(au,itemEffects)).build());
+       heldOutMs+=sg.lengthMs();
+      }else{
+       /* The picture is cut at every hold and the still goes in between: a hold in the middle of a piece has
+          to split that piece, or the picture would stand still at the end of it instead of where it was asked. */
+       long cur=sg.a;
+       while(true){
+        long nextAt=-1;int nextIdx=-1;
+        for(int k=holdIdx;k<holds.size();k++){
+         long off=(Long)holds.get(k)[0];
+         if(off>heldOutMs&&off<heldOutMs+(sg.b-cur)){nextAt=cur+(off-heldOutMs);nextIdx=k;break;}
+        }
+        long partEnd=nextIdx<0?sg.b:nextAt;
+        if(partEnd>cur){
+         MediaItem mi=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(cur).setEndPositionMs(partEnd).build()).build();
+         items.add(new EditedMediaItem.Builder(mi).setRemoveAudio(true).setEffects(new Effects(au,itemEffects)).build());
+         heldOutMs+=partEnd-cur;
+         cur=partEnd;
+        }
+        if(nextIdx<0)break;
+        Object[] h=holds.get(nextIdx);holdIdx=nextIdx+1;
+        long holdMs=(Long)h[1];String still=(String)h[2];
+        if(still==null){android.util.Log.w("MOOCUTFREEZE","hold without a still at "+h[0]);continue;}
+        MediaItem fm=new MediaItem.Builder().setUri(Uri.fromFile(new java.io.File(still))).build();
+        items.add(new EditedMediaItem.Builder(fm).setDurationUs(holdMs*1000L).setFrameRate(30).setRemoveAudio(true).build());
+        heldOutMs+=holdMs;
+        android.util.Log.i("MOOCUTFREEZE","still "+still+" hold="+holdMs+" at exportMs="+h[0]);
+       }
+       /* The sound of this piece, untouched, in its own sequence. A piece with no audio track at all is left
+          out: a sequence cannot carry an item with no track where the others have one (1001). */
+       if(hasAudioTrack(sg.uri)){
+        MediaItem am=new MediaItem.Builder().setUri(sg.uri).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(sg.a).setEndPositionMs(sg.b).build()).build();
+        audioItems.add(new EditedMediaItem.Builder(am).setRemoveVideo(true).setEffects(new Effects(au,new java.util.ArrayList<androidx.media3.common.Effect>())).build());
+       }
       }
      }
      androidx.media3.transformer.EditedMediaItemSequence seq=new androidx.media3.transformer.EditedMediaItemSequence.Builder(items.toArray(new EditedMediaItem[0])).build();
